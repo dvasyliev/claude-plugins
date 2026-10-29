@@ -1,65 +1,48 @@
 {
-  "$comment": "The harness catalog. The superharness skill reads it to suggest modules; tasks/apply.mjs reads it to install them. A module's `templates` (configs and .claude/rules) live in template/: Copier renders them per stack and modules and merges them with the project's edits; copier.yml `_exclude` leaves out those of unselected modules. Its `files` and `skills` live in library/ (laid out like a project) and are copied whole to the same path, since projects never edit them. A `group` takes exactly `pick` of its modules; `default` names the one to use per stack when the project shows none.",
-  "stacks": {
-    "next": {
-      "describe": "Next.js App Router",
-      "port": 3000,
+  "$comment": "Every framework and module the harness can install. A module's files are in modules/<category>/<module>/: all/ for every framework, <framework>/ for one; each is written at the same path in the project and merged with the project's edits. A module also brings: `scripts` and `frameworkScripts` (package.json), `checks` and `fileChecks` (what the hooks run, read from .claude/harness.json), `settings` (merged into .claude/settings.json), `mcpServers` (merged into .mcp.json), `install` (commands, each run when one of the paths it `creates` is missing; with none, every time), `mcp` (the .mcp.json servers its install adds), npm `devDependencies` and `frameworkDevDependencies`. `required` modules are always installed, `auto` ones exactly when their `detect` matches (package.json fields, or `files` that exist), and exactly one `linter` module is. The setup skill suggests modules by `detect` and `recommended`, and asks about them by `category` (also the folder its files are in).",
+  "frameworks": {
+    "nextjs": {
+      "description": "Next.js App Router",
       "srcDirs": ["app", "lib"],
       "detect": {
         "dependencies": ["next"]
       },
-      "css": "./app/globals.css"
+      "linter": "eslint"
     },
-    "vite": {
-      "describe": "React + Vite",
-      "port": 5173,
+    "react": {
+      "description": "React (Vite)",
       "srcDirs": ["src"],
       "detect": {
-        "devDependencies": ["vite"]
+        "dependencies": ["react"]
       },
-      "css": "./src/index.css"
-    }
-  },
-  "groups": {
-    "linter": {
-      "describe": "The linter the hooks and checks run.",
-      "pick": 1,
-      "default": {
-        "next": "eslint",
-        "vite": "oxlint"
-      }
+      "linter": "oxlint"
     }
   },
   "modules": {
     "core": {
-      "describe": "Claude Code hooks, structure and feature-workflow rules, improve-harness skill, typecheck and Prettier on every edit and turn.",
+      "description": "Claude Code hooks, the structure and hooks rules, typecheck and Prettier on every edit and turn.",
+      "category": "core",
       "required": true,
-      "plugins": ["superpowers@claude-plugins-official"],
-      "devDependencies": ["typescript", "prettier"],
       "scripts": {
         "typecheck": {
-          "run": "tsc -b",
-          "describe": "TypeScript; never `tsc --noEmit`"
+          "command": "tsc -b",
+          "description": "TypeScript; never `tsc --noEmit`"
         },
         "format": {
-          "run": "prettier --write .",
-          "describe": "Prettier, whole repo"
+          "command": "prettier --write .",
+          "description": "Prettier, whole repo"
         },
         "format:check": {
-          "run": "prettier --check .",
-          "describe": "Prettier check only"
+          "command": "prettier --check .",
+          "description": "Prettier check only"
         },
         "format:file": {
-          "run": "prettier --write",
-          "describe": "Prettier on one file (used by the edit hook)"
+          "command": "prettier --write",
+          "description": "Prettier on one file (used by the edit hook)"
         },
         "check": {
-          "run": ".claude/hooks/check-all.sh --force",
-          "describe": "all checks at once, as the Stop hook runs them"
-        },
-        "prepare": {
-          "run": "git config core.hooksPath .githooks",
-          "describe": "turns on the git hooks in .githooks/ (npm runs it on install)"
+          "command": ".claude/hooks/check-all.sh --force",
+          "description": "all checks at once, as the Stop hook runs them"
         }
       },
       "checks": [
@@ -76,94 +59,161 @@
         {
           "name": "format",
           "script": "format:file",
-          "ext": ["ts", "tsx", "mts", "js", "jsx", "mjs", "css", "json", "md"],
-          "block": false
+          "extensions": [
+            "ts",
+            "tsx",
+            "mts",
+            "js",
+            "jsx",
+            "mjs",
+            "css",
+            "json",
+            "md"
+          ],
+          "blocking": false
         }
       ],
-      "templates": [
-        ".prettierrc.json",
-        ".prettierignore",
-        ".claude/rules/structure.md",
-        ".claude/rules/feature-workflow.md"
-      ],
-      "files": [
-        ".claude/hooks/session-start.sh",
-        ".claude/hooks/guard-commands.sh",
-        ".claude/hooks/format-lint-file.sh",
-        ".claude/hooks/check-all.sh"
-      ],
-      "rules": {
-        "structure.md": "where new and moved files go.",
-        "feature-workflow.md": "the steps for building a user-facing feature."
-      },
-      "skills": {
-        "improve-harness": "end of a feature, or when a hook, rule or skill misbehaved: find harness problems and fix the approved ones."
-      },
-      "sections": {
-        "Several agents at once": "- Several agents may work in this repo at the same time, all on `main`. Changes you did not make are another agent's work in progress, not a mess to clean up.\n- Touch only your own changes. Never revert, reformat, stash or commit another agent's files.\n- Before editing a file, check `git status`. If it has changes you did not make, tell the user which file and wait instead of editing it.\n- If the end-of-turn checks fail, first make sure none of the failures come from your own changes. If they all sit in another agent's files, finish with one short line saying so; do not analyse, list or fix them.\n- Commit only your own files (`git add <paths>`, never `git add -A`)."
+      "devDependencies": ["typescript", "prettier"],
+      "settings": {
+        "hooks": {
+          "SessionStart": [
+            {
+              "matcher": "startup|resume|clear",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\""
+                }
+              ]
+            }
+          ],
+          "PreToolUse": [
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-commands.sh\"",
+                  "statusMessage": "Checking command"
+                }
+              ]
+            }
+          ],
+          "PostToolUse": [
+            {
+              "matcher": "Edit|Write",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-lint-file.sh\"",
+                  "timeout": 60,
+                  "statusMessage": "Formatting and linting"
+                }
+              ]
+            }
+          ],
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-all.sh\"",
+                  "timeout": 600,
+                  "statusMessage": "Running checks"
+                }
+              ]
+            }
+          ]
+        },
+        "permissions": {
+          "deny": [
+            "Read(./.env)",
+            "Read(./.env.*)",
+            "Bash(cat *.env*)",
+            "Bash(head *.env*)",
+            "Bash(tail *.env*)",
+            "Bash(grep *.env*)"
+          ]
+        }
       }
     },
+    "feature-workflow": {
+      "description": "The feature-workflow skill (spec, plan, tests first, browser check, end-to-end tests, improve the harness), the rule for how agents work here (on main, several at once), the superpowers plugin and the improve-harness skill.",
+      "category": "workflow",
+      "recommended": true,
+      "settings": {
+        "enabledPlugins": {
+          "superpowers@claude-plugins-official": true
+        }
+      },
+      "install": [
+        {
+          "command": "claude plugin install superpowers@claude-plugins-official --scope project"
+        }
+      ]
+    },
     "eslint": {
-      "describe": "ESLint with type-aware typescript-eslint rules, a 400-line file limit and (on Next) the folder rules from structure.md. Needs TypeScript below 6.1.",
-      "group": "linter",
+      "description": "ESLint with type-aware typescript-eslint rules, no import cycles, a 400-line file limit and (on Next) the folder rules from structure.md. Needs TypeScript below 6.1.",
+      "category": "code-quality",
       "detect": {
         "devDependencies": ["eslint"]
       },
+      "linter": true,
+      "scripts": {
+        "lint": {
+          "command": "eslint --max-warnings 0",
+          "description": "ESLint, no warnings allowed"
+        },
+        "lint:file": {
+          "command": "eslint --max-warnings 0 --no-warn-ignored",
+          "description": "ESLint on one file (used by the edit hook)"
+        }
+      },
+      "checks": [
+        {
+          "name": "lint",
+          "script": "lint"
+        }
+      ],
+      "fileChecks": [
+        {
+          "name": "lint",
+          "script": "lint:file",
+          "extensions": ["ts", "tsx", "mts", "js", "jsx", "mjs"],
+          "blocking": true
+        }
+      ],
       "devDependencies": [
         "eslint",
         "eslint-config-prettier",
         "typescript-eslint"
       ],
-      "stackDevDependencies": {
-        "next": ["eslint-config-next", "eslint-plugin-boundaries"],
-        "vite": [
+      "frameworkDevDependencies": {
+        "nextjs": ["eslint-config-next", "eslint-plugin-boundaries"],
+        "react": [
           "@eslint/js",
           "globals",
           "eslint-plugin-react-hooks",
-          "eslint-plugin-react-refresh"
+          "eslint-plugin-react-refresh",
+          "eslint-plugin-import-x"
         ]
-      },
-      "scripts": {
-        "lint": {
-          "run": "eslint --max-warnings 0",
-          "describe": "ESLint, no warnings allowed"
-        },
-        "lint:file": {
-          "run": "eslint --max-warnings 0",
-          "describe": "ESLint on one file (used by the edit hook)"
-        }
-      },
-      "checks": [
-        {
-          "name": "lint",
-          "script": "lint"
-        }
-      ],
-      "fileChecks": [
-        {
-          "name": "lint",
-          "script": "lint:file",
-          "ext": ["ts", "tsx", "mts", "js", "jsx", "mjs"],
-          "block": true
-        }
-      ],
-      "templates": ["eslint.config.mjs"]
+      }
     },
     "oxlint": {
-      "describe": "oxlint (what create-vite sets up; works with TypeScript 7) with a 400-line file limit.",
-      "group": "linter",
+      "description": "oxlint (what create-vite sets up; works with TypeScript 7) with accessibility rules, no import cycles and a 400-line file limit.",
+      "category": "code-quality",
       "detect": {
         "devDependencies": ["oxlint"]
       },
-      "devDependencies": ["oxlint"],
+      "linter": true,
       "scripts": {
         "lint": {
-          "run": "oxlint --deny-warnings",
-          "describe": "oxlint, no warnings allowed"
+          "command": "oxlint --deny-warnings",
+          "description": "oxlint, no warnings allowed"
         },
         "lint:file": {
-          "run": "oxlint --deny-warnings",
-          "describe": "oxlint on one file (used by the edit hook)"
+          "command": "oxlint --deny-warnings",
+          "description": "oxlint on one file (used by the edit hook)"
         }
       },
       "checks": [
@@ -176,42 +226,69 @@
         {
           "name": "lint",
           "script": "lint:file",
-          "ext": ["ts", "tsx", "mts", "js", "jsx", "mjs"],
-          "block": true
+          "extensions": ["ts", "tsx", "mts", "js", "jsx", "mjs"],
+          "blocking": true
         }
       ],
-      "templates": [".oxlintrc.json"]
+      "devDependencies": ["oxlint"]
     },
-    "next-rules": {
-      "describe": "Next.js page performance rule (streaming, lists in batches, caching, media) and the note to read the bundled Next.js docs.",
-      "stacks": ["next"],
+    "knip": {
+      "description": "knip: unused files, exports and dependencies, checked at the end of every turn.",
+      "category": "code-quality",
       "recommended": true,
-      "detect": {
-        "dependencies": ["next"]
+      "scripts": {
+        "knip": {
+          "command": "knip --no-progress --reporter compact",
+          "description": "unused files, exports and dependencies"
+        }
       },
-      "templates": [".claude/rules/performance.md"],
-      "files": ["AGENTS.md"],
-      "rules": {
-        "performance.md": "how pages load fast and how to measure it (loads when working in `app/` or `lib/`)."
-      }
+      "checks": [
+        {
+          "name": "knip",
+          "script": "knip"
+        }
+      ],
+      "devDependencies": ["knip"]
+    },
+    "jscpd": {
+      "description": "jscpd: duplicated code in the source folders, checked at the end of every turn. Often red in older projects.",
+      "category": "code-quality",
+      "recommended": true,
+      "scripts": {
+        "dupes": {
+          "command": "jscpd {srcDirs} --threshold 0 --reporters console",
+          "description": "duplicated code (jscpd)"
+        }
+      },
+      "checks": [
+        {
+          "name": "dupes",
+          "script": "dupes"
+        }
+      ],
+      "devDependencies": ["jscpd"]
+    },
+    "tailwind": {
+      "description": "Prettier plugin that sorts Tailwind classes, with its .prettierrc.json.",
+      "category": "code-quality",
+      "auto": true,
+      "detect": {
+        "dependencies": ["tailwindcss"],
+        "devDependencies": ["tailwindcss"]
+      },
+      "devDependencies": ["prettier-plugin-tailwindcss"]
     },
     "unit": {
-      "describe": "Vitest unit tests, run at the end of every turn.",
+      "description": "Vitest unit tests, run at the end of every turn.",
+      "category": "testing",
       "recommended": true,
       "detect": {
         "devDependencies": ["vitest"]
       },
-      "devDependencies": [
-        "vitest",
-        "jsdom",
-        "@vitejs/plugin-react",
-        "@testing-library/react",
-        "@testing-library/dom"
-      ],
       "scripts": {
         "test": {
-          "run": "vitest run --passWithNoTests",
-          "describe": "all unit tests (Vitest); `npx vitest run <file>` for one"
+          "command": "vitest run --passWithNoTests",
+          "description": "all unit tests (Vitest); `npx vitest run <file>` for one"
         }
       },
       "checks": [
@@ -220,114 +297,156 @@
           "script": "test"
         }
       ],
-      "templates": ["vitest.config.mts", ".claude/rules/tests-unit.md"],
-      "rules": {
-        "tests-unit.md": "unit test conventions (loads when working on test files)."
-      }
+      "devDependencies": [
+        "vitest",
+        "jsdom",
+        "@vitejs/plugin-react",
+        "@testing-library/react",
+        "@testing-library/dom"
+      ]
     },
     "e2e": {
-      "describe": "Playwright end-to-end tests, the playwright-cli skill for browser checks, and a pre-push hook that runs them.",
+      "description": "Playwright end-to-end tests with axe accessibility checks, the playwright-cli skill for browser checks, and a pre-push hook that runs them.",
+      "category": "testing",
       "recommended": true,
       "detect": {
         "devDependencies": ["@playwright/test"]
       },
-      "devDependencies": ["@playwright/test", "@playwright/cli"],
       "scripts": {
         "verify": {
-          "run": "playwright test",
-          "describe": "all end-to-end tests; `npx playwright test <file>` for one"
+          "command": "playwright test",
+          "description": "all end-to-end tests; `npx playwright test <file>` for one"
+        },
+        "prepare": {
+          "command": "git config core.hooksPath .githooks",
+          "description": "turns on the git hooks in .githooks/ (npm runs it on install)"
         }
       },
-      "templates": [
-        "playwright.config.ts",
-        "tests/seed.spec.ts",
-        ".claude/rules/tests-e2e.md"
+      "devDependencies": [
+        "@playwright/test",
+        "@playwright/cli",
+        "@axe-core/playwright"
       ],
-      "files": [".githooks/pre-push"],
-      "rules": {
-        "tests-e2e.md": "end-to-end test conventions (loads when working in `tests/`)."
-      },
-      "skills": {
-        "playwright-cli": "drive the browser, check a feature, write end-to-end tests."
-      },
-      "githooks": {
-        "pre-push": "runs `npm run verify`; the push is cancelled if it fails."
-      }
+      "install": [
+        {
+          "command": "npx -y skills add microsoft/playwright-cli --skill playwright-cli -a claude-code --copy -y",
+          "creates": [".claude/skills/playwright-cli"]
+        }
+      ]
     },
     "commitlint": {
-      "describe": "Conventional Commits checked by commitlint in a commit-msg hook, plus the skill that writes valid messages.",
+      "description": "Conventional Commits checked by commitlint in a commit-msg hook, plus the skill that writes valid messages.",
+      "category": "git",
       "recommended": true,
-      "devDependencies": ["@commitlint/cli", "@commitlint/config-conventional"],
-      "templates": ["commitlint.config.mjs"],
-      "files": [".githooks/commit-msg"],
-      "skills": {
-        "committing-with-commitlint": "use before every commit."
-      },
-      "githooks": {
-        "commit-msg": "checks the commit message with commitlint."
-      },
-      "sections": {
-        "Commits": "Before every commit, use the `committing-with-commitlint` skill."
-      }
-    },
-    "quality": {
-      "describe": "knip (unused files, exports, dependencies) and jscpd (duplicated code), run at the end of every turn.",
-      "recommended": true,
-      "devDependencies": ["knip", "jscpd"],
       "scripts": {
-        "knip": {
-          "run": "knip --no-progress --reporter compact",
-          "describe": "unused files, exports and dependencies"
-        },
-        "dupes": {
-          "run": "jscpd {srcDirs} --threshold 0 --reporters console",
-          "describe": "duplicated code (jscpd)"
+        "prepare": {
+          "command": "git config core.hooksPath .githooks",
+          "description": "turns on the git hooks in .githooks/ (npm runs it on install)"
         }
       },
-      "checks": [
+      "devDependencies": ["@commitlint/cli", "@commitlint/config-conventional"],
+      "install": [
         {
-          "name": "knip",
-          "script": "knip"
-        },
-        {
-          "name": "dupes",
-          "script": "dupes"
+          "command": "mkdir -p .claude/skills/committing-with-commitlint && curl -fLo .claude/skills/committing-with-commitlint/SKILL.md https://raw.githubusercontent.com/conventional-changelog/commitlint/master/skills/committing-with-commitlint/SKILL.md",
+          "creates": [".claude/skills/committing-with-commitlint"]
         }
-      ],
-      "templates": ["knip.json"]
+      ]
     },
-    "react-skills": {
-      "describe": "Vercel's React and Next.js performance rules, composition patterns and the Web Interface Guidelines review.",
+    "pre-commit": {
+      "description": "A pre-commit git hook that looks for secrets in the staged files (secretlint) and formats and lints the staged code (lint-staged), for commits made without Claude.",
+      "category": "git",
       "recommended": true,
-      "detect": {
-        "dependencies": ["react"]
+      "scripts": {
+        "prepare": {
+          "command": "git config core.hooksPath .githooks",
+          "description": "turns on the git hooks in .githooks/ (npm runs it on install)"
+        }
       },
-      "skills": {
-        "vercel-react-best-practices": "React and Next.js performance rules.",
-        "vercel-composition-patterns": "component patterns that scale.",
-        "web-design-guidelines": "review UI against the Web Interface Guidelines."
+      "devDependencies": [
+        "lint-staged",
+        "secretlint",
+        "@secretlint/secretlint-rule-preset-recommend"
+      ]
+    },
+    "sync-deps": {
+      "description": "post-merge and post-checkout git hooks that run npm install when package-lock.json changed.",
+      "category": "git",
+      "scripts": {
+        "prepare": {
+          "command": "git config core.hooksPath .githooks",
+          "description": "turns on the git hooks in .githooks/ (npm runs it on install)"
+        }
       }
+    },
+    "best-practices": {
+      "description": "Vercel's skills: React and Next.js performance rules, composition patterns, and the Web Interface Guidelines review.",
+      "category": "best-practices",
+      "recommended": true,
+      "install": [
+        {
+          "command": "npx -y skills add vercel-labs/agent-skills --skill vercel-react-best-practices -a claude-code --copy -y",
+          "creates": [".claude/skills/vercel-react-best-practices"]
+        },
+        {
+          "command": "npx -y skills add vercel-labs/agent-skills --skill vercel-composition-patterns -a claude-code --copy -y",
+          "creates": [".claude/skills/vercel-composition-patterns"]
+        },
+        {
+          "command": "npx -y skills add vercel-labs/agent-skills --skill web-design-guidelines -a claude-code --copy -y",
+          "creates": [".claude/skills/web-design-guidelines"]
+        }
+      ]
     },
     "context7": {
-      "describe": "Context7 MCP server, rule and skill for current library docs.",
+      "description": "Context7 MCP server, rule and skill for current library docs.",
+      "category": "best-practices",
       "recommended": true,
       "mcp": ["context7"],
-      "templates": [".claude/rules/context7.md"],
-      "rules": {
-        "context7.md": "fetch current library docs through Context7 before answering library questions."
+      "install": [
+        {
+          "command": "npx -y ctx7 setup --claude --project --oauth --mcp -y",
+          "creates": [
+            ".claude/rules/context7.md",
+            ".claude/skills/context7-mcp"
+          ]
+        }
+      ]
+    },
+    "next-docs": {
+      "description": "AGENTS.md, which tells Claude to read the Next.js docs bundled in node_modules, and the Next.js DevTools MCP server (Next.js versions that ship them).",
+      "category": "best-practices",
+      "auto": true,
+      "detect": {
+        "files": ["node_modules/next/dist/docs"]
       },
-      "skills": {
-        "context7-mcp": "library docs and code examples through Context7."
+      "mcpServers": {
+        "next-devtools": {
+          "command": "npx",
+          "args": ["-y", "next-devtools-mcp@latest"]
+        }
       }
     },
-    "tailwind": {
-      "describe": "Prettier plugin that sorts Tailwind classes.",
+    "page-speed": {
+      "description": "Rules for fast pages and lists, how to measure them with the Chrome DevTools MCP server, and (on React) a bundle size check.",
+      "category": "performance",
       "recommended": true,
-      "detect": {
-        "dependencies": ["tailwindcss"],
-        "devDependencies": ["tailwindcss"]
+      "frameworkScripts": {
+        "react": {
+          "size": {
+            "command": "vite build && size-limit",
+            "description": "builds and fails when the JavaScript loaded first is over its limit (.size-limit.json)"
+          }
+        }
       },
-      "devDependencies": ["prettier-plugin-tailwindcss"]
+      "frameworkDevDependencies": {
+        "react": ["size-limit", "@size-limit/file"]
+      },
+      "mcpServers": {
+        "chrome-devtools": {
+          "command": "npx",
+          "args": ["-y", "chrome-devtools-mcp@latest"]
+        }
+      }
     }
   }
 }

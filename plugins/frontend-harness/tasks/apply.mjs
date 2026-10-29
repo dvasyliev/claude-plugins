@@ -1,202 +1,309 @@
 #!/usr/bin/env node
-// Copier task: writes everything modules.json drives into the project in the current folder.
-// Usage: node apply.mjs <modules.json> <stack> '<modules JSON>' '<skip_checks JSON>'
+// Writes the chosen modules (modules.json, modules/) into the project in the current folder.
+// Usage: node apply.mjs '{"framework": "nextjs", "modules": [...], "skipChecks": [...], "docsLanguage": "English"}'
+// An answer left out keeps its value from the last run (.claude/harness.json).
 import { execSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, relative } from "node:path";
 
-const [catalogPath, stackId, modulesArg, skipArg] = process.argv.slice(2);
-const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
-const stack = catalog.stacks[stackId];
-if (!stack) fail(`unknown stack "${stackId}"`);
-const skip = new Set(JSON.parse(skipArg || "[]"));
-// Skills and MCP servers live in library/, laid out like a project (.claude/skills, skills-lock.json, .mcp.json)
-// so `npx skills add|update -a claude-code` and `claude mcp add --scope project` work there.
-const library = join(dirname(catalogPath), "library");
-
+const root = join(import.meta.dirname, "..");
 const readJson = (path, fallback) => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : fallback);
 const writeJson = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + "\n");
+if (!existsSync("package.json")) fail("no package.json here; run this in the project folder");
+const pkg = readJson("package.json");
+const old = readJson(".claude/harness.json", {});
+const answers = { modules: [], skipChecks: [], docsLanguage: "English", ...old, ...JSON.parse(process.argv[2] || "{}") };
+const { version } = readJson(join(root, ".claude-plugin", "plugin.json"));
+const catalog = readJson(join(root, "modules.json"));
+const frameworkId = answers.framework;
+const framework = catalog.frameworks[frameworkId];
+if (!framework) fail(`unknown framework "${frameworkId}"`);
+// The dev server port the hooks and the end-to-end tests use: the one the `dev` script sets, else one from the
+// folder name, so projects on one machine rarely share it (the `dev` script then gets it below).
+const portIn = (script) => Number(script?.match(/(?:^|\s)(?:--port|-p)[\s=]*(\d+)/)?.[1]) || undefined;
+const devPort = portIn(pkg.scripts?.dev);
+const folderPort = () => 3000 + [...basename(process.cwd())].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1000, 0);
+const port = devPort ?? folderPort();
+const skip = new Set(answers.skipChecks);
+const noInstall = Boolean(process.env.HARNESS_NO_INSTALL);
 
 function fail(message) {
   console.error(`harness: ${message}`);
   process.exit(1);
 }
 
-// Selected modules plus the ones they require, in catalog order.
-const wanted = new Set(JSON.parse(modulesArg));
-for (const [id, m] of Object.entries(catalog.modules)) if (m.required) wanted.add(id);
+// Selected modules plus the required ones, and the `auto` ones whose `detect` matches (package.json or files),
+// in catalog order, with exactly one linter.
+const detected = (m) =>
+  Object.entries(m.detect ?? {}).some(([field, names]) => names.some((name) => (field === "files" ? existsSync(name) : name in (pkg[field] ?? {}))));
+const wanted = new Set(answers.modules);
+for (const [id, m] of Object.entries(catalog.modules)) {
+  if (m.required || (m.auto && detected(m))) wanted.add(id);
+  else if (m.auto) wanted.delete(id);
+}
 for (const id of wanted) {
   const m = catalog.modules[id];
   if (!m) fail(`unknown module "${id}"`);
-  if (m.stacks && !m.stacks.includes(stackId)) fail(`module "${id}" does not fit stack "${stackId}"`);
-  for (const dep of m.requires ?? []) wanted.add(dep);
 }
 const modules = Object.entries(catalog.modules).filter(([id]) => wanted.has(id));
-// Each group (the linter) takes exactly `pick` of its modules. Copier renders a module's
-// templates from the answers, so a missing one is an error here, not a silent default.
-for (const [group, g] of Object.entries(catalog.groups ?? {})) {
-  const members = Object.entries(catalog.modules).filter(([, m]) => m.group === group).map(([id]) => id);
-  const chosen = members.filter((id) => wanted.has(id));
-  if (chosen.length !== g.pick) fail(`choose ${g.pick} ${group} of ${members.join(", ")} (default for ${stackId}: ${g.default?.[stackId]})`);
-}
+const linters = Object.entries(catalog.modules).filter(([, m]) => m.linter).map(([id]) => id);
+if (modules.filter(([, m]) => m.linter).length !== 1) fail(`choose one linter of ${linters.join(", ")} (default for ${frameworkId}: ${framework.linter})`);
 const collect = (key) => modules.flatMap(([, m]) => m[key] ?? []);
-const merge = (key) => Object.assign({}, ...modules.map(([, m]) => m[key] ?? {}));
 
-// What the previous run wrote, so a removed module's scripts, files, skills, plugins and servers go too.
-const previous = { scripts: [], files: [], skills: [], plugins: [], mcp: [], ...readJson(".claude/harness.json", {}) };
+// JSON the modules add to the project's own files: objects by key, arrays by item.
+// `unmerge` takes back what the previous run added (a value the project changed since stays),
+// so what no module needs any more goes. `merge` keeps a value the project set differently:
+// it is listed in `kept` and dropped from `add`, so it stays the project's.
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+function merge(target, add, kept = [], at = "") {
+  for (const [k, v] of Object.entries(add)) {
+    if (Array.isArray(v)) target[k] = [...(target[k] ?? []), ...v.filter((x) => !(target[k] ?? []).some((y) => same(x, y)))];
+    else if (isObject(v)) merge((target[k] ??= {}), v, kept, `${at}${k}.`);
+    else if (k in target && !same(target[k], v)) {
+      kept.push({ key: at + k, project: target[k], harness: v });
+      delete add[k];
+    } else target[k] = v;
+  }
+  return target;
+}
+// What this run adds again (`keep`) stays where it is, so an update does not reorder the file.
+function unmerge(target, added, keep = {}) {
+  for (const [k, v] of Object.entries(added)) {
+    if (!(k in target)) continue;
+    const kept = (x) => (keep[k] ?? []).some((y) => same(x, y));
+    if (Array.isArray(v)) target[k] = target[k].filter((x) => !v.some((y) => same(x, y)) || kept(x));
+    else if (isObject(v)) unmerge(target[k], v, keep[k] ?? {});
+    else if (same(target[k], v) && !same(keep[k], v)) delete target[k];
+    if (isObject(target[k]) || Array.isArray(target[k])) if (!Object.keys(target[k]).length) delete target[k];
+  }
+}
 
-// package.json: harness scripts are set, the project's own are kept.
-const pkg = readJson("package.json");
-const scripts = Object.fromEntries(
-  Object.entries(merge("scripts")).map(([name, s]) => [name, s.run.replace("{srcDirs}", stack.srcDirs.join(" "))]),
-);
-pkg.scripts ??= {};
-for (const name of previous.scripts) if (!(name in scripts)) delete pkg.scripts[name];
-Object.assign(pkg.scripts, scripts);
-writeJson("package.json", pkg);
+// Files: modules/<category>/<module>/all/ and .../<framework>/, each written at the same path in the project.
+const files = {};
+for (const [id, m] of modules) {
+  for (const dir of ["all", frameworkId]) {
+    const base = join(root, "modules", m.category, id, dir);
+    if (!existsSync(base)) continue;
+    for (const d of readdirSync(base, { recursive: true, withFileTypes: true })) {
+      if (d.isFile() && d.name !== ".DS_Store") files[relative(base, join(d.parentPath, d.name))] = join(d.parentPath, d.name);
+    }
+  }
+}
+const installs = collect("install");
+const paths = [...new Set([...Object.keys(files), ...installs.flatMap((i) => i.creates ?? [])])];
 
-// .claude/settings.json: the harness owns `hooks` and its plugins; every other key stays.
-const settings = readJson(".claude/settings.json", {});
-const hook = (script, extra = {}) => ({
-  type: "command",
-  command: `bash "$CLAUDE_PROJECT_DIR/.claude/hooks/${script}"`,
-  ...extra,
-});
-settings.hooks = {
-  SessionStart: [{ matcher: "startup|resume|clear", hooks: [hook("session-start.sh")] }],
-  PreToolUse: [{ matcher: "Bash", hooks: [hook("guard-commands.sh", { statusMessage: "Checking command" })] }],
-  PostToolUse: [
-    { matcher: "Edit|Write", hooks: [hook("format-lint-file.sh", { timeout: 60, statusMessage: "Formatting and linting" })] },
-  ],
-  Stop: [{ hooks: [hook("check-all.sh", { timeout: 600, statusMessage: "Running checks" })] }],
+// What the previous run wrote, so what no module needs any more goes too.
+// A harness.json from before `merged` lists the scripts, plugins and permissions it set instead.
+const previous = {
+  paths: [],
+  mcp: [],
+  merged: {
+    "package.json": { scripts: Object.fromEntries((old.scripts ?? []).map((name) => [name, readJson("package.json").scripts?.[name]])) },
+    ".claude/settings.json": { enabledPlugins: Object.fromEntries((old.plugins ?? []).map((p) => [p, true])), permissions: old.permissions ?? {} },
+  },
+  ...old,
 };
-const plugins = [...new Set(collect("plugins"))];
-settings.enabledPlugins ??= {};
-for (const p of previous.plugins) if (!plugins.includes(p)) delete settings.enabledPlugins[p];
-for (const p of plugins) settings.enabledPlugins[p] = true;
-settings.permissions ??= {};
-settings.permissions.deny = [...new Set([...(settings.permissions.deny ?? []), "Read(./.env)", "Read(./.env.*)"])];
-writeJson(".claude/settings.json", settings);
 
-// .claude/skills: each module's skills are copied whole from library/.claude/skills, replacing the old copy.
-const skills = Object.keys(merge("skills"));
-for (const name of previous.skills) if (!skills.includes(name)) rmSync(`.claude/skills/${name}`, { recursive: true, force: true });
-mkdirSync(".claude/skills", { recursive: true });
-for (const name of skills) {
-  const from = join(library, ".claude", "skills", name);
-  if (!existsSync(from)) fail(`skill "${name}" is missing from library/.claude/skills`);
-  rmSync(`.claude/skills/${name}`, { recursive: true, force: true });
-  cpSync(from, `.claude/skills/${name}`, { recursive: true });
+// What the harness wrote last, by path: the base for the next merge, kept in .claude/harness.json.
+// Before 0.28 it was a folder of copies, .claude/harness-base/; its files move in here.
+const legacyBase = ".claude/harness-base";
+const base = { ...old.base };
+if (existsSync(legacyBase)) {
+  for (const d of readdirSync(legacyBase, { recursive: true, withFileTypes: true })) {
+    if (!d.isFile() || d.name.endsWith(".new")) continue;
+    base[relative(legacyBase, join(d.parentPath, d.name))] ??= readFileSync(join(d.parentPath, d.name), "utf8");
+  }
 }
+// The harness version of a file the skill merges by hand; the skill deletes the folder once merged.
+const mergePath = (path) => join(".claude/harness-merge", path);
 
-// Templates: Copier renders them; one missing here means copier.yml `_exclude` and modules.json disagree.
-for (const path of collect("templates")) if (!existsSync(path)) fail(`template "${path}" was not rendered; check _exclude in copier.yml`);
+// Paths no module needs any more are removed, except a file the project has edited.
+const edited = (path) => path in base && existsSync(path) && readFileSync(path, "utf8") !== base[path];
+// A folder a removed file leaves empty goes too.
+const prune = (dir) => {
+  for (; dir !== "." && existsSync(dir) && !readdirSync(dir).length; dir = dirname(dir)) rmSync(dir, { recursive: true });
+};
+const notes = [];
+const lock = readJson("skills-lock.json", null);
+for (const path of previous.paths) {
+  if (paths.includes(path)) continue;
+  if (edited(path)) notes.push(`${path}: no module needs it any more, but the project edited it, so it stays`);
+  else rmSync(path, { recursive: true, force: true });
+  delete base[path];
+  prune(dirname(path));
+  if (lock?.skills && path.startsWith(".claude/skills/")) delete lock.skills[path.slice(".claude/skills/".length)];
+}
+if (lock) writeJson("skills-lock.json", lock);
 
-// Files: copied whole from library/ to the same path.
-const values = { port: String(stack.port), css: stack.css, srcDirs: stack.srcDirs.join(" ") };
-const files = [...new Set(collect("files"))];
-for (const path of previous.files ?? []) if (!files.includes(path)) rmSync(path, { force: true });
-for (const path of files) {
-  const from = join(library, path);
-  if (!existsSync(from)) fail(`file "${path}" is missing from library/`);
+// Each file keeps the project's edits: `base` holds what the harness wrote last,
+// and the harness changes since then are merged into the project's version, as git merges branches.
+const write = (path, text) => {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, readFileSync(from, "utf8").replace(/\{(port|css|srcDirs)\}/g, (_, key) => values[key]));
+  writeFileSync(path, text);
+};
+const tmp = mkdtempSync(join(tmpdir(), "harness-"));
+// The same file under another extension (eslint.config.js for eslint.config.mjs): its tool reads only one.
+const stem = (name) => (name.lastIndexOf(".") > 0 ? name.slice(0, name.lastIndexOf(".")) : name);
+const sibling = (path) =>
+  stem(basename(path)) !== basename(path) && existsSync(dirname(path))
+    ? readdirSync(dirname(path)).find((f) => f !== basename(path) && stem(f) === stem(basename(path)))
+    : undefined;
+for (const [path, source] of Object.entries(files)) {
+  const next = readFileSync(source, "utf8");
+  const other = sibling(path) && join(dirname(path), sibling(path));
+  if (other && !existsSync(path)) {
+    // The project has this file under another name: leave it for the skill to merge and rename.
+    notes.push(`${path}: the project has it as ${other}; merge the harness version into it and rename it to ${path} (saved as ${mergePath(path)})`);
+    write(mergePath(path), next);
+    base[path] = next;
+    continue;
+  }
+  if (other) notes.push(`${path}: ${other} is there too, and its tool reads only one; merge ${other} into ${path} and delete it`);
+  if (existsSync(mergePath(path))) {
+    // Still waiting for the skill to merge it by hand: refresh the harness version, keep the project's file.
+    notes.push(`${path}: not merged yet; merge the harness version by hand (saved as ${mergePath(path)})`);
+    write(mergePath(path), next);
+    base[path] = next;
+    continue;
+  }
+  const current = existsSync(path) ? readFileSync(path, "utf8") : next;
+  if (current !== next && path in base) {
+    if (current !== base[path]) {
+      write(join(tmp, "base"), base[path]);
+      write(join(tmp, "next"), next);
+      try {
+        execSync(`git merge-file -L project -L last-install -L harness "${path}" "${join(tmp, "base")}" "${join(tmp, "next")}"`, { stdio: "ignore" });
+      } catch {
+        notes.push(`${path}: merge conflicts; resolve the <<<<<<< markers`);
+      }
+      base[path] = next;
+      continue;
+    }
+  } else if (current !== next && !previous.paths.includes(path)) {
+    // The project had this file before the harness: leave it for the skill to merge.
+    notes.push(`${path}: the project already had it; merge the harness version by hand (saved as ${mergePath(path)})`);
+    write(mergePath(path), next);
+    base[path] = next;
+    continue;
+  }
+  write(path, next);
+  base[path] = next;
+}
+rmSync(tmp, { recursive: true });
+
+// package.json scripts, .claude/settings.json and .mcp.json servers: the modules' keys are set, the project's own are kept.
+const scripts = Object.assign({}, ...modules.map(([, m]) => ({ ...m.scripts, ...m.frameworkScripts?.[frameworkId] })));
+const merged = {
+  "package.json": { scripts: Object.fromEntries(Object.entries(scripts).map(([name, s]) => [name, s.command.replace("{srcDirs}", framework.srcDirs.join(" "))])) },
+  ".claude/settings.json": modules.reduce((settings, [, m]) => merge(settings, m.settings ?? {}), {}),
+  ".mcp.json": { mcpServers: Object.assign({}, ...modules.map(([, m]) => m.mcpServers ?? {})) },
+};
+for (const [path, add] of Object.entries(merged)) {
+  const json = readJson(path, {});
+  unmerge(json, previous.merged[path] ?? {}, add);
+  const kept = [];
+  writeJson(path, merge(json, add, kept));
+  for (const k of kept) notes.push(`${path}: the project's ${k.key} stays ${JSON.stringify(k.project)}; the harness one is ${JSON.stringify(k.harness)}`);
 }
 
-// .mcp.json: the harness servers are set from library/.mcp.json, the project's own are kept.
-const serverDefs = readJson(join(library, ".mcp.json"), { mcpServers: {} }).mcpServers;
-const servers = Object.fromEntries(
-  [...new Set(collect("mcp"))].map((name) => {
-    if (!serverDefs[name]) fail(`MCP server "${name}" is missing from library/.mcp.json`);
-    return [name, serverDefs[name]];
-  }),
-);
-const mcp = readJson(".mcp.json", { mcpServers: {} });
-for (const name of previous.mcp) if (!(name in servers)) delete mcp.mcpServers[name];
-Object.assign(mcp.mcpServers, servers);
+// The `dev` script serves on the port when it names none.
+if (pkg.scripts?.dev && !devPort) {
+  const json = readJson("package.json");
+  json.scripts.dev += ` --port ${port}`;
+  writeJson("package.json", json);
+  notes.push(`package.json: the dev script now serves on port ${port}: ${json.scripts.dev}`);
+}
+
+// .mcp.json: a server an install added goes with its module too; with no servers left, the file goes.
+const mcpNames = [...collect("mcp"), ...Object.keys(merged[".mcp.json"].mcpServers)];
+const mcp = { mcpServers: {}, ...readJson(".mcp.json", {}) };
+for (const name of previous.mcp) if (!mcpNames.includes(name)) delete mcp.mcpServers[name];
 if (Object.keys(mcp.mcpServers).length) writeJson(".mcp.json", mcp);
+else rmSync(".mcp.json", { force: true });
 
 // .claude/harness.json: what the hooks read, and what this run wrote.
 const checks = collect("checks").filter((c) => !skip.has(c.name));
 const fileChecks = collect("fileChecks").filter((c) => !skip.has(c.name));
 writeJson(".claude/harness.json", {
-  $comment: "Written by the harness template (tasks/apply.mjs). Do not edit; change the Copier answers instead.",
-  stack: stackId,
-  port: stack.port,
+  $comment: "Written by the frontend-harness plugin (tasks/apply.mjs). Do not edit; change the answers with /frontend-harness:setup.",
+  version,
+  framework: frameworkId,
   modules: modules.map(([id]) => id),
   skipChecks: [...skip],
+  docsLanguage: answers.docsLanguage,
+  port,
   checks,
   fileChecks,
-  scripts: Object.keys(scripts),
-  skills,
-  files,
-  plugins,
-  mcp: Object.keys(servers),
+  paths,
+  merged,
+  mcp: mcpNames,
+  base,
 });
+rmSync(legacyBase, { recursive: true, force: true });
 
-// .claude/harness.md: the always-loaded summary CLAUDE.md imports.
-const list = (entries, link) => entries.map(([name, text]) => `- ${link(name)}: ${text}`).join("\n");
-const scriptDocs = Object.entries(merge("scripts")).map(([name, s]) => `npm run ${name}`.padEnd(24) + `# ${s.describe}`);
-const githooks = merge("githooks");
-const sections = merge("sections");
+// .claude/rules/harness.md: the always-loaded summary (a rule with no paths). Before 0.29 it was .claude/harness.md.
+rmSync(".claude/harness.md", { force: true });
 const md = [
   "# Harness",
   "",
-  "Written by the harness template from `.claude/harness.json`; do not edit by hand.",
+  "Written by the frontend-harness plugin from `.claude/harness.json`; do not edit by hand.",
+  "",
+  ...(paths.includes("AGENTS.md") ? ["@../../AGENTS.md", ""] : []),
+  `Harness modules: ${modules.map(([id]) => id).join(", ")}. Specs and plans are written in ${answers.docsLanguage}.`,
   "",
   "## Commands",
   "",
   "```bash",
-  "npm run dev".padEnd(24) + `# http://localhost:${stack.port}`,
-  ...scriptDocs,
+  "npm run dev".padEnd(24) + `# http://localhost:${port}`,
+  ...Object.entries(scripts).map(([name, s]) => `npm run ${name}`.padEnd(24) + `# ${s.description}`),
   "```",
   "",
-  "## Rules in `.claude/rules/`",
-  "",
-  list(Object.entries(merge("rules")), (n) => `\`${n}\``),
-  "",
-  "## Hooks",
-  "",
-  "Claude Code hooks in `.claude/hooks/`, set in `.claude/settings.json`. A red result blocks you until it is fixed.",
-  "",
-  "- `session-start.sh` (session start, resume or clear): reports whether dependencies are installed, whether a dev server already runs, and how many files are uncommitted.",
-  "- `guard-commands.sh` (before every Bash command): blocks force push and skipping git hooks (`--no-verify`, `SKIP_VERIFY`).",
-  `- \`format-lint-file.sh\` (after every edit): ${fileChecks.map((c) => c.name).join(", ")} on the edited file.`,
-  `- \`check-all.sh\` (end of every turn): ${checks.map((c) => c.name).join(", ")}; skipped when only \`.md\` files changed or the same code already passed.`,
-  ...(Object.keys(githooks).length
-    ? ["", "Git hooks in `.githooks/`, turned on by `npm install`:", "", list(Object.entries(githooks), (n) => `\`${n}\``)]
-    : []),
-  "",
-  "## Skills in `.claude/skills/`",
-  "",
-  list(Object.entries(merge("skills")), (n) => `\`${n}\``),
-  ...Object.entries(sections).flatMap(([title, body]) => ["", `## ${title}`, "", body]),
-  "",
 ].join("\n");
-writeFileSync(".claude/harness.md", md);
+write(".claude/rules/harness.md", md);
 
-// Hooks must be executable, and git must use .githooks/ even before the next npm install.
+// Hooks must be executable, and git must use .githooks/ (when a module brings git hooks)
+// even before the next npm install; without them, git goes back to the project's own hooks.
+// A project whose git hooks live elsewhere (husky) keeps them there.
 for (const dir of [".claude/hooks", ".githooks"]) {
   if (!existsSync(dir)) continue;
   for (const f of readdirSync(dir)) chmodSync(`${dir}/${f}`, 0o755);
 }
 try {
-  execSync("git config core.hooksPath .githooks", { stdio: "ignore" });
+  const hooksPath = execSync("git config core.hooksPath || true", { encoding: "utf8" }).trim();
+  if (!existsSync(".githooks")) {
+    if (hooksPath === ".githooks") execSync("git config --unset core.hooksPath");
+  } else if (!hooksPath || hooksPath === ".githooks") execSync("git config core.hooksPath .githooks", { stdio: "ignore" });
+  else notes.push(`git runs its hooks from ${hooksPath}, so the harness git hooks in .githooks/ do not run; call them from there`);
 } catch {
   // Not a git repo yet; `npm install` runs `prepare` later.
 }
 
-console.log(`harness: ${modules.map(([id]) => id).join(", ")} on ${stackId}`);
+console.log(`harness ${version}: ${modules.map(([id]) => id).join(", ")} on ${frameworkId}`);
+for (const note of notes) console.log(`harness: ${note}`);
 
 // npm packages last, so every file above is written even when the install fails.
 // Install only what the project does not have yet.
 const have = { ...pkg.dependencies, ...pkg.devDependencies };
-const stackDeps = modules.flatMap(([, m]) => m.stackDevDependencies?.[stackId] ?? []);
-const missing = [...new Set([...collect("devDependencies"), ...stackDeps])].filter((p) => !(p in have));
-if (missing.length && !process.env.HARNESS_NO_INSTALL) {
+const frameworkDeps = modules.flatMap(([, m]) => m.frameworkDevDependencies?.[frameworkId] ?? []);
+const missing = [...new Set([...collect("devDependencies"), ...frameworkDeps])].filter((p) => !(p in have));
+if (missing.length && !noInstall) {
   try {
     execSync(`npm install --save-dev ${missing.join(" ")}`, { stdio: "inherit" });
   } catch {
     fail(`npm install failed; install these by hand: ${missing.join(" ")}`);
+  }
+}
+
+// Install commands: each runs when a path it creates is missing (one that creates none, every time).
+if (!noInstall) {
+  for (const i of installs) {
+    if (i.creates?.every((path) => existsSync(path))) continue;
+    try {
+      execSync(i.command, { stdio: "inherit" });
+    } catch {
+      fail(`install failed; run by hand: ${i.command}`);
+    }
   }
 }
