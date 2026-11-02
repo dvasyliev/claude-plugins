@@ -35,10 +35,24 @@ Skills come with their modules; there is no separate skill question.
 
 Ask about `skipChecks` only when the user asks to turn a check off, or in step 4.
 
+### Libraries
+
+With the `libraries` module, settle which library each job uses. The jobs are the `sections` in `<template>/modules/best-practices/libraries/sections.json`. On an update, handle only sections with no answer in `.claude/harness.json` `libraries`; a section that has one keeps it. Do not look for use cases in the code: the rule is about code to come, and a chosen library is not installed, as a project adds it when its first code needs it.
+
+1. Give each section a recommended library, taking the first of these that applies:
+   - The section's current answer in `.claude/harness.json` `libraries`.
+   - An option found in `package.json` (`dependencies` or `devDependencies`; a name in `packages` ending in `/` matches a whole scope). With several found, it is the first in the section's order, and the section gets its own question in step 3.
+   - An option whose `firstWhen` matches another section's library, such as Base UI for notifications when components use Base UI. In step 3 the answer already given counts, not the recommendation.
+   - The section's first option.
+2. Show the whole list in one `AskUserQuestion`, in the user's language and with nothing else in the question: "Recommended libraries as the project grows: components — Base UI; forms — React Hook Form; ...". Its options are "Accept" and "Change by section". On "Accept", these are the answers, except for sections left for step 3.
+3. On "Change by section", ask with `AskUserQuestion`, one question per section, the section's `title` as header, up to 4 questions per call (a second call for the rest). Options, in this order: the recommended library with "(recommended)" after its label, the section's other options in their order, then "No library", described by the section's `platform`. Each option's label is its `name`, its description its `when`. The user names any other library through "Other".
+
+An answer is the option's `id`, `none` for "No library", or the name the user gave.
+
 ## 3. Run the template
 
 ```bash
-node <template>/tasks/apply.mjs '{"framework": "<framework>", "modules": [...], "skipChecks": [...], "docsLanguage": "<language>"}'
+node <template>/tasks/apply.mjs '{"framework": "<framework>", "modules": [...], "skipChecks": [...], "docsLanguage": "<language>", "libraries": {"<section id>": "<answer>"}}'
 ```
 
 On an update, leave out the answers that do not change; they keep their values from `.claude/harness.json`. `docsLanguage` is the language of specs and plans (default English); ask if the project's docs do not show it. The dev server port, which the hooks and the end-to-end tests use, is the one the project's `dev` script sets (`--port` or `-p`), else one `apply.mjs` derives from the folder name (3000–3999) and adds to the `dev` script, so projects on one machine rarely share it. To change it, change the `dev` script.
