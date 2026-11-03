@@ -1,0 +1,15 @@
+{
+  "name": "frontend-harness",
+  "description": "Dmytro Vasyliev's frontend-harness Claude Code plugin",
+  "owner": {
+    "name": "Dmytro Vasyliev"
+  },
+  "allowCrossMarketplaceDependenciesOn": ["claude-plugins-official"],
+  "plugins": [
+    {
+      "name": "frontend-harness",
+      "source": "./plugins/frontend-harness",
+      "description": "Claude Code plugin that sets up hooks, rules and checks so Claude writes code that fits your React or Next.js project"
+    }
+  ]
+}

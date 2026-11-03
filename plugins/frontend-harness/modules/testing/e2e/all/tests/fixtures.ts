@@ -23,15 +23,26 @@ const thenHydrated =
     return response;
   };
 
-// Every page a test opens is checked for accessibility problems (WCAG 2.1 A and AA).
+// Checks the page as it is now for accessibility problems (WCAG 2.1 A and AA).
+// Call it once a menu or dialog a test opens is on screen. The focus guards
+// that Floating UI and Base UI put around a popup are skipped: they hold focus
+// only for a moment and must be aria-hidden, which axe takes for a problem
+// (floating-ui/floating-ui#2758).
+export const expectAccessible = async (page: Page) => {
+  const axe = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .exclude("[data-floating-ui-focus-guard]")
+    .exclude("[data-base-ui-focus-guard]")
+    .analyze();
+  expect(axe.violations).toEqual([]);
+};
+
+// Every page a test opens is checked.
 const thenAccessible =
   <A extends unknown[], R>(page: Page, load: (...args: A) => Promise<R>) =>
   async (...args: A) => {
     const response = await load(...args);
-    const axe = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-      .analyze();
-    expect(axe.violations).toEqual([]);
+    await expectAccessible(page);
     return response;
   };
 
