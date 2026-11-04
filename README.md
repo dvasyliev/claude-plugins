@@ -10,6 +10,18 @@ Claude Code plugin that sets up hooks, rules and checks so Claude writes code th
 
 frontend-harness makes Claude check its own work. After every change, it checks the code. If something is broken, Claude fixes it before it tells you it is done. You get working code, not a list of things to clean up.
 
+## Table of Contents
+
+- [The problems it solves](#the-problems-it-solves)
+- [Use cases](#use-cases)
+- [Install](#install)
+- [Update](#update)
+- [Commands](#commands)
+- [Modules](#modules)
+- [My Educational Courses](#my-educational-courses)
+- [Contributing](#contributing)
+- [License](#license)
+
 ## The problems it solves
 
 | Without it | With it |
@@ -24,14 +36,19 @@ frontend-harness makes Claude check its own work. After every change, it checks 
 
 Everything goes into your project's own files (`.claude/`, `.githooks/`, configs, `package.json`), so it works without the plugin and for everyone who clones the project.
 
-## Table of Contents
+## Use cases
 
-- [Install](#install)
-- [Commands](#commands)
-- [Modules](#modules)
-- [My Educational Courses](#my-educational-courses)
-- [Contributing](#contributing)
-- [License](#license)
+**A new project:**
+
+1. Create the app: [Next.js](https://nextjs.org/docs/app/getting-started/installation) or [React with Vite](https://vite.dev/guide/#scaffolding-your-first-vite-project). Run `git init` and make the first commit.
+2. [Install](#install) the plugin and run `/frontend-harness:setup`. With the `libraries` module, it also asks which library to use for each job.
+3. Build. New code follows the rules from the start, so there is nothing to audit.
+
+**An existing project:**
+
+1. [Install](#install) the plugin and run `/frontend-harness:setup`. Pick the libraries there too: the audit checks the code against them.
+2. Run `/frontend-harness:audit` and pick what to fix. For a big project, audit a few modules at a time: `/frontend-harness:audit core`.
+3. Run the audit once more. The fixes move files, so Claude sees the code in a new way and may find a bit more. Stop when it finds only small things: each run finds a few new ones because Claude does not answer the same way twice, and the checks catch new problems on every change anyway.
 
 ## Install
 
@@ -45,6 +62,19 @@ claude plugin install frontend-harness@frontend-harness --scope local
 `--scope local` turns it on only for you in this project; `--scope project` for everyone on the project; `--scope user` in all your projects.
 
 Then open Claude Code in the project and run `/frontend-harness:setup`. It asks which framework and modules you want, adds the files, keeps what the project already had, runs the checks and commits. The files it adds: hooks, rules and settings in `.claude/`, git hooks in `.githooks/`, configs for the tools you picked, and scripts in `package.json`.
+
+## Update
+
+Run `/frontend-harness:update` in the project. It gets the newest plugin version, then updates the harness files in the project and keeps your own edits. It updates the plugin only in the scope this project uses and never installs it. Afterwards run `/reload-plugins` to get the new version's commands.
+
+To update only the plugin by hand, in the project's folder:
+
+```bash
+claude plugin marketplace update frontend-harness
+claude plugin update frontend-harness@frontend-harness --scope local
+```
+
+Use the scope you installed with, then run `/reload-plugins`.
 
 ## Commands
 
@@ -62,11 +92,11 @@ With the `feature-workflow` module, your project also gets:
 | `/feature-workflow` | Builds a feature step by step: spec, plan, tests first, a check in the browser. Claude uses it on its own for new features. |
 | `/improve-harness` | Finds where the harness let Claude down in this chat (a hook that did not run, a rule it ignored) and fixes what you approve. |
 
-To turn off one check, update the plugin or remove it, see the [plugin guide](plugins/frontend-harness/README.md).
+To turn off one check, ask Claude: "turn off the dupes check". To remove the plugin: `claude plugin uninstall frontend-harness@frontend-harness --scope local`. The harness already in the project stays.
 
 ## Modules
 
-Pick only what you need. `core` is always on.
+Pick only what you need. `core` is always on, you pick one linter, and `tailwind` and `next-docs` turn on by themselves when the project uses Tailwind or Next.js. Setup marks the ones it recommends.
 
 | Module | What it does for you |
 |---|---|
@@ -87,8 +117,6 @@ Pick only what you need. `core` is always on.
 | `next-docs` | Gives Claude the docs of your exact Next.js version. |
 | `page-speed` | Rules for fast pages, a browser tool to measure them, and a size limit for your code bundle (React). |
 
-Full details for each module: [plugin guide](plugins/frontend-harness/README.md#modules).
-
 <!-- COURSES:START -->
 ## My Educational Courses
 
@@ -100,11 +128,11 @@ I teach developers what I use in production: practical, project-based courses on
 #### AI Coding Courses
 
 <p>
-  <a href="https://go.dvasyliev.com/harness-engineering"><img src="https://raw.githubusercontent.com/dvasyliev/courses-links/main/covers/harness-engineering.png" width="150" alt="Harness Engineering: Modern AI Software Development Bootcamp"/></a>
-  <a href="https://go.dvasyliev.com/claude-code"><img src="https://raw.githubusercontent.com/dvasyliev/courses-links/main/covers/claude-code.png" width="150" alt="Claude Code: AI Crash Course for Developers"/></a>
+  <a href="https://go.dvasyliev.com/harness-engineering"><img src="https://raw.githubusercontent.com/dvasyliev/courses-links/main/covers/harness-engineering.png" width="150" alt="Claude Code Harness Engineering: Make AI Agents Reliable"/></a>
+  <a href="https://go.dvasyliev.com/claude-code"><img src="https://raw.githubusercontent.com/dvasyliev/courses-links/main/covers/claude-code.png" width="150" alt="Claude Code Crash Course: AI Coding for Developers"/></a>
   <a href="https://go.dvasyliev.com/openclaw"><img src="https://raw.githubusercontent.com/dvasyliev/courses-links/main/covers/openclaw.png" width="150" alt="OpenClaw for Developers: AI Coding Crash Course"/></a>
   <a href="https://go.dvasyliev.com/evaluating-ai-code"><img src="https://raw.githubusercontent.com/dvasyliev/courses-links/main/covers/evaluating-ai-code.png" width="150" alt="AI Code Review: Evaluate Python Code with Confidence"/></a>
-  <a href="https://go.dvasyliev.com/cca-f"><img src="https://raw.githubusercontent.com/dvasyliev/courses-links/main/covers/cca-f.png" width="150" alt="CCA-F: Claude Certified Architect - Practice Certification Exam"/></a>
+  <a href="https://go.dvasyliev.com/cca-f"><img src="https://raw.githubusercontent.com/dvasyliev/courses-links/main/covers/cca-f.png" width="150" alt="Claude Certified Architect CCAR-F Exam Prep: Real AI Project"/></a>
   <a href="https://go.dvasyliev.com/copilot"><img src="https://raw.githubusercontent.com/dvasyliev/courses-links/main/covers/copilot.png" width="150" alt="GitHub Copilot for Beginners: AI Coding Crash Course"/></a>
   <a href="https://go.dvasyliev.com/cursor"><img src="https://raw.githubusercontent.com/dvasyliev/courses-links/main/covers/cursor.png" width="150" alt="Cursor AI for Beginners: AI Coding Crash Course"/></a>
   <a href="https://go.dvasyliev.com/v0"><img src="https://raw.githubusercontent.com/dvasyliev/courses-links/main/covers/v0.png" width="150" alt="Vibe Coding for Developers: v0 AI, Supabase, Vercel Deploy"/></a>

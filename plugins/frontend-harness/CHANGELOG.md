@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.39.0 (2026-11-04)
+
+### Features
+
+- keep the Mac awake in pre-push and run a project's pre-push.local (89e8fb3)
+
+### Fixes
+
+- start the e2e dev server on the PORT the tests use (dcde9da)
+- run audit subagents on a named mid-tier model (8fe76d4)
+- regenerate Next.js route types before the type check (cc6e3c6)
+
+## 0.38.4 (2026-11-04)
+
+### Other
+
+- keep one README, the repository's (d66dc42)
+
+## 0.38.3 (2026-11-04)
+
+### Fixes
+
+- skip embeds from other sites in the e2e accessibility check (18d42c1)
+
+## 0.38.2 (2026-11-04)
+
+### Fixes
+
+- keep expectAccessible from failing knip before a spec uses it (77d69cf)
+
+## 0.38.1 (2026-11-04)
+
+### Other
+
+- describe both ways to update the plugin (39ef43f)
+
+## 0.38.0 (2026-11-04)
+
+### Features
+
+- fetch the newest plugin before updating a project (4d5aa1a)
+
+## 0.37.3 (2026-11-04)
+
+### Fixes
+
+- fix harness files in the template first during an audit (3816956)
+
 ## 0.37.2 (2026-11-03)
 
 ### Fixes

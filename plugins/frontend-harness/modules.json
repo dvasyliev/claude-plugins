@@ -46,6 +46,14 @@
           "description": "all checks at once, as the Stop hook runs them"
         }
       },
+      "frameworkScripts": {
+        "nextjs": {
+          "typecheck": {
+            "command": "next typegen && tsc -b",
+            "description": "TypeScript, after regenerating Next.js route types; never `tsc --noEmit`"
+          }
+        }
+      },
       "checks": [
         {
           "name": "types",
@@ -330,6 +338,7 @@
         "@playwright/cli",
         "@axe-core/playwright"
       ],
+      "gitignore": ["/test-results/", "/playwright-report/", "/.playwright-cli/"],
       "install": [
         {
           "command": "npx -y skills add microsoft/playwright-cli --skill playwright-cli -a claude-code --copy -y",
