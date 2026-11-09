@@ -103,7 +103,7 @@ Pick only what you need. `core` is always on, you pick one linter, and `tailwind
 | `core` | Formats and checks each file Claude edits. Runs all checks before Claude finishes. Blocks risky commands. Checks types (TypeScript). Keeps `CLAUDE.md` and the rules under 200 lines. |
 | `feature-workflow` | Claude works in steps: describe the feature, plan it, write tests first, check it in the browser. |
 | `context-size` | Warns before every message once the chat is over 200K tokens, so you `/compact` it or start over with `/clear`. |
-| `eslint` or `oxlint` | Finds code mistakes and bad patterns. Also stops files from getting too long. |
+| `eslint` or `oxlint` | Finds code mistakes, bad patterns and accessibility problems. Also stops files from getting too long. |
 | `knip` | Finds code and packages nobody uses. |
 | `jscpd` | Finds copied code. |
 | `tailwind` | Keeps Tailwind classes in the same order everywhere. |
@@ -116,6 +116,7 @@ Pick only what you need. `core` is always on, you pick one linter, and `tailwind
 | `context7` | Lets Claude read the current docs of your libraries, not old ones from memory. |
 | `libraries` | One chosen library for each job, so Claude does not add new ones. |
 | `next-docs` | Gives Claude the docs of your exact Next.js version. |
+| `resilience` | Calls to other services get time limits and safe retries, failures show an error you can act on, and a change clears old cached data. |
 | `page-speed` | Rules for fast pages, a browser tool to measure them, and a size limit for your code bundle (React). |
 
 <!-- COURSES:START -->
