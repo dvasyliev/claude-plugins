@@ -1,0 +1,356 @@
+{
+  "$comment": "The sections of the libraries rule. stacks: the stacks a section is for; only the sections of the chosen stacks are asked about and written. The setup skill asks one question per section; apply.mjs writes the rule from the answers. platform: what to use without a library, always in the rule. use: follows the library's name on its line. notes: rules that hold while a library is chosen. Options are in the order they are offered: the first is the recommended one, the rest by popularity. firstWhen moves an option to the front when another section chose the named option. An option's packages find it in package.json (a name ending in / matches a whole scope), or in pyproject.toml for a Python section; when says when to pick it. Keep at most three options per section: a question has room for three and No library. A section with no options is one the platform covers: its answer is none unless the user names a library. The answer is an option id, none, or any other name the user gave.",
+  "sections": [
+    {
+      "id": "components",
+      "title": "Components",
+      "stacks": ["react", "nextjs"],
+      "platform": "a plain `<button>` for toggles, a native `<select>` for a short list of options.",
+      "use": " for menus, popovers, windows, confirmations, radio groups, bottom panels and search suggestions. The platform covers only part of these: focus, keyboard navigation and positioning stay on you.",
+      "options": [
+        {
+          "id": "base-ui",
+          "name": "Base UI",
+          "packages": ["@base-ui/react"],
+          "when": "New projects: one library with every component, unstyled, including search suggestions."
+        },
+        {
+          "id": "radix",
+          "name": "Radix",
+          "packages": ["radix-ui", "@radix-ui/"],
+          "when": "Longest record and widest use, but no ready suggestions field."
+        },
+        {
+          "id": "mui",
+          "name": "MUI",
+          "packages": ["@mui/material"],
+          "when": "A ready set with its own look, for apps with no design of their own."
+        }
+      ]
+    },
+    {
+      "id": "forms",
+      "title": "Forms",
+      "stacks": ["react", "nextjs"],
+      "platform": "a native `<form>`, enough for a few independent fields.",
+      "use": ", when a form has many fields, fields that depend on each other, fields added at runtime, or errors per field as the user types. It uses the same schema as the server.",
+      "options": [
+        {
+          "id": "react-hook-form",
+          "name": "React Hook Form",
+          "packages": ["react-hook-form"],
+          "when": "The common default, with the widest use."
+        },
+        {
+          "id": "tanstack-form",
+          "name": "TanStack Form",
+          "packages": ["@tanstack/react-form"],
+          "when": "Strict types and async validation out of the box."
+        }
+      ]
+    },
+    {
+      "id": "validation",
+      "title": "Validation",
+      "stacks": ["react", "nextjs"],
+      "platform": "field attributes help the user; they protect nothing, as the server can get any request.",
+      "use": " for data from outside the code: request bodies, server action arguments, query values. Do not check these by hand or cast them.",
+      "notes": [
+        "Validate at the edge of a route or action; code behind it gets typed data and does not check again.",
+        "Keep the library out of client code unless a form needs it, so the browser does not download it.",
+        "Validate a third-party API's response only where a wrong answer would do real harm."
+      ],
+      "options": [
+        {
+          "id": "zod",
+          "name": "Zod",
+          "packages": ["zod"],
+          "when": "The common default, and most libraries connect to it."
+        },
+        {
+          "id": "valibot",
+          "name": "Valibot",
+          "packages": ["valibot"],
+          "when": "Validation runs in the browser and its download matters."
+        }
+      ]
+    },
+    {
+      "id": "url",
+      "title": "URL state",
+      "stacks": ["react", "nextjs"],
+      "platform": "`URLSearchParams` for building a one-off link or an address for a request.",
+      "use": " for filters and anything else that reads and changes the page's query parameters. Check that it works with the framework's caching before relying on it.",
+      "notes": [
+        "Changes that wait for a button, such as Apply in a panel, stay in local state until it is pressed."
+      ],
+      "options": [
+        {
+          "id": "nuqs",
+          "name": "nuqs",
+          "packages": ["nuqs"],
+          "when": "Pages with filters: typed parameters on client and server."
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "title": "Data",
+      "stacks": ["react", "nextjs"],
+      "platform": "a single request from the browser with nothing shared or saved around it is a plain `fetch`.",
+      "use": " for data in the browser: next pages of a list, search suggestions, data shared by many components, and every write that shows at once. In an app without server rendering, for all server data.",
+      "notes": [
+        "Do not write rollback by hand; a failed write puts the old data back through the library.",
+        "Writes to one item run in order, so quick clicks cannot race.",
+        "Do not fetch in `useEffect` when a query fits."
+      ],
+      "options": [
+        {
+          "id": "tanstack-query",
+          "name": "TanStack Query",
+          "packages": ["@tanstack/react-query"],
+          "when": "The common default: paging, writes with rollback and shared cache."
+        },
+        {
+          "id": "swr",
+          "name": "SWR",
+          "packages": ["swr"],
+          "when": "Mostly reading data; a smaller download and fewer features."
+        },
+        {
+          "id": "rtk-query",
+          "name": "RTK Query",
+          "packages": ["@reduxjs/toolkit"],
+          "when": "The project is built on Redux."
+        }
+      ]
+    },
+    {
+      "id": "client-state",
+      "title": "Client state",
+      "stacks": ["react", "nextjs"],
+      "platform": "the URL for what a link should keep, `useState` for one component, Context for a few components under one provider. Data from the server does not go in a hand-written store.",
+      "use": ", when state is shared by distant components and Context re-renders are measured as a real slowdown.",
+      "options": [
+        {
+          "id": "zustand",
+          "name": "Zustand",
+          "packages": ["zustand"],
+          "when": "One small store, the simplest choice."
+        },
+        {
+          "id": "redux-toolkit",
+          "name": "Redux Toolkit",
+          "packages": ["@reduxjs/toolkit"],
+          "when": "Large apps with strict patterns, or Redux is already there."
+        },
+        {
+          "id": "jotai",
+          "name": "Jotai",
+          "packages": ["jotai"],
+          "when": "Many small independent pieces of state."
+        }
+      ]
+    },
+    {
+      "id": "notifications",
+      "title": "Notifications",
+      "stacks": ["react", "nextjs"],
+      "platform": "an error shows in place as `role=\"alert\"`, through one shared component.",
+      "use": ", when a message must outlive the place it came from. Do not add a second toast library.",
+      "options": [
+        {
+          "id": "sonner",
+          "name": "Sonner",
+          "packages": ["sonner"],
+          "when": "The common default, with a ready-made look."
+        },
+        {
+          "id": "base-ui",
+          "name": "Base UI",
+          "packages": ["@base-ui/react"],
+          "firstWhen": { "components": "base-ui" },
+          "when": "Components come from Base UI, so nothing new to add."
+        },
+        {
+          "id": "react-toastify",
+          "name": "React-Toastify",
+          "packages": ["react-toastify"],
+          "when": "More built-in options, such as progress bars."
+        }
+      ]
+    },
+    {
+      "id": "dates",
+      "title": "Dates and numbers",
+      "stacks": ["react", "nextjs", "node"],
+      "platform": "`Intl` and `Date`.",
+      "use": ", only for calculations these cannot do, such as time zone arithmetic.",
+      "options": [
+        {
+          "id": "date-fns",
+          "name": "date-fns",
+          "packages": ["date-fns"],
+          "when": "Plain functions over `Date`; only what is imported is downloaded."
+        },
+        {
+          "id": "dayjs",
+          "name": "Day.js",
+          "packages": ["dayjs"],
+          "when": "Moving from Moment: nearly the same API."
+        }
+      ]
+    },
+    {
+      "id": "validation-node",
+      "title": "Validation",
+      "stacks": ["node"],
+      "platform": "TypeScript types and JSDoc check nothing at run time; data from outside the code can be anything.",
+      "use": " for data from outside the code: request bodies, query values, files, settings from the environment. Do not check these by hand or cast them.",
+      "notes": [
+        "Validate where the data comes in (a route, a script's input); code behind it gets typed data and does not check again.",
+        "Validate a third-party API's response only where a wrong answer would do real harm."
+      ],
+      "options": [
+        {
+          "id": "zod",
+          "name": "Zod",
+          "packages": ["zod"],
+          "when": "The common default, and most libraries connect to it."
+        }
+      ]
+    },
+    {
+      "id": "http-node",
+      "title": "HTTP",
+      "stacks": ["node"],
+      "platform": "`fetch` for every HTTP call, each with a time limit (`signal: AbortSignal.timeout(ms)`).",
+      "use": " for every HTTP call, still with a time limit on each request.",
+      "options": []
+    },
+    {
+      "id": "retry-node",
+      "title": "Retries",
+      "stacks": ["node"],
+      "platform": "one try; a failure goes back to the caller. No hand-written retry loop around `setTimeout`.",
+      "use": " for a call that can pass on its own (a timeout, 429, 502, 503, 504), only inside the service's client.",
+      "notes": ["Never wrap a client call in a second retry: the tries multiply."],
+      "options": [
+        {
+          "id": "p-retry",
+          "name": "p-retry",
+          "packages": ["p-retry"],
+          "when": "The common default: retries a promise with backoff and jitter, and stops on errors marked as final."
+        }
+      ]
+    },
+    {
+      "id": "http-mocks-node",
+      "title": "HTTP mocks in tests",
+      "stacks": ["node"],
+      "platform": "`vi.mock` on the client's function, when the request itself does not matter.",
+      "use": " in every test whose code sends an HTTP request. Tests never call a live service.",
+      "options": [
+        {
+          "id": "msw",
+          "name": "MSW",
+          "packages": ["msw"],
+          "when": "Mocks `fetch` and every other client at the network level (`msw/node`)."
+        }
+      ]
+    },
+    {
+      "id": "http",
+      "title": "HTTP",
+      "stacks": ["python"],
+      "platform": "`urllib.request` only for a one-off call in a script: no sessions, no connection reuse.",
+      "use": " for every HTTP call. Every request passes a `timeout` (ruff `S113` fails without it).",
+      "options": [
+        {
+          "id": "requests",
+          "name": "Requests",
+          "packages": ["requests"],
+          "when": "The common default for synchronous code, with the widest use."
+        },
+        {
+          "id": "httpx",
+          "name": "HTTPX",
+          "packages": ["httpx"],
+          "when": "Async code, or HTTP/2; nearly the same API as Requests."
+        }
+      ]
+    },
+    {
+      "id": "retry",
+      "title": "Retries",
+      "stacks": ["python"],
+      "platform": "one try; a failure goes back to the caller. No hand-written retry loop with `time.sleep`.",
+      "use": " for a call that can pass on its own (a timeout, 429, 502, 503, 504), only inside the service's client.",
+      "notes": ["Never wrap a client call in a second retry: the tries multiply."],
+      "options": [
+        {
+          "id": "tenacity",
+          "name": "Tenacity",
+          "packages": ["tenacity"],
+          "when": "The common default: backoff, jitter and when to stop, as a decorator."
+        }
+      ]
+    },
+    {
+      "id": "http-mocks",
+      "title": "HTTP mocks in tests",
+      "stacks": ["python"],
+      "platform": "`unittest.mock` on the client's function, when the request itself does not matter.",
+      "use": " in every test whose code sends an HTTP request. Tests never call a live service.",
+      "options": [
+        {
+          "id": "responses",
+          "name": "Responses",
+          "packages": ["responses"],
+          "when": "Mocks Requests."
+        },
+        {
+          "id": "respx",
+          "name": "RESPX",
+          "packages": ["respx"],
+          "firstWhen": { "http": "httpx" },
+          "when": "Mocks HTTPX."
+        }
+      ]
+    },
+    {
+      "id": "cli",
+      "title": "Command line",
+      "stacks": ["python"],
+      "platform": "`argparse` for a script with a few arguments. Never read `sys.argv` by hand.",
+      "use": " for a tool with subcommands or many options: the arguments and the help come from the function's type hints.",
+      "options": [
+        {
+          "id": "typer",
+          "name": "Typer",
+          "packages": ["typer"],
+          "when": "Typed arguments from type hints, built on Click."
+        }
+      ]
+    },
+    {
+      "id": "validation-python",
+      "title": "Data validation",
+      "stacks": ["python"],
+      "platform": "`dataclasses` for data the code builds itself; they check nothing at run time.",
+      "use": " for data from outside the code: request bodies, files, settings from the environment. Do not check these by hand or cast them.",
+      "notes": [
+        "Validate where the data comes in; code behind it gets typed models and does not check again.",
+        "Validate a third-party API's response only where a wrong answer would do real harm."
+      ],
+      "options": [
+        {
+          "id": "pydantic",
+          "name": "Pydantic",
+          "packages": ["pydantic"],
+          "when": "The common default, and most libraries connect to it."
+        }
+      ]
+    }
+  ]
+}
