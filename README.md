@@ -1,18 +1,35 @@
 # claude-plugins
 
-[![CI](https://github.com/dvasyliev/claude-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/dvasyliev/claude-plugins/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<p align="center">
+  <img src="assets/repo-banner.svg" alt="claude-plugins: Claude Code plugins in one marketplace, dvasyliev" width="100%">
+</p>
 
-> [!IMPORTANT]
-> ⚠️ **Using frontend-harness?** It is the previous version of codebase-harness. See the [migration from frontend-harness](plugins/codebase-harness/README.md#migration-from-frontend-harness).
+<p>
+  <a href="https://github.com/dvasyliev/claude-plugins/actions/workflows/ci.yml"><img src="https://github.com/dvasyliev/claude-plugins/actions/workflows/ci.yml/badge.svg" alt="CI" height="20"></a>
+  <a href="#add-the-marketplace"><img src="https://img.shields.io/badge/marketplace-dvasyliev-D97757?logo=claude&amp;logoColor=white" alt="Marketplace: dvasyliev" height="20"></a>
+  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/built-Claude_Code-D97757?logo=claude&amp;logoColor=white" alt="Built with Claude Code" height="20"></a>
+  <a href="https://github.com/dvasyliev"><img src="https://img.shields.io/badge/creator-@dvasyliev-181717?logo=github&amp;logoColor=white" alt="Creator: @dvasyliev" height="20"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-DFB317" alt="MIT license" height="20"></a>
+</p>
 
-My [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) plugins, in one marketplace, `dvasyliev`.
+<p>
+  <a href="#plugins"><b>Plugins</b></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="#add-the-marketplace"><b>Add the marketplace</b></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="#contributing"><b>Contributing</b></a>
+</p>
 
 ## Plugins
 
 | Plugin | What it does |
 |---|---|
 | [codebase-harness](plugins/codebase-harness/README.md) | Sets up hooks, rules and checks so Claude checks its own work and writes code that fits your project: React, Next.js, Python or Node. |
+
+## Renamed: frontend-harness is now codebase-harness
+
+> [!IMPORTANT]
+> frontend-harness was renamed to codebase-harness when it got Python and Node support. If you installed frontend-harness, move to codebase-harness with [these steps](plugins/codebase-harness/README.md#migration-from-frontend-harness). Your project keeps its harness files.
 
 ## Add the marketplace
 

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renameModules } from '../tasks/lib/stacks.mjs';
 import { REACT_PKG, apply, makeProject } from './helpers.mjs';
@@ -259,6 +259,30 @@ test('every raw.githubusercontent.com download in the catalog names a tag or com
   for (const url of urls) assert.doesNotMatch(url.split('/')[5], /^(master|main|HEAD)$/, url);
 });
 
+test('every raw.githubusercontent.com URL, docker image and npx -y in skills/ names a tag, commit or exact version', () => {
+  const skills = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills');
+  const files = readdirSync(skills, { recursive: true, withFileTypes: true }).filter((d) => d.isFile()).map((d) => join(d.parentPath, d.name));
+  let urls = 0;
+  let images = 0;
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    for (const [url] of text.matchAll(/https:\/\/raw\.githubusercontent\.com\/[^\s"'`)]+/g)) {
+      urls++;
+      assert.match(url.split('/')[5], /^(v?\d+(\.\d+)*|[0-9a-f]{40})$/, `${file}: ${url}`);
+    }
+    for (const [, flags] of text.matchAll(/npx -y((?: -p \S+)+| [^\s<"]+)/g)) {
+      for (const pkg of flags.trim().split(/\s+/).filter((w) => w !== '-p')) {
+        assert.match(pkg, /^(@[^/\s]+\/)?[^@\s]+@\d+\.\d+\.\d+$/, `${file}: npx -y ${pkg}`);
+      }
+    }
+    for (const [image] of text.matchAll(/docker run [^\n`]*/g)) {
+      images++;
+      assert.match(image, / [\w./-]+:v?\d+\.\d+\.\d+ /, `${file}: ${image}`);
+    }
+  }
+  assert.ok(urls > 0 && images > 0, `found ${urls} raw URLs and ${images} docker images in skills/`);
+});
+
 test('ci writes the workflow; dependency-updates lists only the package managers of the chosen stacks', () => {
   const ecosystems = (dir) => [...readFileSync(join(dir, '.github/dependabot.yml'), 'utf8').matchAll(/package-ecosystem: (\S+)/g)].map((m) => m[1]);
   const pyproject = '[project]\nname = "app"\n';
@@ -274,4 +298,78 @@ test('ci writes the workflow; dependency-updates lists only the package managers
   r = apply(python, { modules: ['core', 'ruff'] });
   assert.equal(r.status, 0, r.stderr);
   assert.ok(!existsSync(join(python, '.github')), 'the file and its folders go with the module');
+});
+
+test('modules that bring the same path must bring the same text', () => {
+  const plugin = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const modules = join(plugin, 'modules');
+  const catalog = JSON.parse(readFileSync(join(plugin, 'modules.json'), 'utf8'));
+  // The stacks a module applies to (its own `stacks` may name languages), and whether two modules can be in one project:
+  // some stack of each, the same or two that do not exclude each other.
+  const stacksOf = (id) => {
+    const m = catalog.modules[id];
+    const names = m.stacks ?? catalog.groups[m.group].stacks ?? Object.keys(catalog.stacks);
+    return Object.keys(catalog.stacks).filter((s) => names.includes(s) || names.includes(catalog.stacks[s].language));
+  };
+  const excludes = (a, b) => catalog.stacks[a].excludes?.includes(b) || catalog.stacks[b].excludes?.includes(a);
+  const together = (a, b) => stacksOf(a).some((x) => stacksOf(b).some((y) => !excludes(x, y)));
+  const sources = {};
+  for (const group of readdirSync(modules)) {
+    for (const id of readdirSync(join(modules, group))) {
+      const root = join(modules, group, id);
+      for (const d of readdirSync(root, { recursive: true, withFileTypes: true })) {
+        if (!d.isFile() || d.name === '.DS_Store') continue;
+        const file = join(d.parentPath, d.name);
+        const [folder, ...rest] = relative(root, file).split(sep);
+        // Only <module>/all|<language>|<stack>/ folders bring project files.
+        if (!['all', 'js', 'python', 'react', 'nextjs', 'node'].includes(folder)) continue;
+        ((sources[rest.join('/')] ??= {})[id] ??= []).push(file);
+      }
+    }
+  }
+  for (const [path, byModule] of Object.entries(sources)) {
+    const ids = Object.keys(byModule);
+    for (const [i, a] of ids.entries()) {
+      for (const b of ids.slice(i + 1)) {
+        if (!together(a, b)) continue;
+        const texts = new Set([...byModule[a], ...byModule[b]].map((f) => readFileSync(f, 'utf8')));
+        assert.equal(texts.size, 1, `${path} comes from both ${a} and ${b} with different text`);
+      }
+    }
+  }
+});
+
+test('releases applies the script, the step and the release script; releaseOn defaults to push', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  let r = apply(dir, { stacks: ['react'], modules: ['core', 'oxlint', 'releases'] });
+  assert.equal(r.status, 0, r.stderr);
+  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+  assert.equal(pkg.scripts.release, 'node .githooks/release.mjs');
+  assert.equal(pkg.scripts.prepare, 'git config core.hooksPath .githooks');
+  for (const path of ['.githooks/pre-push', '.githooks/pre-push.d/releases', '.githooks/release.mjs']) {
+    assert.ok(statSync(join(dir, path)).mode & 0o100, `${path} is executable`);
+  }
+  assert.equal(harnessJson(dir).releaseOn, 'push');
+  r = apply(dir, { releaseOn: 'manual' });
+  assert.equal(r.status, 0, r.stderr);
+  r = apply(dir, {});
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(harnessJson(dir).releaseOn, 'manual', 'the answer survives an update');
+  r = apply(dir, { modules: ['core', 'oxlint'] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal('releaseOn' in harnessJson(dir), false);
+});
+
+test('removing releases keeps the dispatcher while playwright stays, and removes it with both gone', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  let r = apply(dir, { stacks: ['react'], modules: ['core', 'oxlint', 'playwright', 'releases'] });
+  assert.equal(r.status, 0, r.stderr);
+  r = apply(dir, { modules: ['core', 'oxlint', 'playwright'] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(existsSync(join(dir, '.githooks/pre-push')));
+  assert.ok(!existsSync(join(dir, '.githooks/pre-push.d/releases')));
+  assert.ok(!existsSync(join(dir, '.githooks/release.mjs')));
+  r = apply(dir, { modules: ['core', 'oxlint'] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!existsSync(join(dir, '.githooks/pre-push')));
 });
