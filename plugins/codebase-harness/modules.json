@@ -75,6 +75,7 @@
       "required": true,
       "by": {
         "js": {
+          "audit": [".claude/rules/javascript.md"],
           "scripts": {
             "check": {
               "command": ".claude/hooks/check-all.sh --force",
@@ -82,8 +83,18 @@
             }
           }
         },
+        "react": {
+          "audit": [".claude/rules/structure-react.md"]
+        },
+        "nextjs": {
+          "audit": [".claude/rules/structure-nextjs.md"]
+        },
         "node": {
+          "audit": [".claude/rules/structure-node.md"],
           "gitignore": ["node_modules/"]
+        },
+        "python": {
+          "audit": [".claude/rules/structure-python.md"]
         }
       },
       "settings": {
@@ -268,7 +279,7 @@
       }
     },
     "eslint": {
-      "description": "ESLint with type-aware typescript-eslint rules, strict accessibility rules (jsx-a11y), no import cycles, a 400-line file limit and (on Next) the folder rules from structure.md. Needs TypeScript below 6.1.",
+      "description": "ESLint with type-aware typescript-eslint rules, strict accessibility rules (jsx-a11y), no import cycles, a 400-line file limit and (on Next) the folder rules from structure-nextjs.md. Needs TypeScript below 6.1.",
       "group": "web",
       "category": "linting",
       "detect": {
@@ -441,6 +452,36 @@
         }
       ],
       "devDependencies": ["knip"]
+    },
+    "dependency-cruiser": {
+      "description": "dependency-cruiser: units import each other only through their public entry, shared code never imports a unit, no cycles; checked at the end of every turn. Old violations are recorded at install and only new ones fail.",
+      "group": "node",
+      "category": "code-health",
+      "recommended": true,
+      "scripts": {
+        "deps": {
+          "command": "depcruise {srcDirs} --config .dependency-cruiser.cjs --ignore-known --output-type err",
+          "description": "import boundaries between units and shared code (dependency-cruiser)"
+        },
+        "deps:baseline": {
+          "command": "depcruise-baseline {srcDirs} --config .dependency-cruiser.cjs",
+          "description": "records today's boundary violations, so only new ones fail"
+        }
+      },
+      "checks": [
+        {
+          "name": "deps",
+          "script": "deps"
+        }
+      ],
+      "devDependencies": ["dependency-cruiser", "@swc/core"],
+      "install": [
+        {
+          "command": "npx depcruise-baseline {srcDirs} --config .dependency-cruiser.cjs",
+          "creates": [".dependency-cruiser-known-violations.json"]
+        }
+      ],
+      "audit": [".claude/rules/structure-node.md"]
     },
     "vulture": {
       "description": "vulture: unused Python code in the source folders, checked at the end of every turn.",

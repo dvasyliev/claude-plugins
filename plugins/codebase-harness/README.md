@@ -7,12 +7,11 @@
 <p>
   <a href="https://github.com/dvasyliev/claude-plugins/actions/workflows/ci.yml"><img src="https://github.com/dvasyliev/claude-plugins/actions/workflows/ci.yml/badge.svg" alt="CI" height="20"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdvasyliev%2Fclaude-plugins%2Fmain%2Fplugins%2Fcodebase-harness%2F.claude-plugin%2Fplugin.json&amp;query=%24.version&amp;label=version&amp;color=2F6B55" alt="Version" height="20"></a>
-  <a href="#stacks"><img src="https://img.shields.io/badge/stack-React-61DAFB?logo=react&amp;logoColor=black" alt="Stack: React" height="20"></a>
-  <a href="#stacks"><img src="https://img.shields.io/badge/stack-Next.js-000000?logo=nextdotjs&amp;logoColor=white" alt="Stack: Next.js" height="20"></a>
-  <a href="#stacks"><img src="https://img.shields.io/badge/stack-Node-5FA04E?logo=nodedotjs&amp;logoColor=white" alt="Stack: Node" height="20"></a>
-  <a href="#stacks"><img src="https://img.shields.io/badge/stack-Python-3776AB?logo=python&amp;logoColor=white" alt="Stack: Python" height="20"></a>
+  <a href="#stacks"><img src="https://img.shields.io/badge/React-61DAFB?logo=react&amp;logoColor=black" alt="React" height="20"></a>
+  <a href="#stacks"><img src="https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&amp;logoColor=white" alt="Next.js" height="20"></a>
+  <a href="#stacks"><img src="https://img.shields.io/badge/Node-5FA04E?logo=nodedotjs&amp;logoColor=white" alt="Node" height="20"></a>
+  <a href="#stacks"><img src="https://img.shields.io/badge/Python-3776AB?logo=python&amp;logoColor=white" alt="Python" height="20"></a>
   <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/built-Claude_Code-D97757?logo=claude&amp;logoColor=white" alt="Built with Claude Code" height="20"></a>
-  <a href="https://github.com/dvasyliev"><img src="https://img.shields.io/badge/creator-@dvasyliev-181717?logo=github&amp;logoColor=white" alt="Creator: @dvasyliev" height="20"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-DFB317" alt="MIT license" height="20"></a>
 </p>
 
@@ -59,7 +58,7 @@ codebase-harness makes Claude check its own work. After every change, it checks 
 | ❌ Claude adds a new library for a job the project already has one for. | ✅ One library for each job, and Claude uses it. |
 | ❌ The code slowly fills up with copied, unused and very long code. | ✅ Tools catch it on every change, and Claude cleans it up. |
 | ❌ A force push, a bad commit message or a leaked password slips through. | ✅ Risky commands are blocked, and every commit is checked. |
-| ❌ Code written before the rules does not follow them. | ✅ An audit shows where, and fixes what you pick. |
+| ❌ Code written before the rules does not follow them. | ✅ An audit shows where, and fixes what you pick. Setup and update offer it. |
 | ❌ Setting all this up by hand takes days. | ✅ One command sets it up, another updates it. |
 
 Everything goes into your project's own files (`.claude/`, `.githooks/`, configs, `package.json` or `pyproject.toml`), so it works without the plugin and for everyone who clones the project.
@@ -164,7 +163,7 @@ Each module is one tool or one set of rules. Modules are grouped by the stacks t
 
 | Module | What it does for you | Status |
 |---|---|---|
-| `core` | Formats and checks each file Claude edits. Runs all checks before Claude finishes. Blocks risky commands. Keeps `CLAUDE.md` and the rules under 200 lines. | Required |
+| `core` | Formats and checks each file Claude edits. Runs all checks before Claude finishes. Blocks risky commands. Keeps `CLAUDE.md` and the rules under 200 lines. Gives Claude a rule for where code goes (the structure rule, by stack), and on JavaScript a rule for reusing helpers, not swallowing errors and retrying in one place. At session start it names a Node version that does not match `.nvmrc` or `.node-version`. | Required |
 | `feature-workflow` | Claude works in steps: describe the feature, plan it, write tests first, check it in the browser. Offers a separate worktree when another agent or session works in the repo at the same time, or for an experiment. | Recommended |
 | `context-size` | Warns before every message once the chat is over 200K tokens, so you `/compact` it or start over with `/clear`. | Recommended |
 | `dupes` | Finds copied code in JavaScript, TypeScript and Python files (jscpd). | Recommended |
@@ -207,6 +206,7 @@ Each module is one tool or one set of rules. Modules are grouped by the stacks t
 
 | Module | What it does for you | Status |
 |---|---|---|
+| `dependency-cruiser` | Checks the imports: units import each other only through their public entry, shared code never imports a unit, no cycles. Old violations are recorded when it is installed, so only new ones fail. Offered when the code has a folder of two or more units. | Recommended |
 | `node-practices` | Gives Claude guides for backend code, modern JavaScript and tests. Calls to other services get time limits, and retries only inside a service's client. | Recommended |
 
 ### Python
@@ -214,11 +214,11 @@ Each module is one tool or one set of rules. Modules are grouped by the stacks t
 | Module | What it does for you | Status |
 |---|---|---|
 | `basedpyright` | Checks Python types. | Required |
-| `ruff` | Formats and lints Python. | Linter |
+| `ruff` | Formats and lints Python. Also flags swallowed errors (`S110`, `BLE001`), which can turn older code red on update. | Linter |
 | `file-size` | Stops Python files over 500 lines. | Required |
 | `vulture` | Finds Python code nobody uses. | Recommended |
 | `deptry` | Finds Python packages that are unused, missing, or used but not listed. | Recommended |
-| `import-linter` | Checks which package must never import which, as written in `.importlinter` or `[tool.importlinter]` in `pyproject.toml`. Offered when the code has two or more packages. | Optional |
+| `import-linter` | Checks the imports: the default contracts from the structure rule (shared never imports a unit, no cycles between units), plus the project's own, as written in `.importlinter` or `[tool.importlinter]` in `pyproject.toml`. Offered when the code has two or more units or packages. | Optional |
 | `pytest` | Runs unit tests (pytest), with coverage and mocked HTTP. | Recommended |
 | `python-practices` | Gives Claude guides for Python: patterns to avoid, code style, errors, project structure, retries and tests. Calls to other services get time limits, and retries only inside a service's client. | Recommended |
 

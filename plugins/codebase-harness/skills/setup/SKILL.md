@@ -51,24 +51,44 @@ Exactly one `linter` module is installed per stack: choose the one the project a
 
 Skills come with their modules; there is no separate skill question.
 
-**`import-linter`** (Python): offer it only when the Python folders hold two or more packages (a folder with `__init__.py`, or the packages inside a `src/` folder). List them and ask which must never import which (such as "`tools` never imports `pipelines`"). Write the answers to `.importlinter` at the root, which the project owns:
+**`import-linter`** (Python): offer it only when the package has a units subpackage with two or more units, or the Python folders hold two or more top-level packages. The package must also import: `uv run python -c "import <package>"` succeeds. If it does not, say the project needs a build system first (see `structure-python.md`) and leave the module out.
+
+The default contracts below apply when there is a units subpackage. With several top-level packages and no units subpackage, write `root_packages` (list them) in place of `root_package`, ask "which package must never import which", and write one `forbidden` contract per answer.
+
+Propose these default contracts in `.importlinter` at the root, which the project owns:
+
+- `forbidden`: shared never imports units.
+- `acyclic_siblings`: no cycles between units.
+- `independence`: units never import each other. Offer it as an option, since it is stricter than `structure.md`'s default.
+
+The user confirms the units and shared package names. "Which package must never import which" stays for other pairs, one `forbidden` contract per answer.
 
 ```ini
 [importlinter]
-root_packages =
-    <package>
-    <package>
+root_package = <package>
 
-[importlinter:contract:<source>-not-<target>]
-name = <source> never imports <target>
+[importlinter:contract:shared-not-units]
+name = Shared code never imports a unit
 type = forbidden
 source_modules =
-    <source>
+    <package>.<shared>
 forbidden_modules =
-    <target>
+    <package>.<units>
+
+[importlinter:contract:units-acyclic]
+name = No cycles between units
+type = acyclic_siblings
+ancestors =
+    <package>.<units>
 ```
 
-One contract per answer. With no answer, leave `import-linter` out. On an update, a `.importlinter` already there stays as it is. A project whose `pyproject.toml` has `[tool.importlinter]` already has its contracts: install `import-linter` without asking, and write no `.importlinter`, which import-linter would read instead.
+Violations that exist at install go into the contract's `ignore_imports`, so only new ones fail. Do it in this order: write `.importlinter`, run `uv run lint-imports`, add each `<importer> -> <imported>` line under the BROKEN contracts to `ignore_imports` (the exact pair, such as `app.shared.s -> app.features.a`, not its parent package), and run again until every contract is KEPT. For a chain in the BROKEN output (the first line starts in the source package, the next lines are indented), add its first line, the import written in the source package. Tell the user how many were added.
+
+With no contract wanted, leave `import-linter` out. On an update, a `.importlinter` already there stays as it is. A project whose `pyproject.toml` has `[tool.importlinter]` already has its contracts: install `import-linter` without asking, and write no `.importlinter`, which import-linter would read instead.
+
+**`dependency-cruiser`** (Node): offer it only when the source folders have a units folder: a folder of two or more folders, each holding code. A units folder anywhere counts, not only under `src/` (such as `bot/handlers/`). Show the units and shared folders you found, ask the user to confirm, and write them into the `UNITS` and `SHARED` lines at the top of `.dependency-cruiser.cjs`, using only non-capturing groups `(?:...)`: a `(...)` group breaks the rules. With no units folder, leave the module out and say why.
+
+After step 3 writes the file (not before: apply would treat a file written earlier as the project's own), and only when the module is newly installed (setup, or an update that adds it), edit the constants, then check that they match files: run `npx depcruise {srcDirs} --config .dependency-cruiser.cjs --output-type json` and count the modules whose `source` matches `UNITS`. With none, the check would pass on everything: fix the constant before going on. The packages need a supported Node, which the "Node version" check covers before step 3. The install records the baseline against the default `UNITS` and `SHARED`, so once the constants match, re-record it with `npm run deps:baseline` (it rewrites `.dependency-cruiser-known-violations.json`) and say how many violations it recorded; only new ones fail. On any other update never re-record the baseline: it would absorb new violations. `apply.mjs` merges the config's template changes; the project's constants stay.
 
 **`releases`**: offer it only when the project has no release tool of its own (none of `.release-please-manifest.json`, `.releaserc*`, `release.config.*`, `.changeset/`) and every tag matches `v*.*.*` (`git tag --list`); a user who asks for it gets it anyway. When `package.json` and `pyproject.toml` both have a version and the two differ, say so and ask which to keep before installing `releases`, then set the other to it: the release stops on different versions, so every push of the default branch would be blocked. With `releases`, ask `releaseOn` in the user's language: release on a push of the default branch (`push`, the default) or only by hand with the `release` script (`manual`).
 
@@ -87,6 +107,19 @@ With the `libraries` module, settle which library each job uses. The jobs are th
 3. On "Change by section", ask with `AskUserQuestion`, one question per section, the section's `title` as header, up to 4 questions per call (a second call for the rest). Options, in this order: the recommended library with "(recommended)" after its label, the section's other options in their order, then "No library", described by the section's `platform`. Each option's label is its `name`, its description its `when`. The user names any other library through "Other".
 
 An answer is the option's `id`, `none` for "No library", or the name the user gave.
+
+### Node version
+
+With a `js` stack, run this after the modules are chosen and before step 3 ("Run the template"), so a check that cannot run is never installed unnoticed.
+
+1. Read `node --version` and the version the project wants (`.nvmrc`, `.node-version`, `engines.node`).
+2. For each chosen module with npm packages, read each package's `engines.node` for the version that is installed (`package.json` or the lockfile) or that npm would install; `npm view <package> engines.node` reads `latest` and can raise a false alarm when npm would pick a fitting version.
+3. When the running Node is outside a range, say which tool and which range, and offer these in this order:
+   - Switch Node: write `.nvmrc`, and with nvm run `nvm install <v>` and `nvm alias default <v>`. nvm does not switch for hooks, and hooks run on the `node` in `PATH`; volta and mise switch through their shims.
+   - Pin the newest major of the tool that supports this Node (found with `npm view <package>@<major> engines.node`), installed before step 3 (`npm install -D <package>@<major>`, or the project's package manager).
+   - Leave the module out.
+   - Keep the module and add its check to `skipChecks` until Node changes. This does not work for a module whose `install` command runs the tool (`dependency-cruiser`): `apply.mjs` stops at the first failed install command, `skipChecks` does not cover it, and the baseline file is never created. Pin it or leave it out.
+4. When `.nvmrc` and the running Node differ, say that hooks and checks run on the one in `PATH`.
 
 ## 3. Run the template
 
@@ -118,6 +151,7 @@ Then read the `harness:` lines it printed, `git status` and `git diff`:
 4. **`CLAUDE.md`:** if "What this is" or "Architecture" still hold the `<...>` placeholders, read the project (`package.json`, README, folders, main modules) and write them, then show the user what you wrote.
 5. **Commit** only the files the harness wrote or you merged (including the removal of `.claude/harness-base/` in a project from before 0.28), with the message `chore(harness): install harness <version>` or `chore(harness): update harness to <version>`.
 6. Tell the user, in short: modules installed or removed, version, what still needs them (`/mcp` sign-in, a conflict you could not merge).
+7. **Audit offer (an install into a project that already has code):** when git tracks source files in the chosen stacks' `srcDirs` (`git ls-files -- <srcDirs>` lists any), ask with `AskUserQuestion`, as `../../references/questions.md` says: run `/codebase-harness:audit` now, to check the existing code against the new rules? One question, `multiSelect: false`, header "Audit", options "Audit now" (recommended; runs the audit skill) and "Later" (its description names the command: "run `/codebase-harness:audit` when you want it"). Skip this on an update (the update skill makes its own offer) and in a project with no code yet.
 
 ## Improving the harness itself
 
