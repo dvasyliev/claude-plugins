@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0 (2026-11-29)
+
+### Features
+
+- clean up a worktree once its pull request is merged (017dd02)
+
 ## 2.0.0 (2026-11-29)
 
 ### Breaking
