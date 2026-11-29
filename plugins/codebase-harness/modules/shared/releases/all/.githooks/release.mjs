@@ -40,13 +40,14 @@ if (hook) {
     .find(([, sha, remoteRef]) => remoteRef === `refs/heads/${main}` && sha === head);
   if (!line) process.exit(0);
   // A remote branch with commits this one lacks rejects the push; releasing first would leave the tag off the branch.
+  // Stop the push too: git would still send the tags of an earlier release (push.followTags) while it rejects the branch.
   const remoteSha = line[3];
   if (remoteSha && !/^0+$/.test(remoteSha)) {
     try {
       execFileSync("git", ["merge-base", "--is-ancestor", remoteSha, "HEAD"], { stdio: "ignore" });
     } catch {
       console.error(`release: origin/${main} has commits you do not have; pull first`);
-      process.exit(0);
+      process.exit(1);
     }
   }
 }

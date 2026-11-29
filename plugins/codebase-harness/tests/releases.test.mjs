@@ -257,7 +257,7 @@ test('hook mode releases on `git push origin HEAD`, whose local ref is HEAD', ()
   assert.equal(out.stderr, 'released v1.1.0; push again to send it');
 });
 
-test('hook mode does not release when the remote branch has commits the local one lacks', () => {
+test('hook mode stops the push, releasing nothing, when the remote branch has commits the local one lacks', () => {
   const r = hookRepo();
   const base = r.git('rev-parse', 'HEAD');
   // A remote commit made on top of base, then dropped locally: known but not an ancestor of HEAD.
@@ -266,7 +266,7 @@ test('hook mode does not release when the remote branch has commits the local on
   r.git('reset', '-q', '--hard', base);
   for (const sha of [remote, 'f'.repeat(40)]) {
     const out = r.hook([`refs/heads/main ${base} refs/heads/main ${sha}`]);
-    assert.deepEqual([out.status, out.stderr], [0, 'release: origin/main has commits you do not have; pull first']);
+    assert.deepEqual([out.status, out.stderr], [1, 'release: origin/main has commits you do not have; pull first']);
   }
   assert.equal(r.git('tag', '--list'), 'v1.0.0');
   // A remote that is behind is fine.
