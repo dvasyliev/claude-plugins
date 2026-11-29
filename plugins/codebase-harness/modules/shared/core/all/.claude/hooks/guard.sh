@@ -3,7 +3,9 @@
 # - force push and skipping git hooks, in a shell command;
 # - the project's secret env files (.env, .env.local, .env.production, ...):
 #   no reading, editing, searching or shell command that names one. Only
-#   .env.example stays open, so new variables can be added to it.
+#   files ending in .example (.env.example) stay open, so new variables can be
+#   added to them. The env scripts in .claude/scripts/ read the secret files
+#   themselves and print only names.
 
 set -uo pipefail # Run this file with bash.
 
@@ -31,10 +33,11 @@ shopt -s nocasematch
   && deny "skipping the git hooks is a human decision."
 shopt -u nocasematch
 
-# Rule 3: no secret env file: .env or .env.<anything> except .env.example.
+# Rule 3: no secret env file: .env or .env.<anything> (a .env.* glob too),
+# except a name ending in .example.
 secret() {
-  [[ "$1" =~ ^\.env(\..+)?$ && "$1" != ".env.example" ]] \
-    && deny "$1 holds secrets; Claude never reads or changes it. Tell the user what to put there; .env.example is open."
+  [[ "$1" =~ ^\.env(\..*)?$ && "$1" != *.example ]] \
+    && deny "$1 holds secrets; Claude never reads or changes it. Use the env scripts in .claude/scripts/ or tell the user what to put there; .env.example is open."
 }
 
 # File tools: the file or folder they work on, and Grep's file filter (.env* counts).

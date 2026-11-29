@@ -167,6 +167,7 @@ Each module is one tool or one set of rules. Modules are grouped by the stacks t
 | `feature-workflow` | Claude works in steps: describe the feature, plan it, write tests first, check it in the browser. Offers a separate worktree when another agent or session works in the repo at the same time, or for an experiment. | Recommended |
 | `context-size` | Warns before every message once the chat is over 200K tokens, so you `/compact` it or start over with `/clear`. | Recommended |
 | `dupes` | Finds copied code in JavaScript, TypeScript and Python files (jscpd). | Recommended |
+| `env-sync` | Fails when `.env.example` and your local env file differ in variables or their order, or the code reads a variable neither has, so the example never goes stale. Reads only names, never values. The `env-rename` skill renames or removes variables in the code, the env files and on the host, through scripts that never show a value (Claude itself may open only `.example` files). Gives Claude a rule to name variables after their provider and group them with a comment. | Recommended |
 | `commitlint` | Checks that commit messages follow one format. | Recommended |
 | `pre-commit` | Before each commit, looks for passwords and keys and checks the changed files. | Recommended |
 | `sync-deps` | Runs the package install (`npm install` or `pnpm install`, and `uv sync` on Python) for you after a pull or branch switch that changed the lockfile. | Optional |

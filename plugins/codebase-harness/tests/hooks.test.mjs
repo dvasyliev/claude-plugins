@@ -177,6 +177,8 @@ test('guard.sh blocks force push, skipped git hooks and secret env files, and le
     { command: 'git push --force origin main' },
     { command: 'git commit -m x --no-verify' },
     { command: `cat ${E}.local` },
+    { command: `perl -ni -e 1 ${E} ${E}.*` },
+    { command: `node --env-file=${E}.local -e 1` },
     { file_path: join(dir, E) },
     { file_path: join(dir, `${E}.production`) },
     { path: dir, glob: `${E}*` },
@@ -186,6 +188,8 @@ test('guard.sh blocks force push, skipped git hooks and secret env files, and le
     { command: 'git commit -F .githooks/pre-push' },
     { command: `cp ${E}.example /tmp/x` },
     { file_path: join(dir, `${E}.example`) },
+    { file_path: join(dir, `${E}.local.example`) },
+    { command: 'bash .claude/scripts/env-align.sh' },
     { file_path: join(dir, 'src/app.ts') },
   ]) assert.equal(guard(allowed), 0, JSON.stringify(allowed));
 });

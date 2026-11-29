@@ -2,7 +2,7 @@
   ".claude/harness.json": "df4c4e1ffa74ac0e0371b21c401b973abfb3f522ad47cada4d7f320e77add7e5",
   ".claude/hooks/check-all.sh": "3fa8b1aa187de6e5f36a4fb025044e0281574ce2f60fee2aade5d9f2244e709d",
   ".claude/hooks/format-lint-file.sh": "9a8acfd968eca864ae0000a7be80dc170385802ec80b5bc25ef157b6bcdc2e20",
-  ".claude/hooks/guard.sh": "66ef8afc394336ae8b87b17498ef9fc37424d83cc04b1efc1db08209595ada16",
+  ".claude/hooks/guard.sh": "310c36fc99227f1752ce758d8633f127f9662c995944007cd6e12addaa350628",
   ".claude/hooks/node-version.sh": "2ddd41403657b3cbd6bfa4bd99d08ff602a5ed12720c8b5f3f5e3dcd0a6cb333",
   ".claude/hooks/session-start.sh": "c0d27c57131baaca8fbb64b8cc66e4f31979f9a408bb1e63d7848e5b881604c2",
   ".claude/rules/commits.md": "583c56f8598612ba4cb34c7fa2b9719c0ea572066a3f6b024dfe83e5a77c856f",

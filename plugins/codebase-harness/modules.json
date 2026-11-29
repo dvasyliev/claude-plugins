@@ -563,6 +563,24 @@
       ],
       "devDependencies": ["import-linter"]
     },
+    "env-sync": {
+      "description": "Fails when .env.example, the local env file and the code disagree on which variables exist (names only, never values), checked at the end of every turn; with a rule on naming and grouping them.",
+      "group": "shared",
+      "category": "code-health",
+      "recommended": true,
+      "scripts": {
+        "env-sync": {
+          "command": "bash .claude/checks/env-sync.sh",
+          "description": "the same variables in .env.example, the local env file and the code"
+        }
+      },
+      "checks": [
+        {
+          "name": "env-sync",
+          "script": "env-sync"
+        }
+      ]
+    },
     "tailwind": {
       "description": "Prettier plugin that sorts Tailwind classes, with its .prettierrc.json.",
       "group": "web",
