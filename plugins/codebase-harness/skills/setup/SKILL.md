@@ -115,11 +115,11 @@ With a `js` stack, run this after the modules are chosen and before step 3 ("Run
 1. Read `node --version` and the version the project wants (`.nvmrc`, `.node-version`, `engines.node`).
 2. For each chosen module with npm packages, read each package's `engines.node` for the version that is installed (`package.json` or the lockfile) or that npm would install; `npm view <package> engines.node` reads `latest` and can raise a false alarm when npm would pick a fitting version.
 3. When the running Node is outside a range, say which tool and which range, and offer these in this order:
-   - Switch Node: write `.nvmrc`, and with nvm run `nvm install <v>` and `nvm alias default <v>`. nvm does not switch for hooks, and hooks run on the `node` in `PATH`; volta and mise switch through their shims.
+   - Switch Node: write `.nvmrc`, and with nvm run `nvm install <v>` and `nvm alias default <v>`. The hooks then run on that version (`node-version.sh` puts an nvm or fnm install of it first on PATH); volta and mise switch through their shims.
    - Pin the newest major of the tool that supports this Node (found with `npm view <package>@<major> engines.node`), installed before step 3 (`npm install -D <package>@<major>`, or the project's package manager).
    - Leave the module out.
    - Keep the module and add its check to `skipChecks` until Node changes. This does not work for a module whose `install` command runs the tool (`dependency-cruiser`): `apply.mjs` stops at the first failed install command, `skipChecks` does not cover it, and the baseline file is never created. Pin it or leave it out.
-4. When `.nvmrc` and the running Node differ, say that hooks and checks run on the one in `PATH`.
+4. When `.nvmrc` and the running Node differ, say that hooks and checks run on the `.nvmrc` version when nvm or fnm has it installed, else on the one in `PATH`.
 
 ## 3. Run the template
 

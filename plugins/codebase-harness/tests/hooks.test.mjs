@@ -139,14 +139,15 @@ function nodeLine(files, nodeVersion) {
   mkdirSync(bin, { recursive: true });
   writeFileSync(join(bin, 'node'), `#!/bin/sh\necho ${nodeVersion}\n`);
   chmodSync(join(bin, 'node'), 0o755);
-  const r = run(dir, 'session-start.sh', [], '', { PATH: `${bin}:${process.env.PATH}` });
+  // Empty nvm and fnm folders, so the Node versions installed on this machine do not count.
+  const r = run(dir, 'session-start.sh', [], '', { PATH: `${bin}:${process.env.PATH}`, NVM_DIR: bin, FNM_DIR: bin });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout.split('\n').filter((l) => /node/i.test(l));
 }
 
 test('session-start.sh names a Node that differs from .nvmrc', () => {
   assert.deepEqual(nodeLine({ '.nvmrc': '24\n' }, 'v25.8.2'), [
-    '- WARNING: node on PATH is v25.8.2, the project asks for 24 (.nvmrc). Hooks and checks run on v25.8.2.',
+    '- WARNING: node on PATH is v25.8.2, the project asks for 24 (.nvmrc), which nvm or fnm does not have. Hooks and checks run on v25.8.2.',
   ]);
 });
 
