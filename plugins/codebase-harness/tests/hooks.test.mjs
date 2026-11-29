@@ -182,6 +182,14 @@ test('guard.sh blocks force push, skipped git hooks and secret env files, and le
     { file_path: join(dir, E) },
     { file_path: join(dir, `${E}.production`) },
     { path: dir, glob: `${E}*` },
+    { path: dir, glob: '.e*' },
+    { command: 'cat .en?' },
+    { command: 'git push origin +main' },
+    { command: 'git push -fu origin main' },
+    { command: 'git commit -nm x' },
+    { command: 'HUSKY=0 git commit -m x' },
+    { command: 'git -c core.hooksPath=/dev/null commit -m x' },
+    { command: `python - <<'EOF'\nopen('${E}')\nEOF` },
   ]) assert.equal(guard(blocked), 2, JSON.stringify(blocked));
   for (const allowed of [
     { command: 'git push origin main' },
@@ -189,7 +197,14 @@ test('guard.sh blocks force push, skipped git hooks and secret env files, and le
     { command: `cp ${E}.example /tmp/x` },
     { file_path: join(dir, `${E}.example`) },
     { file_path: join(dir, `${E}.local.example`) },
-    { command: 'bash .claude/scripts/env-align.sh' },
+    { command: 'bash .claude/checks/env-sync.sh' },
     { file_path: join(dir, 'src/app.ts') },
+    { command: `echo see ${E}.example.` },
+    { command: `git commit -m "never read ${E}, never use --no-verify"` },
+    { command: `git commit -F - <<'EOF'\nfix: mention ${E} and git push -f\nEOF` },
+    { command: `gh pr create --title "x" --body "about ${E}"` },
+    { command: 'git push origin feature-f' },
+    { command: 'git config core.hooksPath .githooks' },
+    { command: 'cat src/.envrc foo.env' },
   ]) assert.equal(guard(allowed), 0, JSON.stringify(allowed));
 });
