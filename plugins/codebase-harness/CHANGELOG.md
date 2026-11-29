@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0 (2026-11-29)
+
+### Breaking
+
+- env-sync is a names check and a short rule (383b0c2)
+
+### Fixes
+
+- guard skips prose and closes force push and hook skipping gaps (4db416b)
+- the release hook stops a push the remote would reject, CI pins setup-uv (a8c97b0)
+
 ## 1.5.0 (2026-11-29)
 
 ### Features
