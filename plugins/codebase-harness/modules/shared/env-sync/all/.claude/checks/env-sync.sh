@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Fails when the env files and the code disagree on which variables exist:
-# - .env.example sets the same variables as the local env file (.env.local, else .env),
-#   in the same order;
+# - .env.example sets the same variables as the local env file (.env.local, else .env);
 # - every variable the code reads is in .env.example, unless the project sets it itself
 #   (in a package.json script, `process.env.NAME = ...`, or a `NAME:` key in a *.config.* file).
 # Reads only the variable names, never their values.
@@ -32,7 +31,8 @@ read_names() {
       print "$1\n" while $c =~ /os\.(?:environ\.get|getenv)\(\s*["\x27]([A-Za-z_]\w*)/g;
       print "$1\n" while $c =~ /os\.environ\[\s*["\x27]([A-Za-z_]\w*)/g;
       while ($c =~ /\{([^{}]*)\}\s*=\s*process\.env\b/g) {
-        for my $part (split /,/, $1) { print "$1\n" if $part =~ /^\s*([A-Za-z_]\w*)/ }
+        # `NAME: _x` drops the variable (to pass the rest on), it does not read it.
+        for my $part (split /,/, $1) { print "$1\n" if $part =~ /^\s*([A-Za-z_]\w*)/ && $part !~ /:\s*_/ }
       }' 2>/dev/null |
     grep -Ev "$builtin" | sort -u
 }
@@ -51,7 +51,7 @@ set_by_project() {
 reads=$(read_names)
 if [ ! -f "$example" ]; then
   if [ -z "$local_file" ] && [ -z "$reads" ]; then exit 0; fi
-  echo "$example is missing: list there every variable of the local env file, in its order, without values."
+  echo "$example is missing: list there every variable of the local env file, without values."
   exit 1
 fi
 
@@ -67,10 +67,6 @@ if [ -n "$local_file" ]; then
     echo "$example has $name, which $local_file lacks: add it there, or remove it from $example."
     status=1
   done
-  if [ $status -eq 0 ] && [ "$local_names" != "$listed" ]; then
-    echo "$local_file and $example list the variables in a different order: run \`bash .claude/scripts/env-align.sh\` to order $local_file as $example."
-    status=1
-  fi
 fi
 for name in $(comm -23 <(echo "$reads") <(sort -u <<<"$listed") | comm -23 - <(set_by_project)); do
   echo "The code reads $name, which $example lacks: add it there and to $local_file."
