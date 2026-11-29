@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 (2026-11-29)
+
+### Features
+
+- env-sync module keeps .env.example in step with the env file and the code (d9c1fa2)
+- hooks run on the Node version the project asks for (28685d5)
+
 ## 1.4.1 (2026-11-27)
 
 ### Other
