@@ -174,8 +174,8 @@
         "nextjs": {
           "scripts": {
             "typecheck": {
-              "command": "next typegen && tsc -b",
-              "description": "TypeScript, after regenerating Next.js route types; never `tsc --noEmit`"
+              "command": "rm -f .next*/dev/types/validator.ts && next typegen && tsc -b",
+              "description": "TypeScript, after regenerating Next.js route types (a dev server's old route checks removed first); never `tsc --noEmit`"
             }
           }
         },
@@ -583,6 +583,35 @@
         }
       ]
     },
+    "i18n": {
+      "description": "For an app translated with next-intl or i18next: a rule on messages, plurals and the page's language (the Next.js one written for next-intl); eloqnt lint at the end of every turn (every language has the same keys and arguments, valid messages, and with next-intl no key used in code is missing); with eslint, eslint-plugin-i18next on text written in JSX.",
+      "group": "web",
+      "category": "code-health",
+      "auto": true,
+      "detect": {
+        "dependencies": ["next-intl", "i18next", "react-i18next"],
+        "devDependencies": ["next-intl", "i18next", "react-i18next"]
+      },
+      "scripts": {
+        "i18n:check": {
+          "command": "eloqnt lint --strict",
+          "description": "every language has the same keys and arguments, and every message is valid"
+        }
+      },
+      "checks": [
+        {
+          "name": "i18n",
+          "script": "i18n:check"
+        }
+      ],
+      "devDependencies": ["@eloqnt/cli", "eslint-plugin-i18next"],
+      "by": {
+        "react": {
+          "devDependencies": ["@eloqnt/format-i18next-json"]
+        }
+      },
+      "audit": [".claude/rules/i18n.md"]
+    },
     "tailwind": {
       "description": "Prettier plugin that sorts Tailwind classes, with its .prettierrc.json.",
       "group": "web",
@@ -922,6 +951,7 @@
   },
   "renamed": {
     "jscpd": "dupes",
+    "translations": "i18n",
     "types": ["tsc", "basedpyright"],
     "unused": ["knip", "vulture", "deptry"],
     "unit": ["vitest", "pytest"],

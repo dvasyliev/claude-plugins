@@ -14,6 +14,14 @@ const atRootOrInSrc = (elements) =>
     { ...element, pattern: `src/${element.pattern}` },
   ]);
 
+// Text written in JSX instead of a translated message (.claude/rules/i18n.md).
+// The i18n module installs eslint-plugin-i18next; without it there is nothing
+// to translate and the block is left out.
+const i18next = await import("eslint-plugin-i18next").then(
+  (plugin) => plugin.default,
+  () => null, // not installed: the app is in one language
+);
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -130,6 +138,43 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // JSX text and the attributes people read or hear must come from the messages.
+  // A brand name or other word to allow goes into words.exclude.
+  ...(i18next
+    ? [
+        {
+          files: ["**/*.{jsx,tsx}"],
+          ignores: ["**/*.spec.{ts,tsx}", "tests/**"],
+          plugins: { i18next },
+          rules: {
+            "i18next/no-literal-string": [
+              "error",
+              {
+                mode: "jsx-only",
+                "jsx-attributes": {
+                  include: [
+                    "alt",
+                    "title",
+                    "placeholder",
+                    "label",
+                    "aria-label",
+                    "aria-description",
+                  ],
+                  exclude: [".*"],
+                },
+                words: {
+                  exclude: [
+                    /^[\p{P}\p{S}\p{N}\s]+$/u,
+                    /^[A-Z_-]+$/,
+                    /^\p{Emoji}+$/u,
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ]
+    : []),
   // Must stay last: turns off rules that conflict with Prettier.
   prettier,
   globalIgnores([
@@ -140,6 +185,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Claude Code's own files, not the app's code.
     ".claude/**",
+    // The i18n check's config, outside the TypeScript project.
+    ".eloqnt/**",
   ]),
 ]);
 

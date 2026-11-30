@@ -193,6 +193,7 @@ Each module is one tool or one set of rules. Modules are grouped by the stacks t
 |---|---|---|
 | `eslint` | Like `oxlint`, with type-aware rules and, on Next.js, the folder rules. Needs TypeScript below 6.1. | Linter (Next.js) |
 | `tailwind` | Keeps Tailwind classes in the same order everywhere. | Auto |
+| `i18n` | For an app in several languages (next-intl or i18next): [eloqnt lint](https://cli.eloqnt.dev) fails when a language lacks a key or an argument, a message is broken, or (with next-intl) code uses a key no file has; with `eslint`, flags text written straight into JSX. Gives Claude a rule on messages, plurals and the page's language. | Auto |
 | `playwright` | Runs browser tests (Playwright) and checks pages for accessibility problems before you push. | Recommended |
 | `react-practices` | Gives Claude Vercel's guides for React and Next.js. Calls to other services get time limits and safe retries, failures show an error you can act on, and a change clears old cached data. | Recommended |
 | `page-speed` | Rules for fast pages, a browser tool to measure them, and a size limit for your code bundle (React). | Recommended |

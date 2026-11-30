@@ -433,3 +433,19 @@ test('an update moves the old default Next.js folders to the new ones and keeps 
   assert.equal(apply(own, {}).status, 0);
   assert.deepEqual(harnessJson(own).srcDirs, { nextjs: ['web'] });
 });
+
+test('i18n comes with next-intl: its rule, its check and the eslint block, and stays out without it', () => {
+  const pkg = JSON.parse(NEXT_PKG);
+  pkg.dependencies['next-intl'] = '4.0.0';
+  const dir = makeProject({ 'package.json': JSON.stringify(pkg), 'app/page.tsx': '' });
+  assert.equal(apply(dir, { stacks: ['nextjs'], modules: ['core', 'eslint'] }).status, 0);
+  const json = harnessJson(dir);
+  assert.ok(json.modules.includes('i18n'));
+  assert.ok(json.checks.some((c) => c.name === 'i18n'));
+  assert.match(readFileSync(join(dir, '.claude/rules/i18n.md'), 'utf8'), /createNavigation/);
+  assert.match(readFileSync(join(dir, '.eloqnt/config.ts'), 'utf8'), /srcPath/);
+  assert.match(readFileSync(join(dir, 'eslint.config.mjs'), 'utf8'), /i18next\/no-literal-string/);
+  const plain = makeProject({ 'package.json': NEXT_PKG, 'app/page.tsx': '' });
+  assert.equal(apply(plain, { stacks: ['nextjs'], modules: ['core', 'eslint'] }).status, 0);
+  assert.ok(!harnessJson(plain).modules.includes('i18n'));
+});

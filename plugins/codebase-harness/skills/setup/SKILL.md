@@ -90,6 +90,15 @@ With no contract wanted, leave `import-linter` out. On an update, a `.importlint
 
 After step 3 writes the file (not before: apply would treat a file written earlier as the project's own), and only when the module is newly installed (setup, or an update that adds it), edit the constants, then check that they match files: run `npx depcruise {srcDirs} --config .dependency-cruiser.cjs --output-type json` and count the modules whose `source` matches `UNITS`. With none, the check would pass on everything: fix the constant before going on. The packages need a supported Node, which the "Node version" check covers before step 3. The install records the baseline against the default `UNITS` and `SHARED`, so once the constants match, re-record it with `npm run deps:baseline` (it rewrites `.dependency-cruiser-known-violations.json`) and say how many violations it recorded; only new ones fail. On any other update never re-record the baseline: it would absorb new violations. `apply.mjs` merges the config's template changes; the project's constants stay.
 
+**`i18n`**: after step 3 writes `.eloqnt/config.ts`, and only when the module is newly installed, fill it in from the project:
+
+- `messages.path`: the template's `locales` (`src/locales` with a `src` folder) stays when the message files are there; when they are elsewhere, the project's folder, with `{locale}` and `{namespace}` where the files are split into a folder per language and a file per namespace (`./locales/{locale}/{namespace}`).
+- `messages.sourceLocale`: the language the texts are written in first (next-intl's `defaultLocale`, i18next's `fallbackLng`).
+- `messages.format`: by the library in `package.json`, not the stack: `"json"` for next-intl; `{ codec: "@eloqnt/format-i18next-json", extension: ".json" }` for i18next, which needs that package (`apply.mjs` installs it on React only; install it on Next.js).
+- `srcPath`: with next-intl, the `srcDirs` of `.claude/harness.json`; with i18next, remove it.
+
+Then run `npm run i18n:check`. A group of keys that code uses where eloqnt cannot see (a JSON import, a `t` passed as an argument) shows as `orphan-message`: turn the rule off for that group only, in `lint.overrides` (`{ keys: "Release.*", rules: { "orphan-message": "off" } }`), with a comment saying where it is used. Show the user the other errors; do not turn their rules off.
+
 **`releases`**: offer it only when the project has no release tool of its own (none of `.release-please-manifest.json`, `.releaserc*`, `release.config.*`, `.changeset/`) and every tag matches `v*.*.*` (`git tag --list`); a user who asks for it gets it anyway. When `package.json` and `pyproject.toml` both have a version and the two differ, say so and ask which to keep before installing `releases`, then set the other to it: the release stops on different versions, so every push of the default branch would be blocked. With `releases`, ask `releaseOn` in the user's language: release on a push of the default branch (`push`, the default) or only by hand with the `release` script (`manual`).
 
 Ask about `skipChecks` only when the user asks to turn a check off, or in step 4.
