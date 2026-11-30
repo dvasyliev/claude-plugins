@@ -341,7 +341,7 @@
           "description": "oxlint, no warnings allowed"
         },
         "lint:file": {
-          "command": "oxlint --deny-warnings",
+          "command": "oxlint --deny-warnings --no-error-on-unmatched-pattern",
           "description": "oxlint on one file (used by the edit hook)"
         }
       },
