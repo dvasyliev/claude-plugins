@@ -6,6 +6,14 @@ import prettier from "eslint-config-prettier/flat";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import tseslint from "typescript-eslint";
 
+// The code sits at the root (app/, components/, lib/) or in src/
+// (.claude/rules/structure-nextjs.md); each element is matched in both places.
+const atRootOrInSrc = (elements) =>
+  elements.flatMap((element) => [
+    element,
+    { ...element, pattern: `src/${element.pattern}` },
+  ]);
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -47,8 +55,7 @@ const eslintConfig = defineConfig([
   // in the end-to-end tests too.
   {
     files: [
-      "app/**/*.{ts,tsx}",
-      "lib/**/*.{ts,tsx}",
+      "{app,components,lib,src}/**/*.{ts,tsx}",
       "tests/**/*.{ts,tsx,mts}",
     ],
     rules: {
@@ -67,12 +74,14 @@ const eslintConfig = defineConfig([
   },
   // File placement (.claude/rules/structure-nextjs.md). A route folder is private to
   // its route: other routes, shared components and lib/ may not import from it.
-  // lib/ imports nothing from app/.
+  // lib/ imports no components and nothing from app/. app/components is the older
+  // place of shared components.
   {
-    files: ["app/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}"],
+    files: ["{app,components,lib,src}/**/*.{ts,tsx}"],
     plugins: { boundaries },
     settings: {
-      "boundaries/elements": [
+      "boundaries/elements": atRootOrInSrc([
+        { type: "shared", pattern: "components", partialMatch: false },
         { type: "shared", pattern: "app/components", partialMatch: false },
         { type: "api", pattern: "app/api", partialMatch: false },
         // A route group is not a route: each folder inside it is.
@@ -89,12 +98,12 @@ const eslintConfig = defineConfig([
           partialMatch: false,
         },
         { type: "lib", pattern: "lib", partialMatch: false },
-      ],
+      ]),
     },
   },
   // Tests may import whatever they test.
   {
-    files: ["app/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}"],
+    files: ["{app,components,lib,src}/**/*.{ts,tsx}"],
     ignores: ["**/*.spec.{ts,tsx}"],
     rules: {
       "boundaries/dependencies": [

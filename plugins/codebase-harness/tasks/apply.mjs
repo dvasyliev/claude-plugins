@@ -16,8 +16,8 @@ const old = readJson(".claude/harness.json", {});
 // Answers from before stacks name one `framework`; it becomes `stacks: [framework]`.
 const withStacks = ({ framework, ...a }) => (framework && !a.stacks ? { ...a, stacks: [framework] } : a);
 const passed = withStacks(JSON.parse(process.argv[2] || "{}"));
-// srcDirs merge per stack: an update that passes one stack's folders keeps the others'.
-const answers = { modules: [], skipChecks: [], docsLanguage: "English", libraries: {}, releaseOn: "push", ...withStacks(old), ...passed, srcDirs: { ...old.srcDirs, ...passed.srcDirs } };
+// srcDirs are settled per stack below: an update that passes one stack's folders keeps the others'.
+const answers = { modules: [], skipChecks: [], docsLanguage: "English", libraries: {}, releaseOn: "push", ...withStacks(old), ...passed };
 // Modules renamed since the project's last run (`renamed` in modules.json) go by their new names; a new name that
 // applies to none of the chosen stacks is not installed (below), like any such module.
 const catalog = readJson(join(root, "modules.json"));
@@ -38,8 +38,21 @@ if (stackIds.includes("node") && !existsSync("package.json")) {
 }
 if (hasJs && !existsSync("package.json")) fail("no package.json here; run this in the project folder");
 const pkg = readJson("package.json", {});
-// Each chosen stack's source folders: the answer, else the stack's own.
-const srcDirs = Object.fromEntries(stackIds.map((id) => [id, answers.srcDirs[id] ?? catalog.stacks[id].srcDirs]));
+// Each chosen stack's source folders: the answer, else the stack's default: the folders of its first `srcLayouts`
+// entry whose `when` path exists (Next.js inside src/), else its `srcDirs`. Stored folders equal to a default, now or
+// before (`pastSrcDirs`), are not an answer: they follow the default, so a project that moves into src/, or a new
+// default folder, needs none.
+const sameDirs = (a, b) => a.length === b.length && a.every((dir, i) => dir === b[i]);
+const defaults = (stack) => [stack.srcDirs, ...(stack.pastSrcDirs ?? []), ...(stack.srcLayouts ?? []).map((l) => l.srcDirs)];
+const defaultDirs = (stack) => stack.srcLayouts?.find((l) => existsSync(l.when))?.srcDirs ?? stack.srcDirs;
+const srcDirs = Object.fromEntries(
+  stackIds.map((id) => {
+    const stack = catalog.stacks[id];
+    const stored = old.srcDirs?.[id];
+    const given = passed.srcDirs?.[id] ?? (stored && !defaults(stack).some((d) => sameDirs(d, stored)) ? stored : undefined);
+    return [id, given ?? defaultDirs(stack)];
+  }),
+);
 // The dev server port the hooks and the end-to-end tests use: the one the `dev` script sets, else one from the
 // folder name, so projects on one machine rarely share it (the `dev` script then gets it below). No `dev` script, or no
 // `js` stack, no port.

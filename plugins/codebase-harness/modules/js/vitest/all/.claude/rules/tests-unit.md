@@ -2,6 +2,8 @@
 paths:
   - "app/**/*.spec.ts"
   - "app/**/*.spec.tsx"
+  - "components/**/*.spec.ts"
+  - "components/**/*.spec.tsx"
   - "lib/**/*.spec.ts"
   - "lib/**/*.spec.tsx"
   - "src/**/*.spec.ts"

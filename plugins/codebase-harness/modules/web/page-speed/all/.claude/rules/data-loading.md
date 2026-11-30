@@ -2,6 +2,7 @@
 paths:
   - "src/**"
   - "app/**"
+  - "components/**"
   - "lib/**"
 ---
 
