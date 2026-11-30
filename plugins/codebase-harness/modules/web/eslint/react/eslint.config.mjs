@@ -8,9 +8,17 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+// Text written in JSX instead of a translated message (.claude/rules/i18n.md).
+// The i18n module installs eslint-plugin-i18next; without it there is nothing
+// to translate and the block is left out.
+const i18next = await import("eslint-plugin-i18next").then(
+  (plugin) => plugin.default,
+  () => null, // not installed: the app is in one language
+);
+
 export default defineConfig([
   // Build output and Claude Code's own files, not the app's code.
-  globalIgnores(["dist", ".claude/**"]),
+  globalIgnores(["dist", ".claude/**", ".eloqnt/**"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
@@ -66,6 +74,43 @@ export default defineConfig([
     },
     rules: { "import-x/no-cycle": "error" },
   },
+  // JSX text and the attributes people read or hear must come from the messages.
+  // A brand name or other word to allow goes into words.exclude.
+  ...(i18next
+    ? [
+        {
+          files: ["**/*.{jsx,tsx}"],
+          ignores: ["**/*.spec.{ts,tsx}", "tests/**"],
+          plugins: { i18next },
+          rules: {
+            "i18next/no-literal-string": [
+              "error",
+              {
+                mode: "jsx-only",
+                "jsx-attributes": {
+                  include: [
+                    "alt",
+                    "title",
+                    "placeholder",
+                    "label",
+                    "aria-label",
+                    "aria-description",
+                  ],
+                  exclude: [".*"],
+                },
+                words: {
+                  exclude: [
+                    /^[\p{P}\p{S}\p{N}\s]+$/u,
+                    /^[A-Z_-]+$/,
+                    /^\p{Emoji}+$/u,
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ]
+    : []),
   // Must stay last: turns off rules that conflict with Prettier.
   prettier,
 ]);

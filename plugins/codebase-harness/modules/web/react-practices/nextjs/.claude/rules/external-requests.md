@@ -1,7 +1,9 @@
 ---
 paths:
   - "app/**"
+  - "components/**"
   - "lib/**"
+  - "src/**"
 ---
 
 # External requests

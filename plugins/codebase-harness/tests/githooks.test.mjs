@@ -73,8 +73,8 @@ test('pre-commit checks a staged .py file with secretlint and ruff', () => {
   assert.equal(r.status, 0, r.stderr);
   assert.match(log('npx'), /^npx -y -p secretlint@\S+ -p @secretlint\/secretlint-rule-preset-recommend@\S+ secretlint a\.py$/m);
   const uv = log('uv');
-  assert.match(uv, /^uv run ruff format --check a\.py$/m);
-  assert.match(uv, /^uv run ruff check a\.py$/m);
+  assert.match(uv, /^uv run ruff format --check --force-exclude a\.py$/m);
+  assert.match(uv, /^uv run ruff check --force-exclude a\.py$/m);
 });
 
 test('pre-commit leaves ruff alone when no .py file is staged', () => {
