@@ -8,8 +8,9 @@ You run it inside the product's own repository. Claude reads the product's code 
 
 - A video that follows a made-up new user from the first screen through the product's features, the standout feature longest. You decide the story and approve it before anything is drawn.
 - The product's real labels, tabs and buttons, copied from its code, in its own colors and font.
-- One cursor that glides to each click, a caption under every step saying what is happening, a numbered panel in the product's accent color between scenes, an intro and an outro with the name, three tiles and the address.
+- One cursor that glides to each click, a caption under every step saying what is happening, a light numbered panel tinted with the product's accent color between scenes, an intro and an outro with the name, three tiles and the address.
 - A swish per scene change, a click per tap, a pop per new card, and music: composed with ElevenLabs Music, or your own mp3.
+- A YouTube title, a description with chapters, and tags, ready to paste.
 - Everything in `assets/promo-video/` of your repository: the composition (`index.html`), the scripts, the sounds, the silent and the final mp4, and stills from it.
 
 It leaves git alone: no commit, no `.gitignore` change, no README in your product, nothing published. At the end it names the large files (`*.mp4`, `snaps*/`), so you can decide what to keep in the repository.

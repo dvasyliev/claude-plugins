@@ -21,6 +21,7 @@ jobs:
       - run: npm install -g @anthropic-ai/claude-code
       - run: claude plugin validate .
       - run: claude plugin validate plugins/codebase-harness
+      - run: claude plugin validate plugins/promo-video
 
   test:
     runs-on: ubuntu-latest

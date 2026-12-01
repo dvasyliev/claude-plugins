@@ -10,6 +10,11 @@
       "name": "codebase-harness",
       "source": "./plugins/codebase-harness",
       "description": "Claude Code plugin that sets up hooks, rules and checks so Claude writes code that fits your project, whatever its stack (React, Next.js, Python, Node, Electron)"
+    },
+    {
+      "name": "promo-video",
+      "source": "./plugins/promo-video",
+      "description": "Makes a promo video of any product: a HyperFrames composition and an ffmpeg soundtrack mix."
     }
   ]
 }

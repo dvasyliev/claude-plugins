@@ -9,7 +9,7 @@ The video is a [HyperFrames](https://www.npmjs.com/package/hyperframes) composit
 
 **The kit** is the `template/` folder of this plugin: `../../template/` from this skill's base directory (the folder this `SKILL.md` is in). Copy that folder, not one from the product or the internet. It holds `index.html` (the helpers and a sample scene of a made-up product, "Planboard"), `scripts/cues.mjs`, `scripts/music.mjs`, `sound/mix.py` and three sounds. The helpers already carry the pace, the cursor and the captions; use them as they are.
 
-For the HyperFrames format beyond the kit, install its own skills (`npx skills add heygen-com/hyperframes`) or read `npx --yes hyperframes@0.7.26 <command> --help`. Always run HyperFrames as `npx --yes hyperframes@0.7.26`: the kit is checked against that version.
+For the HyperFrames format beyond the kit, install its own skills once for the user, not into the repository (`npx --yes skills add heygen-com/hyperframes -g -a claude-code -y`: global, for Claude Code, no questions) or read `npx --yes hyperframes@0.7.26 <command> --help`. Always run HyperFrames as `npx --yes hyperframes@0.7.26`: the kit is checked against that version.
 
 Needs Node, ffmpeg and Python 3, on macOS or Linux. HyperFrames downloads its own Chrome on the first `validate`. Stop and say so when the product's code is not in this repository: the texts and look come from it.
 
@@ -51,11 +51,12 @@ Outro: "Planboard", "Plan the week, finish it together", tiles "One shared board
 ## 3. Set up the folder
 
 ```bash
-cp -R <this skill's base directory>/../../template assets/promo-video
+mkdir -p assets/promo-video
+cp -R <this skill's base directory>/../../template/. assets/promo-video/
 cd assets/promo-video
 ```
 
-If `assets/promo-video/` exists, ask before replacing anything in it. Run every command below from that folder.
+If `assets/promo-video/` already exists (a re-run), do not copy again: keep it, with the user's scenes and images, and edit it. Copy only a kit file that is missing, for example `cp <this skill's base directory>/../../template/scripts/cues.mjs assets/promo-video/scripts/`. Run every command below from that folder.
 
 In `index.html`, fill the places marked `FILL`:
 
