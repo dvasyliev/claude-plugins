@@ -1,0 +1,8 @@
+{
+  "name": "promo-video",
+  "version": "1.0.0",
+  "description": "Makes a promo video of any product: a HyperFrames composition and an ffmpeg soundtrack mix.",
+  "author": { "name": "Dmytro Vasyliev" },
+  "license": "MIT",
+  "keywords": ["video", "promo", "hyperframes"]
+}
