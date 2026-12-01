@@ -17,8 +17,8 @@
   ".claude/rules/plan-execution.md": "61b5ad1e85073513cf4f25d1cbf66a02abfb8f6f823f80077914a92caff12116",
   ".claude/rules/structure-react.md": "8056633cbb61c268f98b414d360c4f377fa9ae2feb4beac7673089be6f4f70e6",
   ".claude/rules/structure.md": "10021f80a63ae97b17383cbb00e0cf3f6c1e6d2914ecceece22871bb7180815f",
-  ".claude/rules/tests-e2e.md": "00c537871874e508c7f95b79131bede41351d4cb615350abccd19b980e7e62d1",
-  ".claude/rules/tests-unit.md": "06a2f2c8013fc0d913607c14155866ec22cc652044ff239cd901c018ea594617",
+  ".claude/rules/tests-e2e.md": "0ba919d1963dc5cc5b9f52ff3fec7b50e1e8f3c829fe875802d55a6dc9569c38",
+  ".claude/rules/tests-unit.md": "fae54891c8698951a1349d6ad66e6e54cce0d4895aa1d75770696c1b5120b501",
   ".claude/settings.json": "39b3ba8904eefbfb5bb306cf1380b2573cd20ce4e55fbb4a812b1073070d189a",
   ".claude/skills/feature-workflow/SKILL.md": "74f62fd820382173717a97fdf13a6f3e52bfca6b7708dacfb29fdab08e9104e6",
   ".claude/skills/improve-harness/SKILL.md": "ed9ba63b5caeeb5f67f9ff60ca12908b7903df4bdc1d9e8e2be6ffc10f2a2c2c",
@@ -48,7 +48,7 @@
   "knip.json": "8562018ad6a66e0d125531e303eb7e9eeb5a4e8624ff1e42299fb11b53832b8f",
   "package.json": "84e74d09eb9c03d2c9a36b81608a68be91db7f74f92fdd7f5367ce39c7549c58",
   "playwright.config.ts": "f06d533e2f2f0647d561df0a35748ccfb403a85d7161ea6e15075fda5d03db00",
-  "tests/fixtures.ts": "4d3d18613e7ed92a32658f66793de06078a87f5b1fd952cd7380008ce4c4ee20",
+  "tests/fixtures.ts": "97ad58095b0eea325f299794c69f46a0002bf90eb38ba42de546bb9ab414032a",
   "tests/seed.spec.ts": "fd81a5b7d432922e5efea6eeec3175d5155b842836b550e6a7caddc07cc58f54",
-  "vitest.config.mts": "fb4eed80f0523e3a27266e41b930d13587122e4b1032034102966c15ce7d6b12"
+  "vitest.config.mts": "454d14712ef231bbbc978d0e84d6f0981b930dd702109dbbd63548395c71f614"
 }
