@@ -1,0 +1,96 @@
+# Stacks and modules
+
+What `/codebase-harness:setup` can install. Back to the [README](../README.md).
+
+## Stacks
+
+A project can have several stacks. Setup offers the ones it detects, and you get the modules of every stack you pick.
+
+| Stack | For | Linter | Tools |
+|---|---|---|---|
+| `react` | React (Vite) | oxlint | tsc, Prettier, knip, Vitest |
+| `nextjs` | Next.js (App Router); replaces `react` | ESLint | tsc, Prettier, knip, Vitest |
+| `node` | Node.js: Express, Fastify, loose scripts; replaces `react` and `nextjs` | oxlint | tsc (when the project has `tsconfig.json`), Prettier, knip, Vitest |
+| `python` | Python, with uv | Ruff | basedpyright, vulture, deptry, pytest |
+
+## Modules
+
+Each module is one tool or one set of rules. Modules are grouped by the stacks they are for, and setup asks about one group at a time, only for the groups your stacks use. In the tables:
+
+- **Required:** always on.
+- **Recommended:** setup marks it for you.
+- **Linter:** you get one linter for each stack.
+- **Auto:** turns on by itself when the project uses that tool.
+- **Optional:** off unless you pick it.
+
+### Shared: every stack
+
+| Module | What it does for you | Status |
+|---|---|---|
+| `core` | Formats and checks each file Claude edits. Runs all checks before Claude finishes. Blocks risky commands. Keeps `CLAUDE.md` and the rules under 200 lines. Gives Claude a rule for where code goes (the structure rule, by stack), and on JavaScript a rule for reusing helpers, not swallowing errors and retrying in one place. At session start it names a Node version that does not match `.nvmrc` or `.node-version`. | Required |
+| `feature-workflow` | Claude works in steps: describe the feature, plan it, write tests first, check it in the browser. Offers a separate worktree when another agent or session works in the repo at the same time, or for an experiment. | Recommended |
+| `context-size` | Warns before every message once the chat is over 200K tokens, so you `/compact` it or start over with `/clear`. | Recommended |
+| `dupes` | Finds copied code in JavaScript, TypeScript and Python files (jscpd). | Recommended |
+| `env-sync` | Fails when `.env.example` and your local env file differ in variables, or the code reads a variable neither has, so the example never goes stale. Reads only names, never values. Gives Claude a rule to keep the two files in one order, name variables after their provider and group them with a comment. | Recommended |
+| `commitlint` | Checks that commit messages follow one format. | Recommended |
+| `pre-commit` | Before each commit, looks for passwords and keys and checks the changed files. | Recommended |
+| `sync-deps` | Runs the package install (`npm install` or `pnpm install`, and `uv sync` on Python) for you after a pull or branch switch that changed the lockfile. | Optional |
+| `ci` | Runs every check on GitHub (GitHub Actions) on each push to `main` and each pull request, so code pushed without the hooks is checked too. | Recommended |
+| `releases` | Makes a release from your commit messages: raises the version, writes `CHANGELOG.md`, commits and tags `vX.Y.Z`. Runs on a push of the default branch, or only when you run `npm run release` (`node .githooks/release.mjs` without a JavaScript stack). After a release the push stops; push again to send the release commit and tag. `SKIP_RELEASE=1` skips it. Without Conventional Commits every release is a patch. Needs Node, and uv 0.7 or newer for Python. Setup offers it only when the project has no release tool of its own. | Optional |
+| `dependency-updates` | Dependabot opens a pull request each week with new versions of your packages and GitHub Actions. | Optional |
+| `context7` | Lets Claude read the current docs of your libraries, not old ones from memory. | Recommended |
+| `libraries` | One chosen library for each job, so Claude does not add new ones. | Recommended |
+
+With the `feature-workflow` module, your project also gets:
+
+| Command | What it does |
+|---|---|
+| `/feature-workflow` | Builds a feature step by step: spec, plan, tests first, a check in the browser. Claude uses it on its own for new features. |
+| `/improve-harness` | Finds where the harness let Claude down in this chat (a hook that did not run, a rule it ignored) and fixes what you approve. |
+
+### JavaScript: React, Next.js and Node
+
+| Module | What it does for you | Status |
+|---|---|---|
+| `tsc` | Checks TypeScript types. On Node, only when the project has `tsconfig.json`. | Required |
+| `prettier` | Formats each file Claude edits and checks formatting before Claude finishes. | Required |
+| `oxlint` | Finds code mistakes, bad patterns and accessibility problems. Also stops files from getting too long. Works with TypeScript 7. | Linter (React, Node) |
+| `knip` | Finds files, exports and packages nobody uses. | Recommended |
+| `vitest` | Runs unit tests (Vitest). | Recommended |
+
+### Web: React and Next.js
+
+| Module | What it does for you | Status |
+|---|---|---|
+| `eslint` | Like `oxlint`, with type-aware rules and, on Next.js, the folder rules. Needs TypeScript below 6.1. | Linter (Next.js) |
+| `tailwind` | Keeps Tailwind classes in the same order everywhere. | Auto |
+| `i18n` | For an app in several languages (next-intl or i18next): [eloqnt lint](https://cli.eloqnt.dev) fails when a language lacks a key or an argument, a message is broken, or (with next-intl) code uses a key no file has; with `eslint`, flags text written straight into JSX. Gives Claude a rule on messages, plurals and the page's language. | Auto |
+| `playwright` | Runs browser tests (Playwright) and checks pages for accessibility problems before you push. | Recommended |
+| `react-practices` | Gives Claude Vercel's guides for React and Next.js. Calls to other services get time limits and safe retries, failures show an error you can act on, and a change clears old cached data. | Recommended |
+| `page-speed` | Rules for fast pages, a browser tool to measure them, and a size limit for your code bundle (React). | Recommended |
+
+### Next.js
+
+| Module | What it does for you | Status |
+|---|---|---|
+| `next-docs` | Gives Claude the docs of your exact Next.js version. | Auto |
+
+### Node
+
+| Module | What it does for you | Status |
+|---|---|---|
+| `dependency-cruiser` | Checks the imports: units import each other only through their public entry, shared code never imports a unit, no cycles. Old violations are recorded when it is installed, so only new ones fail. Offered when the code has a folder of two or more units. | Recommended |
+| `node-practices` | Gives Claude guides for backend code, modern JavaScript and tests. Calls to other services get time limits, and retries only inside a service's client. | Recommended |
+
+### Python
+
+| Module | What it does for you | Status |
+|---|---|---|
+| `basedpyright` | Checks Python types. | Required |
+| `ruff` | Formats and lints Python. Also flags swallowed errors (`S110`, `BLE001`), which can turn older code red on update. | Linter |
+| `file-size` | Stops Python files over 500 lines. | Required |
+| `vulture` | Finds Python code nobody uses. | Recommended |
+| `deptry` | Finds Python packages that are unused, missing, or used but not listed. | Recommended |
+| `import-linter` | Checks the imports: the default contracts from the structure rule (shared never imports a unit, no cycles between units), plus the project's own, as written in `.importlinter` or `[tool.importlinter]` in `pyproject.toml`. Offered when the code has two or more units or packages. | Optional |
+| `pytest` | Runs unit tests (pytest), with coverage and mocked HTTP. | Recommended |
+| `python-practices` | Gives Claude guides for Python: patterns to avoid, code style, errors, project structure, retries and tests. Calls to other services get time limits, and retries only inside a service's client. | Recommended |
