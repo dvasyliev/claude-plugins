@@ -27,3 +27,27 @@ Changes worth making later. Not planned yet.
 ## Boundary check on React
 
 Next.js gets folder boundaries from `eslint-plugin-boundaries`, but React (Vite) has none, with `oxlint` or `eslint`. Offer `dependency-cruiser` on the pages and units of a React app (pages import units only through their public entry, units never import pages), as it already does on Node.
+
+## Electron: boundary check
+
+Offer `dependency-cruiser` on `desktop/`: the window imports only through the preload's bridge and `shared/`, main never imports the window, and units keep their public entries. For now the `electron-oxlint` import restrictions and `tsc -b` cover the process boundaries.
+
+## Electron: end-to-end tests
+
+An `electron-e2e` module that builds the packaged app and drives it (Playwright's Electron support or the `electron` skill) before a push, as `playwright` does for a web app.
+
+## Electron: pnpm
+
+`electron` refuses pnpm projects, since the `desktop` workspace is set up for npm. Support `pnpm-workspace.yaml`, `pnpm -F desktop` and pnpm's way of installing Electron's binary.
+
+## Electron: wrap a root frontend
+
+The window is its own React UI in `desktop/src/renderer/`. Let a project that already has a React or Next.js frontend at the root use it as the window instead of a second one.
+
+## Electron: Windows and Linux packaging
+
+`app:dist` builds for the current platform; the configs have the macOS target only. Add the Windows and Linux targets and the CI that builds them.
+
+## Electron: signing and notarization
+
+Builds are ad-hoc signed. Add a Developer ID, notarization and the secrets they need to the release, as the `electron` rule asks for before distributing.

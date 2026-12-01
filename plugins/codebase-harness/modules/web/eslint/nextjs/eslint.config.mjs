@@ -187,6 +187,8 @@ const eslintConfig = defineConfig([
     ".claude/**",
     // The i18n check's config, outside the TypeScript project.
     ".eloqnt/**",
+    // The desktop app has its own lint-desktop check.
+    "desktop/**",
   ]),
 ]);
 

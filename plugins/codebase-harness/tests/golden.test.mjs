@@ -1,17 +1,19 @@
-// Freezes what apply.mjs writes for a React and a Next.js project with every module, so a
-// change that alters the output shows up as a golden diff.
+// Freezes what apply.mjs writes with every module for a React, a Next.js, a Node.js with Electron and a
+// Next.js with Electron project, so a change that alters the output shows up as a golden diff.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL_NEXT, ALL_REACT, NEXT_PKG, REACT_PKG, apply, golden, makeProject, snapshot } from './helpers.mjs';
+import { ALL_NEXT, ALL_NEXT_ELECTRON, ALL_NODE_ELECTRON, ALL_REACT, NEXT_PKG, NODE_PKG, REACT_PKG, apply, golden, makeProject, snapshot } from './helpers.mjs';
 
-for (const [framework, pkg, modules] of [
-  ['react', REACT_PKG, ALL_REACT],
-  ['nextjs', NEXT_PKG, ALL_NEXT],
+for (const [name, stacks, files, modules] of [
+  ['react', ['react'], { 'package.json': REACT_PKG }, ALL_REACT],
+  ['nextjs', ['nextjs'], { 'package.json': NEXT_PKG }, ALL_NEXT],
+  ['node-electron', ['node', 'electron'], { 'package.json': NODE_PKG, 'tsconfig.json': '{"include":["src"]}' }, ALL_NODE_ELECTRON],
+  ['nextjs-electron', ['nextjs', 'electron'], { 'package.json': NEXT_PKG }, ALL_NEXT_ELECTRON],
 ]) {
-  test(`apply.mjs output for ${framework} matches the golden`, () => {
-    const dir = makeProject({ 'package.json': pkg });
-    const r = apply(dir, { stacks: [framework], modules });
+  test(`apply.mjs output for ${name} matches the golden`, () => {
+    const dir = makeProject(files);
+    const r = apply(dir, { stacks, modules });
     assert.equal(r.status, 0, r.stderr);
-    golden(framework, snapshot(dir));
+    golden(name, snapshot(dir));
   });
 }

@@ -1,10 +1,11 @@
 // apply.mjs answers: stacks in place of one framework, and the checks on them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, chmodSync, cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { moduleFiles } from '../tasks/lib/files.mjs';
 import { renameModules } from '../tasks/lib/stacks.mjs';
 import { NEXT_PKG, REACT_PKG, apply, applyFrom, makeProject } from './helpers.mjs';
 
@@ -178,7 +179,7 @@ test('every npx -y in the catalog and the module files names an exact version', 
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
     // `npx -y <pkg>`, `npx -y -p <pkg> -p <pkg>`, and an MCP server's "args": ["-y", "<pkg>"].
-    for (const [, flags] of text.matchAll(/npx -y((?: -p \S+)+| [^\s<"]+)/g)) {
+    for (const [, flags] of text.matchAll(/npx -y((?: -p \S+)+| [^\s<"`]+)/g)) {
       for (const pkg of flags.trim().split(/\s+/).filter((w) => w !== '-p')) {
         seen++;
         assert.match(pkg, pinned, `${file}: npx -y ${pkg}`);
@@ -304,15 +305,18 @@ test('modules that bring the same path must bring the same text', () => {
   const plugin = join(dirname(fileURLToPath(import.meta.url)), '..');
   const modules = join(plugin, 'modules');
   const catalog = JSON.parse(readFileSync(join(plugin, 'modules.json'), 'utf8'));
-  // The stacks a module applies to (its own `stacks` may name languages), and whether two modules can be in one project:
-  // some stack of each, the same or two that do not exclude each other.
+  // The stacks a module applies to (its own `stacks` may name languages), the ones a file in its <folder>/ is written on
+  // (an add-on stack takes only its own folder), and whether two files can be in one project: some stack of each, the same
+  // or two that do not exclude each other.
   const stacksOf = (id) => {
     const m = catalog.modules[id];
     const names = m.stacks ?? catalog.groups[m.group].stacks ?? Object.keys(catalog.stacks);
     return Object.keys(catalog.stacks).filter((s) => names.includes(s) || names.includes(catalog.stacks[s].language));
   };
   const excludes = (a, b) => catalog.stacks[a].excludes?.includes(b) || catalog.stacks[b].excludes?.includes(a);
-  const together = (a, b) => stacksOf(a).some((x) => stacksOf(b).some((y) => !excludes(x, y)));
+  const fileStacks = (id, folder) =>
+    stacksOf(id).filter((s) => (catalog.stacks[s].addon ? folder === s : ['all', catalog.stacks[s].language, s].includes(folder)));
+  const together = (a, b) => a.some((x) => b.some((y) => !excludes(x, y)));
   const sources = {};
   for (const group of readdirSync(modules)) {
     for (const id of readdirSync(join(modules, group))) {
@@ -322,8 +326,10 @@ test('modules that bring the same path must bring the same text', () => {
         const file = join(d.parentPath, d.name);
         const [folder, ...rest] = relative(root, file).split(sep);
         // Only <module>/all|<language>|<stack>/ folders bring project files.
-        if (!['all', 'js', 'python', 'react', 'nextjs', 'node'].includes(folder)) continue;
-        ((sources[rest.join('/')] ??= {})[id] ??= []).push(file);
+        if (!['all', 'js', 'python', ...Object.keys(catalog.stacks)].includes(folder)) continue;
+        const from = ((sources[rest.join('/')] ??= {})[id] ??= { files: [], stacks: [] });
+        from.files.push(file);
+        from.stacks.push(...fileStacks(id, folder));
       }
     }
   }
@@ -331,8 +337,8 @@ test('modules that bring the same path must bring the same text', () => {
     const ids = Object.keys(byModule);
     for (const [i, a] of ids.entries()) {
       for (const b of ids.slice(i + 1)) {
-        if (!together(a, b)) continue;
-        const texts = new Set([...byModule[a], ...byModule[b]].map((f) => readFileSync(f, 'utf8')));
+        if (!together(byModule[a].stacks, byModule[b].stacks)) continue;
+        const texts = new Set([...byModule[a].files, ...byModule[b].files].map((f) => readFileSync(f, 'utf8')));
         assert.equal(texts.size, 1, `${path} comes from both ${a} and ${b} with different text`);
       }
     }
@@ -448,4 +454,28 @@ test('i18n comes with next-intl: its rule, its check and the eslint block, and s
   const plain = makeProject({ 'package.json': NEXT_PKG, 'app/page.tsx': '' });
   assert.equal(apply(plain, { stacks: ['nextjs'], modules: ['core', 'eslint'] }).status, 0);
   assert.ok(!harnessJson(plain).modules.includes('i18n'));
+});
+
+test('an add-on stack writes only its own module files', () => {
+  const copy = mkdtempSync(join(tmpdir(), 'harness-plugin-'));
+  const plugin = join(dirname(fileURLToPath(import.meta.url)), '..');
+  for (const name of ['modules', 'modules.json', 'tasks', '.claude-plugin']) cpSync(join(plugin, name), join(copy, name), { recursive: true });
+  const catalog = JSON.parse(readFileSync(join(copy, 'modules.json'), 'utf8'));
+  catalog.stacks.extra = { description: 'test add-on', language: 'js', addon: true, package: 'desktop', srcDirs: ['desktop/src'] };
+  catalog.modules.x = { description: 'test', group: 'shared', category: 'core', required: true };
+  writeFileSync(join(copy, 'modules.json'), JSON.stringify(catalog, null, 2));
+  for (const [path, text] of [['all/x-all.txt', 'all'], ['js/x-js.txt', 'js'], ['extra/desktop/x.txt', 'extra']]) {
+    mkdirSync(dirname(join(copy, 'modules/shared/x', path)), { recursive: true });
+    writeFileSync(join(copy, 'modules/shared/x', path), text);
+  }
+  const dir = makeProject({ 'package.json': '{"name":"bot","private":true}' });
+  const r = applyFrom(join(copy, 'tasks', 'apply.mjs'), dir, { stacks: ['node', 'extra'], modules: ['core', 'prettier', 'oxlint'] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(join(dir, 'desktop/x.txt'), 'utf8'), 'extra');
+  assert.equal(readFileSync(join(dir, 'x-all.txt'), 'utf8'), 'all');
+  assert.equal(readFileSync(join(dir, 'x-js.txt'), 'utf8'), 'js');
+  assert.ok(JSON.parse(readFileSync(join(dir, '.claude/harness.json'), 'utf8')).paths.includes('desktop/x.txt'));
+  // Where the module applies only to the add-on, the all/ and js/ files stay out.
+  const files = moduleFiles(copy, catalog, [['x', catalog.modules.x]], { x: ['extra'] });
+  assert.deepEqual(Object.keys(files), ['desktop/x.txt']);
 });

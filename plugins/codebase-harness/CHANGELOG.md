@@ -1,5 +1,52 @@
 # Changelog
 
+## 2.5.0 (2026-12-02)
+
+### Features
+
+- design skills for React, Next.js and the Electron window (8c2b79b)
+
+### Fixes
+
+- the React library sections apply to the electron window too (231c35c)
+
+## 2.4.0 (2026-12-02)
+
+### Features
+
+- add the electron stack, its modules, rules and docs (f2cdb1c)
+- file checks can be limited to paths (a150336)
+- route an add-on stack's scripts, checks and packages to its workspace (f5f7454)
+- add-on stacks bring only their own files and fields (e6c8f2d)
+
+### Other
+
+- split apply.mjs into parts (3b2bf77)
+
+## 2.3.1 (2026-12-01)
+
+### Other
+
+- add the promo video source (1707762)
+- shorten the codebase-harness README (2faada7)
+
+## 2.3.0 (2026-12-01)
+
+### Features
+
+- faster unit and end-to-end tests (a57935f)
+
+## 2.2.0 (2026-12-01)
+
+### Features
+
+- add an i18n module for next-intl and i18next (c346c11)
+- support Next.js code at the root or in src/ (e213d04)
+
+### Fixes
+
+- let commit hooks skip files the linters ignore (f1b0851)
+
 ## 2.1.0 (2026-11-29)
 
 ### Features

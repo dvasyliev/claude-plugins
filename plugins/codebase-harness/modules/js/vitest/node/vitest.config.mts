@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["**/*.{test,spec}.{js,mjs,ts}"],
-    exclude: ["node_modules", ".venv", ".claude"],
+    // desktop/ has its own tests (`npm run -s -w desktop test`).
+    exclude: ["node_modules", ".venv", ".claude", "desktop"],
   },
 });

@@ -17,8 +17,8 @@ const i18next = await import("eslint-plugin-i18next").then(
 );
 
 export default defineConfig([
-  // Build output and Claude Code's own files, not the app's code.
-  globalIgnores(["dist", ".claude/**", ".eloqnt/**"]),
+  // Build output, Claude Code's own files and desktop/ (its own lint-desktop check), not the app's code.
+  globalIgnores(["dist", ".claude/**", ".eloqnt/**", "desktop/**"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [

@@ -37,13 +37,25 @@ Ask the user only about what the spec leaves open, not about how to execute.
 
 Use `superpowers:test-driven-development`: write the tests, watch them fail in the unit tests (`npm test` or `uv run pytest`), then implement.
 
-## Browser check (with `playwright`)
+## Screens (with `react-practices`)
+
+For a task that builds or changes a screen, before writing its components:
+
+- Invoke the `frontend-design` skill with a one-line brief: the product, its audience and the look to aim for (a reference app or site).
+- Invoke the `shadcn` skill when `.claude/skills/shadcn` exists.
+- Follow the `vercel-react-best-practices` and `vercel-composition-patterns` skills.
+
+After, review the screen with the `web-design-guidelines` skill, then do the browser check.
+
+## Browser check (with `playwright` or `electron-app`)
 
 With `playwright`: drive the feature on the running dev server with the `playwright-cli` skill and confirm the `- expect:` outcomes.
 
 `@playwright/cli` is a devDependency of the project: run every command as `npx playwright-cli <command>`, where the skill writes `playwright-cli <command>`. Never install it globally, even when the skill says to.
 
 Open a browser of your own, named after the feature (`npx playwright-cli -s=<feature> open`), and pass the same `-s` to every command; the default session is shared with every other agent and with the user. Close it when done (`npx playwright-cli -s=<feature> close`).
+
+With `electron-app`: start the app with `npm run app:dev` in the background and drive its window with the `electron` skill, connecting with `npx -y agent-browser@0.43.0 connect 9333`; run every `agent-browser` command through `npx -y agent-browser@0.43.0`.
 
 ### Screenshots
 

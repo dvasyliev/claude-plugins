@@ -24,12 +24,13 @@
 
 | Plugin | What it does |
 |---|---|
-| [codebase-harness](plugins/codebase-harness/README.md) | Sets up hooks, rules and checks so Claude checks its own work and writes code that fits your project: React, Next.js, Python or Node. |
+| [codebase-harness](plugins/codebase-harness/README.md) | Sets up hooks, rules and checks so Claude checks its own work and writes code that fits your project: React, Next.js, Python, Node or Electron. |
+| [promo-video](plugins/promo-video/README.md) | Makes a promo video of any product: a HyperFrames composition with a soundtrack mixed by ffmpeg. |
 
 ## Renamed: frontend-harness is now codebase-harness
 
 > [!IMPORTANT]
-> frontend-harness was renamed to codebase-harness when it got Python and Node support. If you installed frontend-harness, move to codebase-harness with [these steps](plugins/codebase-harness/README.md#migration-from-frontend-harness). Your project keeps its harness files.
+> frontend-harness was renamed to codebase-harness when it got Python and Node support. If you installed frontend-harness, move to codebase-harness with [these steps](plugins/codebase-harness/docs/migration.md). Your project keeps its harness files.
 
 ## Add the marketplace
 

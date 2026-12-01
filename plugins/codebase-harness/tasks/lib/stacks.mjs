@@ -4,12 +4,20 @@ import { isDeepStrictEqual } from "node:util";
 const NAMED = ["checks", "fileChecks", "reports"];
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
+// What a module brings to a stack; an add-on stack gets these only from the module's `by.<stack>`.
+export const BROUGHT = ["scripts", "checks", "fileChecks", "reports", "settings", "mcpServers", "gitignore", "devDependencies", "install", "mcp", "audit"];
+
 export function checkStacks(catalog, stackIds) {
   if (!stackIds.length) throw new Error("no stack chosen");
   for (const id of stackIds) if (!catalog.stacks?.[id]) throw new Error(`unknown stack "${id}"`);
   for (const a of stackIds)
     for (const b of stackIds)
       if (catalog.stacks[a].excludes?.includes(b)) throw new Error(`stack "${a}" excludes "${b}"`);
+  for (const id of stackIds) {
+    const { addon, language } = catalog.stacks[id];
+    if (addon && !stackIds.some((other) => !catalog.stacks[other].addon && catalog.stacks[other].language === language))
+      throw new Error(`stack "${id}" needs a ${language} stack beside it`);
+  }
 }
 
 const detectMatches = (detect, has, pkg) =>
@@ -22,7 +30,8 @@ export function applies(module, stackId, catalog, has, pkg) {
   const language = catalog.stacks[stackId].language;
   const stacks = module.stacks ?? catalog.groups?.[module.group]?.stacks;
   if (stacks && !stacks.includes(stackId) && !stacks.includes(language)) return false;
-  return [module.by?.[language]?.detect, module.by?.[stackId]?.detect].every(
+  const layers = catalog.stacks[stackId].addon ? [stackId] : [language, stackId];
+  return layers.map((layer) => module.by?.[layer]?.detect).every(
     (detect) => !detect || detectMatches(detect, has, pkg),
   );
 }
@@ -69,11 +78,12 @@ const joinDirs = (list) => [...new Set(list)].join(" ") || ".";
 
 export function effective(module, stackId, catalog, srcDirs) {
   const { by, stacks, detect, ...own } = module;
-  const language = catalog.stacks[stackId].language;
+  const { addon, language } = catalog.stacks[stackId];
+  if (addon) for (const key of BROUGHT) delete own[key];
   const all = joinDirs(Object.values(srcDirs).flat());
   const mine = joinDirs(srcDirs[stackId] ?? []);
   let out = substitute(own, all);
-  for (const layer of [by?.[language], by?.[stackId]]) {
+  for (const layer of addon ? [by?.[stackId]] : [by?.[language], by?.[stackId]]) {
     if (!layer) continue;
     const { detect: _detect, ...rest } = layer;
     out = mergeBy(out, substitute(rest, mine));

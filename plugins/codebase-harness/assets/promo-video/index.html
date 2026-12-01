@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <!-- FILL: the product's font (a Google Fonts family) in this link and in --font below -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=block">
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      /* FILL: the product's theme. Everything else derives from these four. */
+      :root {
+        --accent: #1F2A24; --bg: #2F6B55; --hi: #C9F2DD; --term: #0b0d0c; --green: #2F6B55; --fg: #F3F5F4; --font: "Inter", -apple-system, "Helvetica Neue", sans-serif;
+        --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        --accent2: color-mix(in srgb, var(--accent) 65%, white);
+        --accent-dark: color-mix(in srgb, var(--accent) 65%, black);
+        --line: color-mix(in srgb, var(--fg) 13%, transparent);
+        --soft: color-mix(in srgb, var(--fg) 7%, transparent);
+        --chip: color-mix(in srgb, var(--fg) 14%, transparent);
+        --mut: color-mix(in srgb, var(--fg) 62%, transparent);
+        --dim: color-mix(in srgb, var(--fg) 45%, transparent);
+        --ok: #4ade80; --bad: #f87171; --warn: #fbbf24; --pink: #ec4899;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+      body { font-family: var(--font); color: var(--fg); }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+      #all { position: absolute; inset: 0; }
+      #bgfx { position: absolute; inset: -200px; background:
+          radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 38%),
+          radial-gradient(circle at 88% 92%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 42%),
+          var(--bg); }
+      #grid { position: absolute; inset: -100px; opacity: .55;
+        background-image: linear-gradient(color-mix(in srgb, var(--fg) 5%, transparent) 2px, transparent 2px), linear-gradient(90deg, color-mix(in srgb, var(--fg) 5%, transparent) 2px, transparent 2px);
+        background-size: 96px 96px; }
+      .scene { position: absolute; inset: 0; visibility: hidden; }
+      .ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+      .ic.fill { fill: currentColor; }
+
+      /* intro and outro */
+      .center { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; }
+      .word { font-size: 170px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
+      .word span { display: inline-block; }
+      .word .g { color: var(--accent); }
+      .tag { font-size: 44px; color: var(--mut); margin-top: 30px; font-weight: 500; }
+      .tag span { display: inline-block; }
+      .ring { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%; border: 4px solid color-mix(in srgb, var(--accent) 70%, transparent); opacity: 0; }
+      .otiles { display: flex; gap: 30px; justify-content: center; margin-top: 64px; }
+      .otile { width: 440px; height: 140px; display: flex; align-items: center; gap: 24px; padding: 0 28px; border-radius: 28px; background: var(--soft); border: 2px solid var(--line); text-align: left; }
+      .otile .oi { width: 88px; height: 88px; border-radius: 22px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 48px; flex: none; }
+      .otile b { font-size: 30px; font-weight: 700; }
+      .url { margin-top: 56px; font-size: 46px; font-weight: 700; }
+      .sub2 { font-size: 34px; color: var(--mut); margin-top: 22px; }
+
+      /* wipe between scenes */
+      #wipe { position: absolute; inset: 0; z-index: 50; background: linear-gradient(120deg, #F3F5F4, #CFE6DA); color: #1F2A24; display: flex; align-items: center; padding-left: 160px; gap: 50px; }
+      #wipe .wn { font-size: 220px; font-weight: 900; letter-spacing: -.05em; color: rgba(47,107,85,.35); }
+      #wipe .wt { font-size: 92px; font-weight: 800; letter-spacing: -.03em; line-height: 1.02; }
+      #wipe .wt small { display: block; font-size: 38px; font-weight: 600; opacity: .92; letter-spacing: 0; margin-top: 16px; }
+      #wipe .wi { width: 190px; height: 190px; border-radius: 46px; background: #2F6B55; color: #fff; display: grid; place-items: center; font-size: 110px; flex: none; }
+
+      /* band above a window */
+      .band { position: absolute; left: 110px; right: 110px; top: 40px; }
+      .kick { font-size: 22px; font-weight: 800; letter-spacing: .22em; color: var(--accent2); }
+      .ttl { font-size: 54px; font-weight: 800; letter-spacing: -.025em; margin-top: 8px; }
+      .ttl em { font-style: normal; color: var(--accent); }
+      .chips { display: flex; gap: 14px; margin-top: 18px; }
+      .chip { display: flex; align-items: center; gap: 12px; padding: 9px 22px 9px 9px; border-radius: 40px; background: var(--soft); border: 2px solid var(--line); font-size: 23px; font-weight: 600; opacity: .45; }
+      .chip .num { width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--mut); display: grid; place-items: center; font-size: 17px; font-weight: 800; flex: none; }
+      .chip.on { opacity: 1; border-color: var(--accent); }
+      .chip.on .num { border-color: var(--accent); background: var(--accent); color: #fff; }
+      .chip.ok { opacity: .8; }
+      .chip.ok .num { border-color: var(--ok); background: var(--ok); color: #fff; }
+
+      /* browser window */
+      .bw { position: absolute; left: 110px; top: 248px; width: 1700px; height: 800px; border-radius: 20px; overflow: hidden; background: var(--bg);
+        box-shadow: 0 50px 120px rgba(0,0,0,.55), 0 0 0 2px var(--line); }
+      .bt { position: absolute; left: 0; right: 0; top: 0; height: 48px; background: color-mix(in srgb, var(--fg) 6%, var(--bg)); display: flex; align-items: center; gap: 9px; padding-left: 20px; border-bottom: 1px solid var(--line); }
+      .bt > i { width: 14px; height: 14px; border-radius: 50%; display: block; }
+      .addr { position: absolute; left: 50%; top: 9px; width: 620px; margin-left: -310px; height: 30px; border-radius: 15px; background: var(--soft); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; color: var(--mut); }
+      .addr .ic { font-size: 14px; color: var(--dim); }
+      .vp { position: absolute; left: 0; right: 0; top: 48px; bottom: 0; overflow: hidden; }
+      .layer { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
+      .page { position: absolute; left: 0; right: 0; top: 0; }
+
+      /* the accent is dark on this background: text, rings and outlines take the lighter mix */
+      .word .g, .ttl em, .kick { color: var(--hi); }
+      .rip, #note { border-color: var(--hi); }
+      #note i { background: var(--hi); }
+      .ring { border-color: color-mix(in srgb, var(--hi) 70%, transparent); }
+      .chip.ok .num { color: var(--bg); }
+
+      /* 01: the four stacks */
+      .logos { position: absolute; left: 0; right: 0; top: 330px; display: flex; justify-content: center; gap: 44px; }
+      .st4 { width: 340px; height: 380px; border-radius: 34px; background: color-mix(in srgb, var(--fg) 10%, transparent); border: 2px solid color-mix(in srgb, var(--fg) 18%, transparent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; position: relative; opacity: 0; }
+      .st4 .lg { width: 170px; height: 170px; border-radius: 40px; background: var(--term); display: grid; place-items: center; }
+      .st4 .lg svg { width: 110px; height: 110px; }
+      .st4 b { font-size: 44px; font-weight: 800; letter-spacing: -.02em; }
+      .st4 .okb { position: absolute; right: -16px; top: -16px; width: 64px; height: 64px; border-radius: 50%; background: var(--ok); color: var(--term); display: grid; place-items: center; font-size: 36px; opacity: 0; }
+      .st4 .okb .ic { stroke-width: 3; }
+
+      /* 02: what it checks */
+      .kinds { position: absolute; left: 110px; right: 110px; top: 280px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(3, 190px); gap: 24px 28px; }
+      .kd { border-radius: 24px; background: color-mix(in srgb, var(--fg) 10%, transparent); border: 2px solid color-mix(in srgb, var(--fg) 18%, transparent); display: flex; align-items: center; gap: 26px; padding: 0 28px; opacity: 0; }
+      .kd .ki { width: 92px; height: 92px; border-radius: 22px; background: var(--term); color: var(--hi); display: grid; place-items: center; font-size: 46px; flex: none; }
+      .kd b { display: block; font-size: 32px; font-weight: 800; letter-spacing: -.01em; }
+      .kd span { display: block; font-family: var(--mono); font-size: 19px; color: color-mix(in srgb, var(--fg) 72%, transparent); margin-top: 8px; }
+
+      /* a Claude Code session in a terminal window */
+      .bw.term, .bw.term .vp .layer { background: var(--term); }
+      .bw.term .bt { background: #1b1f1d; }
+      .bw .addr .ic { color: var(--hi); }
+      .tp { padding: 26px 44px 300px; font-family: var(--mono); font-size: 24px; line-height: 1.65; }
+      .ln { white-space: pre; opacity: 0; }
+      .ln.sh .p { color: var(--hi); }
+      .ln.u { white-space: normal; background: var(--soft); border-radius: 12px; padding: 10px 20px; margin: 14px 0 10px; }
+      .ln.u .p { color: var(--dim); margin-right: 14px; }
+      .ln .d { color: var(--fg); margin-right: 12px; }
+      .ln .d.g { color: var(--ok); }
+      .ln .d.r { color: var(--bad); }
+      .ln .tn { font-weight: 700; }
+      .ln.o { color: var(--mut); padding-left: 38px; }
+      .ln.o .k { color: var(--dim); margin-right: 12px; }
+      .ln .okt { color: var(--ok); }
+      .ln .bad { color: var(--bad); }
+      .q { opacity: 0; border: 2px solid color-mix(in srgb, var(--green) 85%, white); border-radius: 16px; padding: 18px 24px 20px; margin: 12px 0 14px; font-family: var(--font); width: 1180px; }
+      .q .qh { display: inline-block; font-size: 16px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; background: var(--green); color: #fff; border-radius: 8px; padding: 4px 12px; }
+      .q .qq { font-size: 27px; font-weight: 600; margin: 12px 0 10px; line-height: 1.35; }
+      .q .op { display: flex; align-items: center; gap: 16px; font-size: 24px; padding: 7px 14px; border-radius: 10px; width: fit-content; }
+      .q .op .bx { font-family: var(--mono); color: var(--dim); }
+      .q .op small { color: var(--mut); font-size: 19px; }
+      .q .op.on { background: color-mix(in srgb, var(--green) 70%, transparent); }
+      .q .op.on .bx { color: var(--ok); }
+      .q .sub { display: inline-block; margin-top: 12px; background: var(--fg); color: var(--bg); font-weight: 700; border-radius: 10px; padding: 8px 24px; font-size: 21px; }
+      .q .libs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 40px; font-size: 22px; margin: 4px 0 8px; }
+      .q .libs div { opacity: 0; }
+      .q .libs span { color: var(--mut); }
+      .hook { opacity: 0; white-space: pre; border: 2px solid var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); color: #fecaca; border-radius: 12px; padding: 12px 20px; margin: 8px 0 10px; width: fit-content; }
+      .hook b { color: var(--bad); }
+      .rule { opacity: 0; font-family: var(--font); border-left: 6px solid var(--hi); background: var(--soft); border-radius: 0 14px 14px 0; padding: 14px 24px; margin: 8px 0 10px 38px; font-size: 24px; width: 1100px; line-height: 1.45; }
+      .rule small { display: block; font-family: var(--mono); font-size: 18px; color: var(--hi); margin-bottom: 6px; }
+      .rule code { font-family: var(--mono); font-size: 22px; color: var(--hi); }
+
+      /* 04: the browser Claude opens */
+      .mini { position: absolute; left: 1050px; top: 330px; width: 740px; height: 500px; border-radius: 18px; overflow: hidden; box-shadow: 0 40px 100px rgba(0,0,0,.6), 0 0 0 2px var(--line); opacity: 0; z-index: 5; background: #fff; }
+      .mini .mt { height: 42px; background: #e8ebe9; display: flex; align-items: center; gap: 8px; padding-left: 16px; }
+      .mini .mt > i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+      .mini .mt .addr { width: 380px; margin-left: -190px; top: 7px; height: 28px; background: #fff; color: #555; font-size: 15px; }
+      .mini .site { position: absolute; left: 0; right: 0; top: 42px; bottom: 0; background: #fafafa; color: #18181b; font-family: var(--font); }
+      .mini .site.dark { background: #111613; color: #f4f4f5; opacity: 0; }
+      .mini .sh { height: 70px; display: flex; align-items: center; gap: 26px; padding: 0 28px; border-bottom: 1px solid rgba(128,128,128,.25); font-size: 18px; }
+      .mini .sh .lg { font-size: 24px; font-weight: 800; margin-right: 10px; }
+      .mini .sh .tg { margin-left: auto; width: 44px; height: 44px; border-radius: 12px; border: 2px solid rgba(128,128,128,.4); display: grid; place-items: center; font-size: 22px; }
+      .mini .hero { margin: 28px; height: 150px; border-radius: 16px; background: rgba(128,128,128,.14); padding: 26px; }
+      .mini .hero b { display: block; font-size: 30px; font-weight: 800; }
+      .mini .hero span { display: block; font-size: 18px; opacity: .6; margin-top: 8px; }
+      .mini .prods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin: 0 28px; }
+      .mini .prods i { height: 150px; border-radius: 14px; background: rgba(128,128,128,.14); display: block; }
+      .mini .flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+      .mini .shot { position: absolute; right: 22px; bottom: 22px; display: flex; align-items: center; gap: 10px; background: var(--bg); color: var(--fg); border: 2px solid var(--hi); border-radius: 30px; padding: 10px 18px; font-size: 19px; font-weight: 600; opacity: 0; }
+      .mini .tring { position: absolute; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; border: 4px solid var(--green); opacity: 0; }
+
+      .by { display: inline-flex; align-items: center; gap: 8px; margin-left: 16px; padding: 3px 14px 3px 10px; border-radius: 20px; background: color-mix(in srgb, var(--hi) 16%, transparent); border: 1px solid color-mix(in srgb, var(--hi) 55%, transparent); color: var(--hi); font-family: var(--font); font-size: 18px; font-weight: 700; vertical-align: 2px; }
+      .by .ic { width: 18px; height: 18px; }
+
+      /* 04: when the user is needed */
+      .you { position: absolute; right: 110px; top: 52px; z-index: 6; height: 76px; opacity: 0; }
+      .you > div { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 16px; white-space: nowrap; padding: 14px 30px 14px 16px; border-radius: 40px; background: var(--term); border: 2px solid var(--hi); font-size: 27px; font-weight: 700; opacity: 0; }
+      .you > div .ic { width: 44px; height: 44px; padding: 8px; border-radius: 50%; background: var(--hi); color: var(--term); flex: none; }
+      .you > div small { font-weight: 500; color: var(--mut); font-size: 23px; }
+
+      /* what is happening now, under the action */
+      #note { position: absolute; left: 960px; top: 962px; z-index: 38; display: flex; align-items: center; gap: 16px; padding: 16px 32px 16px 24px; border-radius: 40px;
+        background: color-mix(in srgb, var(--bg) 92%, transparent); color: var(--fg); border: 2px solid var(--accent); box-shadow: 0 20px 50px rgba(0,0,0,.45); font-size: 30px; font-weight: 600; white-space: nowrap; opacity: 0; }
+      #note i { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); flex: none; }
+      .cur { position: absolute; left: 0; top: 0; width: 42px; height: 42px; z-index: 40; opacity: 0; }
+      .rip { position: absolute; left: 0; top: 0; width: 74px; height: 74px; margin: -37px 0 0 -37px; border-radius: 50%; border: 4px solid var(--accent); opacity: 0; z-index: 39; }
+    </style>
+  </head>
+  <body>
+    <!-- data-duration is OUT (the length of the video, seconds); keep the two equal -->
+    <div id="root" data-composition-id="main" data-start="0" data-duration="89" data-width="1920" data-height="1080">
+     <div id="all" class="clip" data-start="0" data-duration="89" data-track-index="0">
+      <div id="bgfx"></div><div id="grid"></div>
+
+      <section class="scene" id="intro">
+        <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+        <div class="center">
+          <div class="word"></div>
+          <div class="tag"></div>
+        </div>
+      </section>
+
+      <section class="scene case" id="stacks"></section>
+      <section class="scene case" id="checks"></section>
+      <section class="scene case" id="install"></section>
+      <section class="scene case" id="feature"></section>
+      <section class="scene case" id="guard"></section>
+
+      <section class="scene" id="outro">
+        <div class="center">
+          <div class="word o0" style="font-size:140px"></div>
+          <div class="sub2 o1"></div>
+          <div class="otiles"></div>
+          <div class="url o2"></div>
+        </div>
+      </section>
+
+      <div id="wipe"><div class="wn">01</div><div class="wi"></div><div class="wt"><span class="wtt">x</span><small class="wts">x</small></div></div>
+      <div id="note"><i></i><span></span></div>
+      <div class="rip" id="rip"></div>
+      <svg class="cur" id="cur" viewBox="0 0 24 24"><path d="M4 2 4 20 9 15.5 12.5 22.5 15.5 21 12 14 19 14z" fill="#fff" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>
+     </div>
+    </div>
+
+    <script>
+      // ───────────────── data and templates ─────────────────
+      const BRAND = ["codebase-", "harness"];
+      const TAGLINE = "Claude checks its own work before it says done";
+      const SITE = "github.com/dvasyliev/claude-plugins";
+
+      // lucide icons (lucide.dev, 24x24 paths)
+      const P = {
+        tick: '<path d="M20 6 9 17l-5-5"/>',
+        check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+        layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+        download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+        book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+        branch: '<line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+        shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+        terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+        folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+        sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+        moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+        camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+        align: '<path d="M15 12H3M17 18H3M21 6H3"/>',
+        search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+        braces: '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
+        flask: '<path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7M7 16h10"/>',
+        pointer: '<path d="M12.586 12.586 19 19"/><path d="M3.688 3.037a.497.497 0 0 0-.651.651l6.5 15.999a.501.501 0 0 0 .947-.062l1.569-6.083a2 2 0 0 1 1.448-1.479l6.124-1.579a.5.5 0 0 0 .063-.947z"/>',
+        gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+        trash: '<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+        copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+        network: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"/>',
+        key: '<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+        commit: '<circle cx="12" cy="12" r="3"/><path d="M3 12h6M15 12h6"/>',
+        tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r="1"/>',
+        coffee: '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
+        users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+        lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+      };
+      const ic = (n, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24">${P[n]}</svg>`;
+
+      const dots = '<i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>';
+      const band = (kick, title, steps) => `<div class="band"><div class="kick">${kick}</div><div class="ttl">${title}</div>` +
+        (steps.length ? `<div class="chips">${steps.map((s, i) => `<div class="chip"><div class="num">${i + 1}</div>${s}</div>`).join("")}</div>` : "") + "</div>";
+      const $ = (s, r = document) => r.querySelector(s);
+      const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+      const brandHTML = () => `${BRAND[0]}<span class="g">${BRAND[1]}</span>`;
+      const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+      // a Claude Code session: a terminal window with one page of lines
+      const term = (title, lines) => `<div class="bw term"><div class="bt">${dots}<div class="addr">${ic("terminal")}<span class="u">${title}</span></div></div><div class="vp"><div class="layer main"><div class="page tp">${lines}</div></div></div></div>`;
+      const sh = (cmd) => `<div class="ln sh"><span class="p">$ </span>${esc(cmd)}</div>`;
+      const you = (text) => `<div class="ln u"><span class="p">&gt;</span>${esc(text)}</div>`;
+      const say = (text, dot = "") => `<div class="ln c"><span class="d ${dot}">⏺</span>${text}</div>`;
+      const tool = (name, arg, dot = "g") => say(`<span class="tn">${name}</span>(${esc(arg)})`, dot);
+      const skill = (name, by) => say(`<span class="tn">Skill</span>(${esc(name)})<span class="by">${ic("users")}${by}</span>`, "g");
+      const out = (html) => `<div class="ln o"><span class="k">⎿</span>${html}</div>`;
+      const okOut = (text) => out(`<span class="okt">${esc(text)}</span>`);
+      const badOut = (text) => out(`<span class="bad">${esc(text)}</span>`);
+      // a question Claude asks; opts: [label, hint, checked]; multi shows boxes
+      const ask = (head, question, opts, multi, extra = "") => `<div class="q"><span class="qh">${head}</span><div class="qq">${question}</div>${extra}` +
+        opts.map(([l, h, on], i) => `<div class="op${on ? " on" : ""}"><span class="bx">${multi ? (on ? "[✓]" : "[ ]") : `${i + 1}.`}</span>${l}${h ? ` <small>${h}</small>` : ""}</div>`).join("") +
+        `<div class="sub">Submit</div></div>`;
+
+      // ── intro ──
+      $("#intro .word").style.fontSize = "150px";
+      $("#intro .word").innerHTML = [...BRAND[0]].map((c) => `<span>${c}</span>`).join("") + [...BRAND[1]].map((c) => `<span class="g">${c}</span>`).join("");
+      $("#intro .tag").innerHTML = TAGLINE.split(" ").map((w) => `<span>${w}</span>`).join(" ");
+
+      // ── 01 any stack: logos from simple-icons (images/*.svg) ──
+      const STACKS = [
+        ["Python", "#3776AB", "M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z"],
+        ["Node.js", "#5FA04E", "M11.998,24c-0.321,0-0.641-0.084-0.922-0.247l-2.936-1.737c-0.438-0.245-0.224-0.332-0.08-0.383 c0.585-0.203,0.703-0.25,1.328-0.604c0.065-0.037,0.151-0.023,0.218,0.017l2.256,1.339c0.082,0.045,0.197,0.045,0.272,0l8.795-5.076 c0.082-0.047,0.134-0.141,0.134-0.238V6.921c0-0.099-0.053-0.192-0.137-0.242l-8.791-5.072c-0.081-0.047-0.189-0.047-0.271,0 L3.075,6.68C2.99,6.729,2.936,6.825,2.936,6.921v10.15c0,0.097,0.054,0.189,0.139,0.235l2.409,1.392 c1.307,0.654,2.108-0.116,2.108-0.89V7.787c0-0.142,0.114-0.253,0.256-0.253h1.115c0.139,0,0.255,0.112,0.255,0.253v10.021 c0,1.745-0.95,2.745-2.604,2.745c-0.508,0-0.909,0-2.026-0.551L2.28,18.675c-0.57-0.329-0.922-0.945-0.922-1.604V6.921 c0-0.659,0.353-1.275,0.922-1.603l8.795-5.082c0.557-0.315,1.296-0.315,1.848,0l8.794,5.082c0.57,0.329,0.924,0.944,0.924,1.603 v10.15c0,0.659-0.354,1.273-0.924,1.604l-8.794,5.078C12.643,23.916,12.324,24,11.998,24z M19.099,13.993 c0-1.9-1.284-2.406-3.987-2.763c-2.731-0.361-3.009-0.548-3.009-1.187c0-0.528,0.235-1.233,2.258-1.233 c1.807,0,2.473,0.389,2.747,1.607c0.024,0.115,0.129,0.199,0.247,0.199h1.141c0.071,0,0.138-0.031,0.186-0.081 c0.048-0.054,0.074-0.123,0.067-0.196c-0.177-2.098-1.571-3.076-4.388-3.076c-2.508,0-4.004,1.058-4.004,2.833 c0,1.925,1.488,2.457,3.895,2.695c2.88,0.282,3.103,0.703,3.103,1.269c0,0.983-0.789,1.402-2.642,1.402 c-2.327,0-2.839-0.584-3.011-1.742c-0.02-0.124-0.126-0.215-0.253-0.215h-1.137c-0.141,0-0.254,0.112-0.254,0.253 c0,1.482,0.806,3.248,4.655,3.248C17.501,17.007,19.099,15.91,19.099,13.993z"],
+        ["React", "#61DAFB", "M14.23 12.004a2.236 2.236 0 0 1-2.235 2.236 2.236 2.236 0 0 1-2.236-2.236 2.236 2.236 0 0 1 2.235-2.236 2.236 2.236 0 0 1 2.236 2.236zm2.648-10.69c-1.346 0-3.107.96-4.888 2.622-1.78-1.653-3.542-2.602-4.887-2.602-.41 0-.783.093-1.106.278-1.375.793-1.683 3.264-.973 6.365C1.98 8.917 0 10.42 0 12.004c0 1.59 1.99 3.097 5.043 4.03-.704 3.113-.39 5.588.988 6.38.32.187.69.275 1.102.275 1.345 0 3.107-.96 4.888-2.624 1.78 1.654 3.542 2.603 4.887 2.603.41 0 .783-.09 1.106-.275 1.374-.792 1.683-3.263.973-6.365C22.02 15.096 24 13.59 24 12.004c0-1.59-1.99-3.097-5.043-4.032.704-3.11.39-5.587-.988-6.38-.318-.184-.688-.277-1.092-.278zm-.005 1.09v.006c.225 0 .406.044.558.127.666.382.955 1.835.73 3.704-.054.46-.142.945-.25 1.44-.96-.236-2.006-.417-3.107-.534-.66-.905-1.345-1.727-2.035-2.447 1.592-1.48 3.087-2.292 4.105-2.295zm-9.77.02c1.012 0 2.514.808 4.11 2.28-.686.72-1.37 1.537-2.02 2.442-1.107.117-2.154.298-3.113.538-.112-.49-.195-.964-.254-1.42-.23-1.868.054-3.32.714-3.707.19-.09.4-.127.563-.132zm4.882 3.05c.455.468.91.992 1.36 1.564-.44-.02-.89-.034-1.345-.034-.46 0-.915.01-1.36.034.44-.572.895-1.096 1.345-1.565zM12 8.1c.74 0 1.477.034 2.202.093.406.582.802 1.203 1.183 1.86.372.64.71 1.29 1.018 1.946-.308.655-.646 1.31-1.013 1.95-.38.66-.773 1.288-1.18 1.87-.728.063-1.466.098-2.21.098-.74 0-1.477-.035-2.202-.093-.406-.582-.802-1.204-1.183-1.86-.372-.64-.71-1.29-1.018-1.946.303-.657.646-1.313 1.013-1.954.38-.66.773-1.286 1.18-1.868.728-.064 1.466-.098 2.21-.098zm-3.635.254c-.24.377-.48.763-.704 1.16-.225.39-.435.782-.635 1.174-.265-.656-.49-1.31-.676-1.947.64-.15 1.315-.283 2.015-.386zm7.26 0c.695.103 1.365.23 2.006.387-.18.632-.405 1.282-.66 1.933-.2-.39-.41-.783-.64-1.174-.225-.392-.465-.774-.705-1.146zm3.063.675c.484.15.944.317 1.375.498 1.732.74 2.852 1.708 2.852 2.476-.005.768-1.125 1.74-2.857 2.475-.42.18-.88.342-1.355.493-.28-.958-.646-1.956-1.1-2.98.45-1.017.81-2.01 1.085-2.964zm-13.395.004c.278.96.645 1.957 1.1 2.98-.45 1.017-.812 2.01-1.086 2.964-.484-.15-.944-.318-1.37-.5-1.732-.737-2.852-1.706-2.852-2.474 0-.768 1.12-1.742 2.852-2.476.42-.18.88-.342 1.356-.494zm11.678 4.28c.265.657.49 1.312.676 1.948-.64.157-1.316.29-2.016.39.24-.375.48-.762.705-1.158.225-.39.435-.788.636-1.18zm-9.945.02c.2.392.41.783.64 1.175.23.39.465.772.705 1.143-.695-.102-1.365-.23-2.006-.386.18-.63.406-1.282.66-1.933zM17.92 16.32c.112.493.2.968.254 1.423.23 1.868-.054 3.32-.714 3.708-.147.09-.338.128-.563.128-1.012 0-2.514-.807-4.11-2.28.686-.72 1.37-1.536 2.02-2.44 1.107-.118 2.154-.3 3.113-.54zm-11.83.01c.96.234 2.006.415 3.107.532.66.905 1.345 1.727 2.035 2.446-1.595 1.483-3.092 2.295-4.11 2.295-.22-.005-.406-.05-.553-.132-.666-.38-.955-1.834-.73-3.703.054-.46.142-.944.25-1.438zm4.56.64c.44.02.89.034 1.345.034.46 0 .915-.01 1.36-.034-.44.572-.895 1.095-1.345 1.565-.455-.47-.91-.993-1.36-1.565z"],
+        ["Next.js", "#F3F5F4", "M18.665 21.978C16.758 23.255 14.465 24 12 24 5.377 24 0 18.623 0 12S5.377 0 12 0s12 5.377 12 12c0 3.583-1.574 6.801-4.067 9.001L9.219 7.2H7.2v9.596h1.615V9.251l9.85 12.727Zm-3.332-8.533 1.6 2.061V7.2h-1.6v6.245Z"],
+      ];
+      $("#stacks").innerHTML = band("01 · ANY STACK", "Works with <em>your stack</em>", []) +
+        `<div class="logos">${STACKS.map(([n, col, d]) => `<div class="st4"><div class="lg"><svg viewBox="0 0 24 24"><path fill="${col}" d="${d}"/></svg></div><b>${n}</b><div class="okb">${ic("tick")}</div></div>`).join("")}</div>`;
+
+      // ── 02 what it checks: one column per group ──
+      const KINDS = [
+        ["align", "Format", "prettier · ruff"], ["search", "Lint", "eslint · oxlint · ruff"], ["braces", "Types", "tsc · basedpyright"],
+        ["flask", "Unit tests", "vitest · pytest"], ["pointer", "End-to-end", "playwright"], ["gauge", "Page speed", "page-speed"],
+        ["trash", "Unused code", "knip · vulture · deptry"], ["copy", "Duplicates", "jscpd"], ["network", "Imports", "dependency-cruiser · import-linter"],
+        ["key", "Env vars", "env-sync"], ["commit", "Commits", "commitlint · pre-commit"], ["tag", "Releases", "releases · ci"],
+      ];
+      $("#checks").innerHTML = band("02 · WHAT IT CHECKS", "A check for <em>each kind of mistake</em>", []) +
+        `<div class="kinds">${KINDS.map(([i, t, tools]) => `<div class="kd"><div class="ki">${ic(i)}</div><div><b>${t}</b><span>${tools}</span></div></div>`).join("")}</div>`;
+
+      // ── 03 set up: install, the stack, the libraries, green ──
+      const LIBS = [["components", "Base UI"], ["forms", "React Hook Form"], ["validation", "Zod"], ["URL state", "nuqs"], ["data", "TanStack Query"], ["client state", "Zustand"], ["notifications", "Sonner"], ["dates and numbers", "date-fns"]];
+      $("#install").innerHTML = band("03 · SET UP", "One command <em>sets it up</em>", ["Install", "Detect the stack", "Libraries", "All green"]) +
+        term("shop — claude", [
+          sh("claude plugin marketplace add dvasyliev/claude-plugins"),
+          sh("claude plugin install codebase-harness@dvasyliev --scope local"),
+          you("/codebase-harness:setup"),
+          ask("Stacks", "Which stacks does this project use?", [["Next.js App Router", "(detected)", 1], ["React (Vite)"], ["Node.js (Express, Fastify, scripts)"], ["Python (uv)"]], true),
+          ask("Libraries", "Recommended libraries as the project grows:", [["Accept"], ["Change by section"]], false,
+            `<div class="libs">${LIBS.map(([j, l]) => `<div><span>${j} — </span>${l}</div>`).join("")}</div>`),
+          tool("Bash", "pnpm run check"),
+          okOut("All checks green."),
+          tool("Bash", 'git commit -m "chore(harness): install harness 2.3.0"'),
+        ].join(""));
+
+      // ── 04 feature workflow ──
+      $("#feature").innerHTML = band("04 · FEATURE WORKFLOW", "From the request <em>to the commit</em>", ["Asks", "Spec and plan", "Tests first", "Browser check", "Checks", "Commit", "Improve harness"]) +
+        term("shop — claude", [
+          you("Add a dark mode toggle to the header"),
+          tool("Skill", "feature-workflow"),
+          skill("superpowers:brainstorming", "superpowers"),
+          ask("Theme", "Where should the chosen theme be kept?", [["In the browser", "(Recommended)"], ["Only follow the system"], ["In the user's account"]], false),
+          ask("Default", "Which theme does a new visitor see?", [["The system's", "(Recommended)"], ["Light"], ["Dark"]], false),
+          tool("Write", "docs/superpowers/specs/2026-12-01-dark-mode-design.md"),
+          skill("superpowers:writing-plans", "superpowers"),
+          tool("Write", "docs/superpowers/plans/2026-12-01-dark-mode.md"),
+          skill("superpowers:test-driven-development", "superpowers"),
+          tool("Write", "components/header/theme-toggle.test.tsx"),
+          tool("Bash", "pnpm test", "r"),
+          badOut("✗ 2 failed  theme-toggle.test.tsx"),
+          skill("vercel-react-best-practices", "Vercel"),
+          tool("Write", "components/header/theme-toggle.tsx"),
+          tool("Bash", "pnpm test"),
+          okOut("✓ 2 passed"),
+          skill("playwright-cli", "Microsoft"),
+          tool("Bash", "npx playwright-cli -s=dark-mode open localhost:3000"),
+          tool("Bash", "npx playwright-cli -s=dark-mode click e12"),
+          tool("Bash", "npx playwright-cli -s=dark-mode screenshot e5"),
+          say("The toggle works."),
+          `<div class="hook"><b>Stop hook</b>\nChecks are red. Fix them before finishing:\n== lint failed ==\nheader.tsx  'Moon' is defined but never used</div>`,
+          tool("Update", "components/header/header.tsx"),
+          out("removed the unused import"),
+          tool("Bash", "pnpm run check"),
+          okOut("All checks green."),
+          tool("Write", "tests/dark-mode.spec.ts"),
+          tool("Bash", "npx playwright test tests/dark-mode.spec.ts"),
+          okOut("1 passed"),
+          tool("Bash", 'git commit -m "feat(header): add a dark mode toggle"'),
+          tool("Skill", "improve-harness"),
+          ask("Harness", "The lint on each edit only warned about the unused import in header.tsx; the Stop hook caught it at the end.", [["Fix", "make unused imports an error in eslint.config.mjs"], ["Skip"]], false),
+          tool("Update", "eslint.config.mjs"),
+          okOut("Proved: an edit with an unused import is now stopped"),
+          tool("Bash", 'git commit -m "chore(harness): fail on unused imports"'),
+        ].join("")) +
+        `<div class="you">${[["user", "Your turn", "a few answers"], ["coffee", "Your break", "Claude works on its own"], ["user", "Your turn", "one last answer"]]
+          .map(([i, b, t]) => `<div>${ic(i)}${b}<small>${t}</small></div>`).join("")}</div>` +
+        `<div class="mini"><div class="mt">${dots}<div class="addr">localhost:3000</div></div>` +
+        ["", " dark"].map((cls) => `<div class="site${cls}"><div class="sh"><span class="lg">Shop</span><span>New</span><span>Sale</span><span>Cart</span><span class="tg">${ic(cls ? "moon" : "sun")}</span></div>
+          <div class="hero"><b>Winter sale</b><span>Up to 40% off this week</span></div><div class="prods"><i></i><i></i><i></i><i></i></div></div>`).join("") +
+        `<div class="tring"></div><div class="flash"></div><div class="shot">${ic("camera")}screenshot saved</div></div>`;
+
+      // ── 05 rules and guardrails ──
+      $("#guard").innerHTML = band("05 · RULES AND GUARDRAILS", "It follows the rules <em>on its own</em>", ["Follows the rules", "Secrets stay closed"]) +
+        term("shop — claude", [
+          you("Add a coupon field to the checkout page"),
+          tool("Read", ".claude/rules/structure-nextjs.md"),
+          `<div class="rule"><small>structure-nextjs.md</small><b>One route uses it:</b> keep it in that route, next to its <code>page.tsx</code>: components in a <code>_components</code> folder</div>`,
+          tool("Write", "app/checkout/_components/coupon-field.tsx"),
+          tool("Read", ".env.local", "r"),
+          `<div class="hook"><b>Blocked:</b> .env.local holds secrets; Claude never reads or changes it.</div>`,
+          tool("Read", ".env.example"),
+          out("COUPON_API_KEY="),
+        ].join(""));
+
+      // ── outro ──
+      $("#outro .o0").innerHTML = brandHTML();
+      $("#outro .o1").textContent = TAGLINE;
+      $("#outro .url").textContent = SITE;
+      $("#outro .otiles").innerHTML = [["layers", "Python, Node, React, Next.js"], ["branch", "From request to commit"], ["check", "Checks before done"]]
+        .map(([i, t]) => `<div class="otile"><div class="oi">${ic(i)}</div><b>${t}</b></div>`).join("");
+    </script>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      const LEN = 126; // the timeline is built at this length, then played faster (OUT); OUT / LEN = 0.7 by default
+      const OUT = 89; // seconds of the video, the data-duration
+      // Sound cues for the soundtrack: [kind, second]; node scripts/cues.mjs writes them to sound/cues.json
+      window.__sfx = [];
+      const sfx = (kind, t) => window.__sfx.push([kind, t]);
+      const IR = { immediateRender: false };
+      const pop = (sel, t, from = { y: 30 }, d = 0.45, ease = "back.out(1.7)") =>
+        tl.fromTo(sel, { opacity: 0, ...from }, { opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, duration: d, ease }, t);
+      const fadeIn = (el, t, d = 0.35) => tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: d, ...IR }, t);
+      const fadeOut = (el, t, d = 0.3) => tl.fromTo(el, { opacity: 1 }, { opacity: 0, duration: d, ...IR }, t);
+      const showScene = (id, t) => tl.set(id, { visibility: "visible" }, t);
+      const hideScene = (id, t) => tl.set(id, { visibility: "hidden" }, t);
+      const root = $("#root");
+
+      // where an element sits on the frame: its offsets plus the scroll of the pages it sits in
+      const pos = (el) => {
+        let x = 0, y = 0, e = el;
+        while (e && e !== root) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+        for (let p = el; p && p !== root; p = p.parentElement) if (p._sy) y += p._sy;
+        return [x + el.offsetWidth / 2, y + el.offsetHeight / 2];
+      };
+      const scrollTo = (page, y, t, d = 0.8) => {
+        const from = page._sy || 0;
+        tl.fromTo(page, { y: from }, { y: -y, duration: d, ease: "power2.inOut", ...IR }, t);
+        page._sy = -y;
+      };
+      const scrolls = [];
+      const track = (page) => { scrolls.push(page); return page; };
+
+      // one cursor for the whole video
+      const cur = $("#cur"), rip = $("#rip");
+      const C = { x: 1500, y: 1000, t: -9 };
+      // a long, soft glide that ends just before the click; shorter when the last click was close.
+      // x and y ease differently, so the path bends a little like a hand's.
+      const move = (x, y, t) => {
+        const d = Math.max(0.3, Math.min(0.9, t - C.t - 0.2)), at = t - d - 0.06;
+        tl.fromTo(cur, { x: C.x }, { x: x - 6, duration: d, ease: "power2.inOut", ...IR }, at);
+        tl.fromTo(cur, { y: C.y }, { y: y - 4, duration: d, ease: "sine.inOut", ...IR }, at);
+        Object.assign(C, { x: x - 6, y: y - 4, t });
+      };
+      const tap = (x, y, t) => {
+        sfx("click", t);
+        tl.fromTo(cur, { scale: 1 }, { scale: 0.8, duration: 0.08, yoyo: true, repeat: 1, transformOrigin: "0 0", ...IR }, t);
+        tl.fromTo(rip, { left: x, top: y, opacity: 1, scale: 0.3 }, { scale: 1.7, opacity: 0, duration: 0.5, ease: "power2.out", ...IR }, t);
+      };
+      const click = (el, t) => { const [x, y] = pos(el); move(x, y, t); tap(x, y, t); };
+      const hover = (el, t) => { const [x, y] = pos(el); move(x, y, t); };
+      // a caption under the action: what the viewer is looking at, from t until the next caption or noteEnd
+      gsap.set("#note", { xPercent: -50 });
+      let noteOn = false;
+      const noteEnd = (t) => { if (noteOn) tl.fromTo("#note", { opacity: 1 }, { opacity: 0, duration: 0.2, ...IR }, t); noteOn = false; };
+      const note = (text, t, x = 960) => {
+        noteEnd(t - 0.2);
+        tl.set("#note span", { textContent: text }, t);
+        tl.set("#note", { left: x }, t);
+        tl.fromTo("#note", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out", ...IR }, t);
+        noteOn = true;
+      };
+      const showCursor = (t) => tl.fromTo(cur, { opacity: 0 }, { opacity: 1, duration: 0.3, ...IR }, t);
+      const hideCursor = (t) => tl.fromTo(cur, { opacity: 1 }, { opacity: 0, duration: 0.25, ...IR }, t);
+
+      // a scene: its band, step chips and window; enter(t), step(i, t), url(text, t), exit(t)
+      const Scene = (id) => {
+        const sec = $(id);
+        const s = { sec };
+        s.enter = (t) => {
+          showScene(sec, t);
+          pop($(".kick", sec), t + 0.1, { x: -60 }, 0.4, "power3.out");
+          pop($(".ttl", sec), t + 0.2, { x: -80 }, 0.55, "expo.out");
+          if ($(".chip", sec)) tl.fromTo($$(".chip", sec), { y: 30, opacity: 0 }, { y: 0, opacity: 0.45, duration: 0.4, stagger: 0.08, ease: "back.out(2)" }, t + 0.4);
+          if ($(".bw", sec)) tl.fromTo($(".bw", sec), { y: 160, rotationX: 18, opacity: 0, scale: 0.94 }, { y: 0, rotationX: 0, opacity: 1, scale: 1, duration: 0.9, ease: "expo.out" }, t + 0.2);
+        };
+        s.step = (i, t) => {
+          $$(".chip", sec).forEach((ch, j) => {
+            if (j < i) { tl.set(ch, { className: "chip ok" }, t); tl.set($(".num", ch), { textContent: "✓" }, t); tl.to(ch, { opacity: 0.8, scale: 1, duration: 0.25 }, t); }
+            if (j === i) { tl.set(ch, { className: "chip on" }, t); tl.fromTo(ch, { opacity: 0.45, scale: 1 }, { opacity: 1, scale: 1.06, duration: 0.35, ease: "back.out(2.5)", ...IR }, t); }
+          });
+        };
+        s.exit = (t) => tl.to([...$$(".bw, .phone", sec), $(".band", sec)], { y: 60, opacity: 0, duration: 0.4, ease: "power2.in" }, t);
+        s.url = (text, t) => tl.set($(".addr .u", sec), { textContent: text }, t);
+        return s;
+      };
+
+      // the panel that runs between scenes; icon is a key of P. Returns when the next scene may start (enter it at T - 1.0)
+      const wipe = (t, num, icon, title, sub, from) => {
+        sfx("swish", t);
+        tl.set("#wipe .wn", { textContent: num }, t); tl.set("#wipe .wi", { innerHTML: ic(icon) }, t);
+        tl.set("#wipe .wtt", { innerHTML: title }, t); tl.set("#wipe .wts", { textContent: sub }, t);
+        tl.fromTo("#wipe", { x: 1920 }, { x: 0, duration: 0.5, ease: "power4.inOut", ...IR }, t);
+        tl.fromTo(["#wipe .wn", "#wipe .wi", "#wipe .wt"], { opacity: 0, x: 120 }, { opacity: 1, x: 0, duration: 0.45, stagger: 0.07, ease: "expo.out", ...IR }, t + 0.3);
+        if (from) hideScene(from, t + 0.5);
+        tl.to("#wipe", { x: -1920, duration: 0.55, ease: "power4.inOut" }, t + 1.4);
+        return t + 1.55;
+      };
+      gsap.set("#wipe", { x: 1920 });
+
+      tl.fromTo("#bgfx", { x: 0, y: 0 }, { x: -120, y: 60, duration: LEN, ease: "none" }, 0);
+      tl.fromTo("#grid", { y: 0 }, { y: 96 * 8, duration: LEN, ease: "none" }, 0);
+
+      // ══ INTRO ══
+      showScene("#intro", 0);
+      ["r1", "r2", "r3"].forEach((r, i) => tl.fromTo(`#intro .${r}`, { scale: 1, opacity: 0.9 }, { scale: 5 + i * 2, opacity: 0, duration: 1.6, ease: "power2.out" }, 0.3 + i * 0.25));
+      tl.fromTo("#intro .word span", { opacity: 0, y: 120, scale: 0.4, rotation: 10 }, { opacity: 1, y: 0, scale: 1, rotation: 0, duration: 0.55, stagger: 0.05, ease: "back.out(2.4)" }, 0.4);
+      tl.fromTo("#intro .tag span", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.05, ease: "power2.out" }, 1.2);
+      tl.to("#intro .center", { scale: 3, opacity: 0, duration: 0.6, ease: "power3.in" }, 3.0);
+
+      // terminal helpers: a line appears and the page scrolls so it stays above the caption
+      const VIS = 620;
+      const line = (page, el, t) => {
+        pop(el, t, { y: 14 }, 0.35, "power2.out");
+        const bottom = el.offsetTop + el.offsetHeight, top = -(page._sy || 0);
+        if (bottom - top > VIS) scrollTo(page, bottom - VIS, t - 0.1, 0.45);
+      };
+      // tap an option of a question: a box gets ticked, or the one choice lights up
+      const pick = (op, t) => {
+        click(op, t);
+        tl.set(op, { className: "op on" }, t + 0.05);
+        if ($(".bx", op).textContent.startsWith("[")) tl.set($(".bx", op), { textContent: "[✓]" }, t + 0.05);
+      };
+      const submit = (q, t) => { click($(".sub", q), t); tl.to(q, { opacity: 0.45, duration: 0.3 }, t + 0.3); };
+      const shake = (el, t) => tl.fromTo(el, { x: 0 }, { x: 10, duration: 0.05, yoyo: true, repeat: 5, ease: "none", ...IR }, t);
+      const termScene = (id) => {
+        const s = Scene(id), page = track($(".page", s.sec)), L = $$(".page > *", s.sec);
+        s.show = (i, t) => line(page, L[i], t);
+        s.L = L;
+        return s;
+      };
+      const within = (el, anc) => { let x = el.offsetWidth / 2, y = el.offsetHeight / 2; for (let e = el; e && e !== anc; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y]; };
+
+      // ══ 01 ANY STACK ══
+      // the wipe leaves at S + 1.4, so what a scene shows starts after that
+      let T = wipe(3.4, "01", "layers", "Any stack", "Python, Node, React, Next.js", "#intro");
+      {
+        const s = Scene("#stacks"), sec = s.sec, S = T - 1.0;
+        const tiles = $$(".st4", sec);
+        s.enter(S);
+        tiles.forEach((el, i) => { const t = S + 2.0 + i * 0.55; pop(el, t, { y: 90, scale: 0.7, rotation: i % 2 ? 5 : -5 }, 0.7, "back.out(1.8)"); sfx("pop", t + 0.05); });
+        note("Python, Node.js, React, Next.js", S + 2.2);
+        note("Each gets the checks that fit it", S + 6.0);
+        tiles.forEach((el, i) => { const t = S + 6.4 + i * 0.4; pop($(".okb", el), t, { scale: 0.2 }, 0.45, "back.out(2.5)"); tl.to(el, { borderColor: "rgba(74,222,128,.85)", duration: 0.3 }, t); sfx("pop", t + 0.05); });
+        T = S + 10.4;
+        noteEnd(T - 0.4);
+        s.exit(T - 0.4);
+        tl.to($(".logos", sec), { y: 60, opacity: 0, duration: 0.4, ease: "power2.in" }, T - 0.4);
+      }
+
+      // ══ 02 WHAT IT CHECKS ══
+      T = wipe(T, "02", "search", "What it checks", "Code, tests, structure, the project", "#stacks");
+      {
+        const s = Scene("#checks"), sec = s.sec, S = T - 1.0;
+        const kd = $$(".kd", sec);
+        s.enter(S);
+        // one by one, in a mixed order, like bubbles
+        [5, 0, 9, 3, 11, 7, 1, 10, 4, 8, 2, 6].forEach((k, i) => {
+          const t = S + 2.0 + i * 0.4;
+          tl.fromTo(kd[k], { opacity: 0, scale: 0.2, y: 30 }, { opacity: 1, scale: 1, y: 0, duration: 0.7, ease: "elastic.out(1, 0.55)" }, t);
+          sfx("pop", t);
+        });
+        note("Code, tests, structure, the project", S + 2.2);
+        note("The ones that fit your stack go in", S + 6.8);
+        T = S + 10.8;
+        noteEnd(T - 0.4);
+        s.exit(T - 0.4);
+        tl.to($(".kinds", sec), { y: 60, opacity: 0, duration: 0.4, ease: "power2.in" }, T - 0.4);
+      }
+
+      // ══ 03 SET UP ══
+      T = wipe(T, "03", "download", "Set up", "One command, a few questions", "#checks");
+      {
+        const s = termScene("#install"), L = s.L, S = T - 1.0;
+        s.enter(S);
+        showCursor(S + 1.2);
+        s.step(0, S + 1.2);
+        s.show(0, S + 1.3);
+        note("Install the plugin", S + 1.4);
+        s.show(1, S + 2.0);
+        s.show(2, S + 3.2);
+        s.show(3, S + 4.2); sfx("pop", S + 4.2);
+        s.step(1, S + 4.2);
+        note("Run setup: it detects Next.js", S + 4.4);
+        submit(L[3], S + 7.0);
+        s.show(4, S + 7.6); sfx("pop", S + 7.6);
+        s.step(2, S + 7.6);
+        tl.fromTo($$(".libs div", L[4]), { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.3, stagger: 0.1, ease: "power2.out" }, S + 7.8);
+        note("A library for each job", S + 8.0);
+        pick($$(".op", L[4])[0], S + 10.2);
+        submit(L[4], S + 11.4);
+        hideCursor(S + 11.9);
+        s.show(5, S + 12.0);
+        s.step(3, S + 12.6);
+        s.show(6, S + 12.6);
+        note("Checks green, committed", S + 12.6);
+        s.show(7, S + 13.2);
+        T = S + 16.2;
+        noteEnd(T - 0.4);
+        s.exit(T - 0.4);
+      }
+
+      // ══ 04 FEATURE WORKFLOW ══
+      T = wipe(T, "04", "branch", "Feature workflow", "From the request to the commit", "#install");
+      {
+        const s = termScene("#feature"), sec = s.sec, L = s.L, S = T - 1.0;
+        const mini = $(".mini", sec), you = $(".you", sec), ys = $$(".you > div", sec);
+        // the pill that says when the user is needed: i is its state
+        const youAt = (i, t) => {
+          if (i) fadeOut(ys[i - 1], t, 0.2);
+          tl.fromTo(ys[i], { opacity: 0, y: -20, scale: 0.8 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "back.out(2.2)", ...IR }, t + 0.1);
+          sfx("pop", t + 0.1);
+        };
+        s.enter(S);
+        tl.set(you, { opacity: 1 }, S);
+        showCursor(S + 1.2);
+        s.step(0, S + 1.2);
+        s.show(0, S + 1.3);
+        youAt(0, S + 1.4);
+        note("Ask for a feature in plain words", S + 1.4);
+        s.show(1, S + 2.4);
+        s.show(2, S + 3.2); sfx("pop", S + 3.2);
+        note("Built on skills from the community", S + 3.4);
+        s.show(3, S + 4.0); sfx("pop", S + 4.0);
+        note("Claude asks what is still open", S + 6.4);
+        pick($$(".op", L[3])[0], S + 7.2);
+        submit(L[3], S + 8.6);
+        s.show(4, S + 9.2); sfx("pop", S + 9.2);
+        note("Each with a recommended answer", S + 9.8);
+        pick($$(".op", L[4])[0], S + 10.8);
+        submit(L[4], S + 12.2);
+        hideCursor(S + 12.7);
+        // from here on Claude works alone
+        youAt(1, S + 12.8);
+        tl.fromTo($(".ic", ys[1]), { rotation: -8 }, { rotation: 8, duration: 0.5, yoyo: true, repeat: 77, ease: "sine.inOut", ...IR }, S + 13.4);
+        note("Now Claude works alone: go get a coffee", S + 13.2);
+        s.show(5, S + 13.4);
+        s.step(1, S + 13.4);
+        s.show(6, S + 14.2); sfx("pop", S + 14.2);
+        s.show(7, S + 15.0);
+        s.show(8, S + 16.4); sfx("pop", S + 16.4);
+        s.step(2, S + 16.4);
+        s.show(9, S + 17.0);
+        s.show(10, S + 17.6);
+        note("Tests first: they fail", S + 17.8);
+        s.show(11, S + 18.2);
+        s.show(12, S + 20.6); sfx("pop", S + 20.6);
+        note("The code follows best practices", S + 20.8);
+        s.show(13, S + 21.4);
+        s.show(14, S + 22.0);
+        s.show(15, S + 22.6);
+        // the browser Claude drives
+        s.show(16, S + 25.0); sfx("pop", S + 25.0);
+        s.step(3, S + 25.0);
+        s.show(17, S + 25.6);
+        pop(mini, S + 26.0, { y: 60, scale: 0.92 }, 0.55, "expo.out"); sfx("pop", S + 26.0);
+        note("Claude opens the browser and checks it", S + 26.2);
+        s.show(18, S + 27.6);
+        const [rx, ry] = within($(".site .tg", mini), mini);
+        tl.fromTo($(".tring", mini), { left: rx, top: ry, opacity: 1, scale: 0.4 }, { scale: 1.6, opacity: 0, duration: 0.5, ease: "power2.out", ...IR }, S + 28.1);
+        sfx("click", S + 28.1);
+        fadeIn($(".site.dark", mini), S + 28.3, 0.4);
+        s.show(19, S + 29.8);
+        tl.fromTo($(".flash", mini), { opacity: 0.9 }, { opacity: 0, duration: 0.4, ...IR }, S + 30.3);
+        pop($(".shot", mini), S + 30.4, { y: 20 }, 0.4); sfx("pop", S + 30.4);
+        note("It takes a screenshot to look at", S + 30.4);
+        tl.to(mini, { y: 40, opacity: 0, duration: 0.4, ease: "power2.in" }, S + 33.8);
+        // it says done, the Stop hook says no
+        s.show(20, S + 34.2);
+        s.show(21, S + 35.0); sfx("pop", S + 35.0);
+        shake(L[21], S + 35.4);
+        s.step(4, S + 35.0);
+        note("The Stop hook: not done while a check is red", S + 35.2);
+        s.show(22, S + 38.4);
+        s.show(23, S + 39.0);
+        s.show(24, S + 39.8);
+        s.show(25, S + 40.4);
+        note("Fixed: all checks green", S + 40.2);
+        s.show(26, S + 43.0);
+        note("And an end-to-end test for the feature", S + 43.2);
+        s.show(27, S + 43.8);
+        s.show(28, S + 44.4);
+        s.show(29, S + 46.6);
+        s.step(5, S + 46.6);
+        note("Committed", S + 46.8);
+        // it looks back at the session and offers a fix to the harness
+        s.show(30, S + 49.2);
+        s.step(6, S + 49.2);
+        note("Then it finds what the harness missed", S + 49.4);
+        s.show(31, S + 50.2); sfx("pop", S + 50.2);
+        youAt(2, S + 52.8);
+        showCursor(S + 52.8);
+        note("Your turn again: one answer", S + 53.0);
+        pick($$(".op", L[31])[0], S + 54.6);
+        submit(L[31], S + 55.8);
+        hideCursor(S + 56.3);
+        s.show(32, S + 56.6);
+        s.show(33, S + 57.2);
+        note("Next time the edit itself is stopped", S + 57.4);
+        s.show(34, S + 58.6);
+        T = S + 61.8;
+        noteEnd(T - 0.4);
+        s.exit(T - 0.4);
+        tl.to(you, { y: -40, opacity: 0, duration: 0.4, ease: "power2.in" }, T - 0.4);
+      }
+
+      // ══ 05 RULES AND GUARDRAILS ══
+      T = wipe(T, "05", "shield", "Rules and guardrails", "It follows the rules on its own", "#feature");
+      {
+        const s = termScene("#guard"), L = s.L, S = T - 1.0;
+        s.enter(S);
+        s.step(0, S + 1.2);
+        s.show(0, S + 1.3);
+        s.show(1, S + 2.2);
+        note("Claude reads the project's rules", S + 2.2);
+        s.show(2, S + 2.8); sfx("pop", S + 2.8);
+        s.show(3, S + 5.6);
+        note("and puts the file where they say", S + 5.8);
+        s.show(4, S + 9.0);
+        s.step(1, S + 9.0);
+        s.show(5, S + 9.5); sfx("pop", S + 9.5);
+        shake(L[5], S + 9.9);
+        note("Secret files stay closed", S + 9.7);
+        s.show(6, S + 11.2);
+        s.show(7, S + 11.8);
+        T = S + 14.8;
+        noteEnd(T - 0.4);
+        s.exit(T - 0.4);
+      }
+
+      // ══ OUTRO ══
+      hideScene("#guard", T);
+      showScene("#outro", T);
+      pop("#outro .o0", T + 0.1, { scale: 0.3, y: -60 }, 0.7, "back.out(2)");
+      pop("#outro .o1", T + 0.5, { y: 30 }, 0.5, "power2.out");
+      $$("#outro .otile").forEach((tile, i) => pop(tile, T + 0.8 + i * 0.14, { y: 80, scale: 0.6, rotation: i % 2 ? 6 : -6 }, 0.6, "back.out(1.8)"));
+      pop("#outro .o2", T + 1.6, { y: 30 }, 0.5, "power2.out");
+      window.__end = (T + 5) * (OUT / LEN); // where the last scene ends, in video seconds; must not pass OUT
+      tl.set({}, {}, LEN);
+
+      // back to the start state
+      scrolls.forEach((p) => (p._sy = 0));
+      // the scenes are timed at LEN seconds; the video plays them OUT/LEN as long
+      const K = OUT / LEN;
+      window.__sfx = window.__sfx.map(([kind, t]) => [kind, Math.round(t * K * 1000) / 1000]);
+      const main = gsap.timeline({ paused: true });
+      main.fromTo(tl, { time: 0 }, { time: LEN, duration: OUT, ease: "none" }, 0);
+      window.__timelines["main"] = main;
+    </script>
+  </body>
+</html>
