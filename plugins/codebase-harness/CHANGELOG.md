@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.0 (2026-12-01)
+
+### Features
+
+- add an i18n module for next-intl and i18next (c346c11)
+- support Next.js code at the root or in src/ (e213d04)
+
+### Fixes
+
+- let commit hooks skip files the linters ignore (f1b0851)
+
 ## 2.1.0 (2026-11-29)
 
 ### Features
