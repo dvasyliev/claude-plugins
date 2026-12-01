@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <!-- FILL: the product's font (a Google Fonts family) in this link and in --font below -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=block">
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      /* FILL: the product's theme. Everything else derives from these four. */
+      :root {
+        --accent: #6366f1; --bg: #0b0d14; --fg: #f4f4f5; --font: "Inter", -apple-system, "Helvetica Neue", sans-serif;
+        --accent2: color-mix(in srgb, var(--accent) 65%, white);
+        --line: color-mix(in srgb, var(--fg) 13%, transparent);
+        --soft: color-mix(in srgb, var(--fg) 7%, transparent);
+        --chip: color-mix(in srgb, var(--fg) 14%, transparent);
+        --mut: color-mix(in srgb, var(--fg) 62%, transparent);
+        --dim: color-mix(in srgb, var(--fg) 45%, transparent);
+        --ok: #10b981; --warn: #fbbf24; --pink: #ec4899;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+      body { font-family: var(--font); color: var(--fg); }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+      #all { position: absolute; inset: 0; }
+      #bgfx { position: absolute; inset: -200px; background:
+          radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 38%),
+          radial-gradient(circle at 88% 92%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 42%),
+          var(--bg); }
+      #grid { position: absolute; inset: -100px; opacity: .55;
+        background-image: linear-gradient(color-mix(in srgb, var(--fg) 5%, transparent) 2px, transparent 2px), linear-gradient(90deg, color-mix(in srgb, var(--fg) 5%, transparent) 2px, transparent 2px);
+        background-size: 96px 96px; }
+      .scene { position: absolute; inset: 0; visibility: hidden; }
+      .ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+      .ic.fill { fill: currentColor; }
+
+      /* intro and outro */
+      .center { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; }
+      .word { font-size: 170px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
+      .word span { display: inline-block; }
+      .word .g { color: var(--accent); }
+      .tag { font-size: 44px; color: var(--mut); margin-top: 30px; font-weight: 500; }
+      .tag span { display: inline-block; }
+      .ring { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%; border: 4px solid color-mix(in srgb, var(--accent) 70%, transparent); opacity: 0; }
+      .otiles { display: flex; gap: 30px; justify-content: center; margin-top: 64px; }
+      .otile { width: 440px; height: 140px; display: flex; align-items: center; gap: 24px; padding: 0 28px; border-radius: 28px; background: var(--soft); border: 2px solid var(--line); text-align: left; }
+      .otile .oi { width: 88px; height: 88px; border-radius: 22px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 48px; flex: none; }
+      .otile b { font-size: 30px; font-weight: 700; }
+      .url { margin-top: 56px; font-size: 46px; font-weight: 700; }
+      .sub2 { font-size: 34px; color: var(--mut); margin-top: 22px; }
+
+      /* wipe between scenes */
+      #wipe { position: absolute; inset: 0; z-index: 50; background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 5%, white), color-mix(in srgb, var(--accent) 22%, white)); color: color-mix(in srgb, var(--accent) 25%, #111); display: flex; align-items: center; padding-left: 160px; gap: 50px; }
+      #wipe .wn { font-size: 220px; font-weight: 900; letter-spacing: -.05em; color: color-mix(in srgb, var(--accent) 40%, transparent); }
+      #wipe .wt { font-size: 92px; font-weight: 800; letter-spacing: -.03em; line-height: 1.02; }
+      #wipe .wt small { display: block; font-size: 38px; font-weight: 600; opacity: .92; letter-spacing: 0; margin-top: 16px; }
+      #wipe .wi { width: 190px; height: 190px; border-radius: 46px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 110px; flex: none; }
+
+      /* band above a window */
+      .band { position: absolute; left: 110px; right: 110px; top: 40px; }
+      .kick { font-size: 22px; font-weight: 800; letter-spacing: .22em; color: var(--accent2); }
+      .ttl { font-size: 54px; font-weight: 800; letter-spacing: -.025em; margin-top: 8px; }
+      .ttl em { font-style: normal; color: var(--accent); }
+      .chips { display: flex; gap: 14px; margin-top: 18px; }
+      .chip { display: flex; align-items: center; gap: 12px; padding: 9px 22px 9px 9px; border-radius: 40px; background: var(--soft); border: 2px solid var(--line); font-size: 23px; font-weight: 600; opacity: .45; }
+      .chip .num { width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--mut); display: grid; place-items: center; font-size: 17px; font-weight: 800; flex: none; }
+      .chip.on { opacity: 1; border-color: var(--accent); }
+      .chip.on .num { border-color: var(--accent); background: var(--accent); color: #fff; }
+      .chip.ok { opacity: .8; }
+      .chip.ok .num { border-color: var(--ok); background: var(--ok); color: #fff; }
+
+      /* browser window */
+      .bw { position: absolute; left: 110px; top: 248px; width: 1700px; height: 800px; border-radius: 20px; overflow: hidden; background: var(--bg);
+        box-shadow: 0 50px 120px rgba(0,0,0,.55), 0 0 0 2px var(--line); }
+      .bt { position: absolute; left: 0; right: 0; top: 0; height: 48px; background: color-mix(in srgb, var(--fg) 6%, var(--bg)); display: flex; align-items: center; gap: 9px; padding-left: 20px; border-bottom: 1px solid var(--line); }
+      .bt > i { width: 14px; height: 14px; border-radius: 50%; display: block; }
+      .addr { position: absolute; left: 50%; top: 9px; width: 620px; margin-left: -310px; height: 30px; border-radius: 15px; background: var(--soft); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; color: var(--mut); }
+      .addr .ic { font-size: 14px; color: var(--dim); }
+      .vp { position: absolute; left: 0; right: 0; top: 48px; bottom: 0; overflow: hidden; }
+      .layer { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
+      .page { position: absolute; left: 0; right: 0; top: 0; }
+
+      /* sample page: a task board. FILL: replace with the product's pages */
+      .hdr { position: relative; height: 80px; display: flex; align-items: center; gap: 14px; padding: 0 40px; border-bottom: 1px solid var(--line); background: var(--bg); }
+      .logo { font-size: 28px; font-weight: 700; letter-spacing: -.02em; margin-right: 26px; }
+      .logo b { color: var(--accent); font-weight: 700; }
+      .nv { display: flex; align-items: center; gap: 9px; font-size: 19px; color: var(--mut); padding: 9px 18px; border-radius: 30px; }
+      .nv .ic { font-size: 20px; }
+      .nv.on { background: var(--fg); color: var(--bg); font-weight: 600; }
+      .me { margin-left: auto; width: 46px; height: 46px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 17px; font-weight: 700; }
+      .tbar { height: 90px; display: flex; align-items: center; padding: 0 40px; }
+      .h2 { font-size: 30px; font-weight: 700; letter-spacing: -.01em; }
+      .newbtn { margin-left: auto; display: flex; align-items: center; gap: 10px; background: var(--accent); color: #fff; font-size: 20px; font-weight: 600; padding: 13px 26px; border-radius: 30px; }
+      .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 0 40px; }
+      .col { background: var(--soft); border: 1px solid var(--line); border-radius: 20px; padding: 18px; height: 430px; }
+      .col h4 { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; margin-bottom: 14px; }
+      .col h4 i { font-style: normal; font-size: 16px; font-weight: 600; color: var(--mut); background: var(--chip); border-radius: 12px; padding: 1px 10px; }
+      .tk { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; }
+      .tk b { display: block; font-size: 20px; font-weight: 600; }
+      .tk .meta { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 15px; color: var(--mut); }
+      .tk .lb { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent2); border-radius: 10px; padding: 2px 10px; font-weight: 600; font-style: normal; }
+      .tk .av { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; background: var(--chip); display: grid; place-items: center; font-size: 12px; font-weight: 700; font-style: normal; color: var(--fg); }
+      .tk.done b { text-decoration: line-through; color: var(--mut); }
+      .stats { padding: 56px 40px 0; }
+      .stl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 22px; }
+      .st { border: 1px solid var(--line); border-radius: 20px; padding: 26px; height: 210px; }
+      .st span { font-size: 18px; color: var(--mut); }
+      .st b { display: block; font-size: 64px; font-weight: 800; letter-spacing: -.03em; margin-top: 6px; }
+      .st .bar { height: 12px; border-radius: 6px; background: var(--chip); margin-top: 16px; overflow: hidden; }
+      .st .bar i { display: block; height: 100%; width: 100%; border-radius: 6px; background: var(--accent); transform-origin: 0 50%; }
+
+      /* what is happening now, under the action */
+      #note { position: absolute; left: 960px; top: 962px; z-index: 38; display: flex; align-items: center; gap: 16px; padding: 16px 32px 16px 24px; border-radius: 40px;
+        background: color-mix(in srgb, var(--bg) 92%, transparent); color: var(--fg); border: 2px solid var(--accent); box-shadow: 0 20px 50px rgba(0,0,0,.45); font-size: 30px; font-weight: 600; white-space: nowrap; opacity: 0; }
+      #note i { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); flex: none; }
+      .cur { position: absolute; left: 0; top: 0; width: 42px; height: 42px; z-index: 40; opacity: 0; }
+      .rip { position: absolute; left: 0; top: 0; width: 74px; height: 74px; margin: -37px 0 0 -37px; border-radius: 50%; border: 4px solid var(--accent); opacity: 0; z-index: 39; }
+    </style>
+  </head>
+  <body>
+    <!-- data-duration is OUT (the length of the video, seconds); keep the two equal -->
+    <div id="root" data-composition-id="main" data-start="0" data-duration="14" data-width="1920" data-height="1080">
+     <div id="all" class="clip" data-start="0" data-duration="14" data-track-index="0">
+      <div id="bgfx"></div><div id="grid"></div>
+
+      <section class="scene" id="intro">
+        <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+        <div class="center">
+          <div class="word"></div>
+          <div class="tag"></div>
+        </div>
+      </section>
+
+      <!-- FILL: one <section class="scene case" id="..."></section> per scene; its content is built in the first script -->
+      <section class="scene case" id="board"></section>
+
+      <section class="scene" id="outro">
+        <div class="center">
+          <div class="word o0" style="font-size:140px"></div>
+          <div class="sub2 o1"></div>
+          <div class="otiles"></div>
+          <div class="url o2"></div>
+        </div>
+      </section>
+
+      <div id="wipe"><div class="wn">01</div><div class="wi"></div><div class="wt"><span class="wtt">x</span><small class="wts">x</small></div></div>
+      <div id="note"><i></i><span></span></div>
+      <div class="rip" id="rip"></div>
+      <svg class="cur" id="cur" viewBox="0 0 24 24"><path d="M4 2 4 20 9 15.5 12.5 22.5 15.5 21 12 14 19 14z" fill="#fff" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>
+     </div>
+    </div>
+
+    <script>
+      // ───────────────── data and templates ─────────────────
+      // FILL: the product's name in two parts (the second is drawn in the accent color), tagline and address
+      const BRAND = ["Plan", "board"];
+      const TAGLINE = "Plan the week, finish it together";
+      const SITE = "planboard.example.com";
+
+      // lucide icons (add the ones the scenes need from lucide.dev, same 24x24 paths)
+      const P = {
+        grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+        plus: '<path d="M5 12h14M12 5v14"/>',
+        check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+        tick: '<path d="M20 6 9 17l-5-5"/>',
+        users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+        sparkles: '<path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z"/>',
+        bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+        lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+        calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+      };
+      const ic = (n, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24">${P[n]}</svg>`;
+
+      const dots = '<i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>';
+      const browser = (url, layers) => `<div class="bw"><div class="bt">${dots}<div class="addr">${ic("lock")}<span class="u">${url}</span></div></div><div class="vp">${layers}</div></div>`;
+      const band = (kick, title, steps) => `<div class="band"><div class="kick">${kick}</div><div class="ttl">${title}</div>` +
+        (steps.length ? `<div class="chips">${steps.map((s, i) => `<div class="chip"><div class="num">${i + 1}</div>${s}</div>`).join("")}</div>` : "") + "</div>";
+      const layer = (cls, inner, style = "") => `<div class="layer ${cls}" style="${style}"><div class="page">${inner}</div></div>`;
+      const $ = (s, r = document) => r.querySelector(s);
+      const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+      const brandHTML = () => `${BRAND[0]}<span class="g">${BRAND[1]}</span>`;
+
+      // ── intro ──
+      $("#intro .word").innerHTML = [...BRAND[0]].map((c) => `<span>${c}</span>`).join("") + [...BRAND[1]].map((c) => `<span class="g">${c}</span>`).join("");
+      $("#intro .tag").innerHTML = TAGLINE.split(" ").map((w) => `<span>${w}</span>`).join(" ");
+
+      // ── 01 sample scene: a task board (FILL: draw the product's own pages the same way) ──
+      const tk = (title, label, who, cls = "") => `<div class="tk ${cls}"><b>${title}</b><div class="meta"><i class="lb">${label}</i><i class="av">${who}</i></div></div>`;
+      const STATS = [["Tasks done", "12", 0.8], ["In progress", "5", 0.45], ["On track", "92%", 0.92]];
+      $("#board").innerHTML =
+        band("01 · THE BOARD", "Plan the week on <em>one board</em>", ["Open the board", "Add a task", "Finish one"]) +
+        browser(SITE + "/board",
+          layer("main", `<div class="hdr"><div class="logo">${BRAND[0]}<b>${BRAND[1]}</b></div><span class="nv on">${ic("grid")}Board</span><span class="nv">${ic("calendar")}Timeline</span><span class="nv">${ic("users")}Team</span><span class="me">AK</span></div>
+            <div class="tbar"><span class="h2">This week</span><span class="newbtn">${ic("plus")}New task</span></div>
+            <div class="board">
+              <div class="col"><h4>To do <i>3</i></h4>${tk("Plan the sprint", "Planning", "MK")}${tk("Review designs", "Design", "AK")}<div class="newtk" style="opacity:0">${tk("Write release notes", "Docs", "AK")}</div></div>
+              <div class="col"><h4>In progress <i>2</i></h4>${tk("Fix login bug", "Bug", "SO")}<div class="mv">${tk("Ship onboarding", "Feature", "AK")}</div></div>
+              <div class="col"><h4>Done <i>4</i></h4>${tk("Set up the project", "Planning", "MK", "done")}${tk("Invite the team", "Team", "AK", "done")}<div class="ghost" style="opacity:0">${tk("Ship onboarding", "Feature", "AK", "done")}</div></div>
+            </div>
+            <div class="stats"><div class="h2">How the week is going</div><div class="stl">${STATS.map(([l, v]) => `<div class="st"><span>${l}</span><b>${v}</b><div class="bar"><i></i></div></div>`).join("")}</div></div>`));
+
+      // ── outro ──
+      $("#outro .o0").innerHTML = brandHTML();
+      $("#outro .o1").textContent = TAGLINE;
+      $("#outro .url").textContent = SITE;
+      $("#outro .otiles").innerHTML = [["grid", "One shared board"], ["bell", "Updates in real time"], ["sparkles", "Weekly summary"]]
+        .map(([i, t]) => `<div class="otile"><div class="oi">${ic(i)}</div><b>${t}</b></div>`).join("");
+    </script>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      const LEN = 20; // the timeline is built at this length, then played faster (OUT); OUT / LEN = 0.7 by default
+      const OUT = 14; // seconds of the video, the data-duration
+      // Sound cues for the soundtrack: [kind, second]; node scripts/cues.mjs writes them to sound/cues.json
+      window.__sfx = [];
+      const sfx = (kind, t) => window.__sfx.push([kind, t]);
+      const IR = { immediateRender: false };
+      const pop = (sel, t, from = { y: 30 }, d = 0.45, ease = "back.out(1.7)") =>
+        tl.fromTo(sel, { opacity: 0, ...from }, { opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, duration: d, ease }, t);
+      const fadeIn = (el, t, d = 0.35) => tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: d, ...IR }, t);
+      const fadeOut = (el, t, d = 0.3) => tl.fromTo(el, { opacity: 1 }, { opacity: 0, duration: d, ...IR }, t);
+      const showScene = (id, t) => tl.set(id, { visibility: "visible" }, t);
+      const hideScene = (id, t) => tl.set(id, { visibility: "hidden" }, t);
+      const root = $("#root");
+
+      // where an element sits on the frame: its offsets plus the scroll of the pages it sits in
+      const pos = (el) => {
+        let x = 0, y = 0, e = el;
+        while (e && e !== root) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+        for (let p = el; p && p !== root; p = p.parentElement) if (p._sy) y += p._sy;
+        return [x + el.offsetWidth / 2, y + el.offsetHeight / 2];
+      };
+      const scrollTo = (page, y, t, d = 0.8) => {
+        const from = page._sy || 0;
+        tl.fromTo(page, { y: from }, { y: -y, duration: d, ease: "power2.inOut", ...IR }, t);
+        page._sy = -y;
+      };
+      const scrolls = [];
+      const track = (page) => { scrolls.push(page); return page; };
+
+      // one cursor for the whole video
+      const cur = $("#cur"), rip = $("#rip");
+      const C = { x: 1500, y: 1000, t: -9 };
+      // a long, soft glide that ends just before the click; shorter when the last click was close.
+      // x and y ease differently, so the path bends a little like a hand's.
+      const move = (x, y, t) => {
+        const d = Math.max(0.3, Math.min(0.9, t - C.t - 0.2)), at = t - d - 0.06;
+        tl.fromTo(cur, { x: C.x }, { x: x - 6, duration: d, ease: "power2.inOut", ...IR }, at);
+        tl.fromTo(cur, { y: C.y }, { y: y - 4, duration: d, ease: "sine.inOut", ...IR }, at);
+        Object.assign(C, { x: x - 6, y: y - 4, t });
+      };
+      const tap = (x, y, t) => {
+        sfx("click", t);
+        tl.fromTo(cur, { scale: 1 }, { scale: 0.8, duration: 0.08, yoyo: true, repeat: 1, transformOrigin: "0 0", ...IR }, t);
+        tl.fromTo(rip, { left: x, top: y, opacity: 1, scale: 0.3 }, { scale: 1.7, opacity: 0, duration: 0.5, ease: "power2.out", ...IR }, t);
+      };
+      const click = (el, t) => { const [x, y] = pos(el); move(x, y, t); tap(x, y, t); };
+      const hover = (el, t) => { const [x, y] = pos(el); move(x, y, t); };
+      // a caption under the action: what the viewer is looking at, from t until the next caption or noteEnd(t)
+      gsap.set("#note", { xPercent: -50 });
+      let noteOn = false;
+      const noteEnd = (t) => { if (noteOn) tl.fromTo("#note", { opacity: 1 }, { opacity: 0, duration: 0.2, ...IR }, t); noteOn = false; };
+      const note = (text, t, x = 960) => {
+        noteEnd(t - 0.2);
+        tl.set("#note span", { textContent: text }, t);
+        tl.set("#note", { left: x }, t);
+        tl.fromTo("#note", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out", ...IR }, t);
+        noteOn = true;
+      };
+      const showCursor = (t) => tl.fromTo(cur, { opacity: 0 }, { opacity: 1, duration: 0.3, ...IR }, t);
+      const hideCursor = (t) => tl.fromTo(cur, { opacity: 1 }, { opacity: 0, duration: 0.25, ...IR }, t);
+
+      // a scene: its band, step chips and window; enter(t), step(i, t), url(text, t), exit(t)
+      const Scene = (id) => {
+        const sec = $(id);
+        const s = { sec };
+        s.enter = (t) => {
+          showScene(sec, t);
+          pop($(".kick", sec), t + 0.1, { x: -60 }, 0.4, "power3.out");
+          pop($(".ttl", sec), t + 0.2, { x: -80 }, 0.55, "expo.out");
+          if ($(".chip", sec)) tl.fromTo($$(".chip", sec), { y: 30, opacity: 0 }, { y: 0, opacity: 0.45, duration: 0.4, stagger: 0.08, ease: "back.out(2)" }, t + 0.4);
+          if ($(".bw", sec)) tl.fromTo($(".bw", sec), { y: 160, rotationX: 18, opacity: 0, scale: 0.94 }, { y: 0, rotationX: 0, opacity: 1, scale: 1, duration: 0.9, ease: "expo.out" }, t + 0.2);
+        };
+        s.step = (i, t) => {
+          $$(".chip", sec).forEach((ch, j) => {
+            if (j < i) { tl.set(ch, { className: "chip ok" }, t); tl.set($(".num", ch), { textContent: "✓" }, t); tl.to(ch, { opacity: 0.8, scale: 1, duration: 0.25 }, t); }
+            if (j === i) { tl.set(ch, { className: "chip on" }, t); tl.fromTo(ch, { opacity: 0.45, scale: 1 }, { opacity: 1, scale: 1.06, duration: 0.35, ease: "back.out(2.5)", ...IR }, t); }
+          });
+        };
+        s.exit = (t) => tl.to([...$$(".bw, .phone", sec), $(".band", sec)], { y: 60, opacity: 0, duration: 0.4, ease: "power2.in" }, t);
+        s.url = (text, t) => tl.set($(".addr .u", sec), { textContent: text }, t);
+        return s;
+      };
+
+      // the panel that runs between scenes; icon is a key of P. Returns when the next scene may start (enter it at T - 1.0).
+      // The panel is gone at S + 1.4 (S = T - 1.0): start what the scene shows after that
+      const wipe = (t, num, icon, title, sub, from) => {
+        sfx("swish", t);
+        tl.set("#wipe .wn", { textContent: num }, t); tl.set("#wipe .wi", { innerHTML: ic(icon) }, t);
+        tl.set("#wipe .wtt", { innerHTML: title }, t); tl.set("#wipe .wts", { textContent: sub }, t);
+        tl.fromTo("#wipe", { x: 1920 }, { x: 0, duration: 0.5, ease: "power4.inOut", ...IR }, t);
+        tl.fromTo(["#wipe .wn", "#wipe .wi", "#wipe .wt"], { opacity: 0, x: 120 }, { opacity: 1, x: 0, duration: 0.45, stagger: 0.07, ease: "expo.out", ...IR }, t + 0.3);
+        if (from) hideScene(from, t + 0.5);
+        tl.to("#wipe", { x: -1920, duration: 0.55, ease: "power4.inOut" }, t + 1.4);
+        return t + 1.55;
+      };
+      gsap.set("#wipe", { x: 1920 });
+
+      tl.fromTo("#bgfx", { x: 0, y: 0 }, { x: -120, y: 60, duration: LEN, ease: "none" }, 0);
+      tl.fromTo("#grid", { y: 0 }, { y: 96 * 8, duration: LEN, ease: "none" }, 0);
+
+      // ══ INTRO ══
+      showScene("#intro", 0);
+      ["r1", "r2", "r3"].forEach((r, i) => tl.fromTo(`#intro .${r}`, { scale: 1, opacity: 0.9 }, { scale: 5 + i * 2, opacity: 0, duration: 1.6, ease: "power2.out" }, 0.3 + i * 0.25));
+      tl.fromTo("#intro .word span", { opacity: 0, y: 120, scale: 0.4, rotation: 10 }, { opacity: 1, y: 0, scale: 1, rotation: 0, duration: 0.55, stagger: 0.05, ease: "back.out(2.4)" }, 0.4);
+      tl.fromTo("#intro .tag span", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.05, ease: "power2.out" }, 1.2);
+      tl.to("#intro .center", { scale: 3, opacity: 0, duration: 0.6, ease: "power3.in" }, 3.0);
+
+      // ══ 01 THE BOARD ══  (FILL: one block like this per scene; T carries the time on)
+      let T = wipe(3.4, "01", "grid", "The board", "Everything the team is doing", "#intro");
+      {
+        const s = Scene("#board"), sec = s.sec, S = T - 1.0;
+        const page = track($(".layer.main .page", sec));
+        s.enter(S);
+        showCursor(S + 1.2);
+        s.step(0, S + 1.4);
+        note("One board for the whole week", S + 1.6);
+        // click 1: a button adds a card
+        click($(".newbtn", sec), S + 3.0);
+        s.step(1, S + 3.2);
+        pop($(".newtk", sec), S + 3.4, { y: 30, scale: 0.9 }, 0.5);
+        sfx("pop", S + 3.5);
+        // click 2: a card moves to the next column
+        note("Finish a task, the team sees it at once", S + 4.8);
+        click($(".mv", sec), S + 5.4);
+        s.step(2, S + 5.6);
+        fadeOut($(".mv", sec), S + 5.6, 0.3);
+        pop($(".ghost", sec), S + 5.8, { y: -20, scale: 0.95 }, 0.5);
+        sfx("pop", S + 5.9);
+        // scroll: new content below
+        scrollTo(page, 330, S + 7.0, 0.9);
+        $$(".st .bar i", sec).forEach((b, i) => tl.fromTo(b, { scaleX: 0 }, { scaleX: STATS[i][2], duration: 0.8, ease: "power3.out", ...IR }, S + 7.5 + i * 0.12));
+        T = S + 10.4;
+        noteEnd(T - 0.4);
+        s.exit(T - 0.4);
+        hideCursor(T - 0.4);
+      }
+
+      // ══ OUTRO ══
+      hideScene("#board", T);
+      showScene("#outro", T);
+      pop("#outro .o0", T + 0.1, { scale: 0.3, y: -60 }, 0.7, "back.out(2)");
+      pop("#outro .o1", T + 0.5, { y: 30 }, 0.5, "power2.out");
+      $$("#outro .otile").forEach((tile, i) => pop(tile, T + 0.8 + i * 0.14, { y: 80, scale: 0.6, rotation: i % 2 ? 6 : -6 }, 0.6, "back.out(1.8)"));
+      pop("#outro .o2", T + 1.6, { y: 30 }, 0.5, "power2.out");
+      window.__end = (T + 5) * (OUT / LEN); // where the last scene ends, in video seconds; must not pass OUT
+      tl.set({}, {}, LEN);
+
+      // back to the start state
+      scrolls.forEach((p) => (p._sy = 0));
+      // the scenes are timed at LEN seconds; the video plays them OUT/LEN as long
+      const K = OUT / LEN;
+      window.__sfx = window.__sfx.map(([kind, t]) => [kind, Math.round(t * K * 1000) / 1000]);
+      const main = gsap.timeline({ paused: true });
+      main.fromTo(tl, { time: 0 }, { time: LEN, duration: OUT, ease: "none" }, 0);
+      window.__timelines["main"] = main;
+    </script>
+  </body>
+</html>
