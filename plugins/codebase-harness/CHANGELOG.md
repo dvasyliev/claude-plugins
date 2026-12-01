@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.1 (2026-12-01)
+
+### Other
+
+- add the promo video source (1707762)
+- shorten the codebase-harness README (2faada7)
+
 ## 2.3.0 (2026-12-01)
 
 ### Features
