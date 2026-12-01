@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.0 (2026-12-01)
+
+### Features
+
+- faster unit and end-to-end tests (a57935f)
+
 ## 2.2.0 (2026-12-01)
 
 ### Features
