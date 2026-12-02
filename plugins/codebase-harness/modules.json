@@ -1,5 +1,5 @@
 {
-  "$comment": "Every stack and module the harness can install. A project chooses one or more `stacks`; each has a `language` (stacks of one language share tools), `srcDirs` (its source folders, the default answer; `srcLayouts` gives other defaults, each used when its `when` path exists, and `pastSrcDirs` the defaults of earlier versions, which a stored answer equal to them follows), `detect`, a default `linter`, and the stacks it `excludes`. An `addon` stack (`electron`) sits beside a stack of its language and takes only a module's <stack>/ files and `by.<stack>` fields; its scripts, checks and npm dev dependencies go into the workspace in its `package` folder, except a script with `root: true`, which stays in the root package.json, and apply.mjs gives its file checks `paths` (the folders they run on). Each module is in a `group` (`groups`: the stacks its modules apply to, every stack when `null`); a module narrows it with its own `stacks` (stack or language names). Its files are in modules/<group>/<module>/: all/ for every stack it applies to, then <language>/, then <stack>/, a later folder replacing the same path; each is written at the same path in the project and merged with the project's edits. A module also brings: `scripts` (in package.json when the module brings the script on a `js` stack; otherwise, such as a `by.python` script even with a `js` stack chosen, the hooks run its `command` as written, its first word from `npx -y <npx>` when the script has an `npx` field), `checks` and `fileChecks` (what the hooks run, read from .claude/harness.json), `reports` (commands for audits, not run by the hooks), `settings` (merged into .claude/settings.json), `mcpServers` (merged into .mcp.json), `install` (commands, each run when one of the paths it `creates` is missing; with none, every time), `mcp` (the .mcp.json servers its install adds), npm `devDependencies` (a name, or `name@version` for packages that must match each other), and `audit` (the rule files and skill folders, at their paths in the project, that the audit skill checks existing code against). `by.<language or stack>` holds any of these fields for one language or stack, merged over the module's own for each chosen stack (language first, then stack; a `detect` in it limits the module to stacks where it matches). `{srcDirs}` in a command is the folders of every chosen stack the module applies to, or inside `by` those of its language or stack. `required` modules are always installed, `auto` ones exactly when their `detect` matches (package.json fields, or `files` that exist), and exactly one `linter` module per chosen stack that has one is. The setup skill suggests modules by `detect` and `recommended`, and asks about them by `group`, then by `category` (the kind of check). Modules are listed in the order their checks run. `renamed` maps a module's old name to its new one or ones, for projects that still list the old; a new name that applies to none of the chosen stacks is dropped.",
+  "$comment": "Every stack and module the harness can install. A project chooses one or more `stacks`; each has a `language` (stacks of one language share tools), `srcDirs` (its source folders, the default answer; `srcLayouts` gives other defaults, each used when its `when` path exists, and `pastSrcDirs` the defaults of earlier versions, which a stored answer equal to them follows), `detect`, a default `linter`, and the stacks it `excludes`. An `addon` stack (`electron`) sits beside a stack of its language and takes only a module's <stack>/ files and `by.<stack>` fields; its scripts, checks and npm dev dependencies go into the workspace in its `package` folder, except a script with `root: true`, which stays in the root package.json, and apply.mjs gives its file checks `paths` (the folders they run on). Each module is in a `group` (`groups`: the stacks its modules apply to, every stack when `null`); a module narrows it with its own `stacks` (stack or language names). Its files are in modules/<group>/<module>/: all/ for every stack it applies to, then <language>/, then <stack>/, a later folder replacing the same path; each is written at the same path in the project and merged with the project's edits. A module also brings: `scripts` (in package.json when the module brings the script on a `js` stack; otherwise, such as a `by.python` script even with a `js` stack chosen, the hooks run its `command` as written, its first word from `npx -y <npx>` when the script has an `npx` field), `checks` and `fileChecks` (what the hooks run, read from .claude/harness.json), `reports` (commands for audits, not run by the hooks), `settings` (merged into .claude/settings.json), `mcpServers` (merged into .mcp.json), `install` (commands, each run when one of the paths it `creates` is missing; with none, every time; one with `when` only when one of its `files` exists or a `libraries` answer names its value), `mcp` (the .mcp.json servers its install adds), npm `devDependencies` (a name, or `name@version` for packages that must match each other), and `audit` (the rule files and skill folders, at their paths in the project, that the audit skill checks existing code against). `by.<language or stack>` holds any of these fields for one language or stack, merged over the module's own for each chosen stack (language first, then stack; a `detect` in it limits the module to stacks where it matches). `{srcDirs}` in a command is the folders of every chosen stack the module applies to, or inside `by` those of its language or stack. `required` modules are always installed, `auto` ones exactly when their `detect` matches (package.json fields, or `files` that exist), and exactly one `linter` module per chosen stack that has one is. The setup skill suggests modules by `detect` and `recommended`, and asks about them by `group`, then by `category` (the kind of check). Modules are listed in the order their checks run. `renamed` maps a module's old name to its new one or ones, for projects that still list the old; a new name that applies to none of the chosen stacks is dropped.",
   "stacks": {
     "nextjs": {
       "description": "Next.js App Router",
@@ -953,7 +953,7 @@
       "category": "ci"
     },
     "react-practices": {
-      "description": "Vercel's performance rules, composition patterns and Web Interface Guidelines review skills, and, on React and Next.js, a rule for calls to outside services: time limits, retries only where they can help, errors the user can act on, and clearing caches after a write.",
+      "description": "Vercel's performance rules, composition patterns and Web Interface Guidelines review skills, Anthropic's frontend-design skill, the shadcn skill in a shadcn project, and, on React and Next.js, a rule for calls to outside services: time limits, retries only where they can help, errors the user can act on, and clearing caches after a write.",
       "group": "web",
       "category": "best-practices",
       "stacks": ["react", "nextjs", "electron"],
@@ -976,6 +976,15 @@
         {
           "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill web-design-guidelines -a claude-code --copy -y",
           "creates": [".claude/skills/web-design-guidelines"]
+        },
+        {
+          "command": "npx -y skills@1.8.1 add anthropics/claude-plugins-official --skill frontend-design -a claude-code --copy -y",
+          "creates": [".claude/skills/frontend-design"]
+        },
+        {
+          "command": "npx -y skills@1.8.1 add shadcn/ui --skill shadcn -a claude-code --copy -y",
+          "creates": [".claude/skills/shadcn"],
+          "when": { "files": ["components.json", "desktop/components.json"], "libraries": { "components": "shadcn" } }
         }
       ],
       "by": {
@@ -997,6 +1006,15 @@
             {
               "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill web-design-guidelines -a claude-code --copy -y",
               "creates": [".claude/skills/web-design-guidelines"]
+            },
+            {
+              "command": "npx -y skills@1.8.1 add anthropics/claude-plugins-official --skill frontend-design -a claude-code --copy -y",
+              "creates": [".claude/skills/frontend-design"]
+            },
+            {
+              "command": "npx -y skills@1.8.1 add shadcn/ui --skill shadcn -a claude-code --copy -y",
+              "creates": [".claude/skills/shadcn"],
+              "when": { "files": ["components.json", "desktop/components.json"], "libraries": { "components": "shadcn" } }
             }
           ]
         }

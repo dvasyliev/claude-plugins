@@ -157,18 +157,34 @@ function fakeBin() {
   return { PATH: `${bin}:/usr/bin:/bin`, log: (name) => readFileSync(join(bin, `${name}.log`), 'utf8') };
 }
 
-test('react-practices on node + electron installs its three skills once', () => {
+test('react-practices on node + electron installs its skills once, shadcn only in a shadcn project', () => {
   const dir = makeProject(PROJECT);
   const bin = fakeBin();
   const r = apply(dir, { ...ANSWERS, modules: [...ANSWERS.modules, 'react-practices'] }, { PATH: bin.PATH, HARNESS_NO_INSTALL: '' });
   assert.equal(r.status, 0, r.stderr);
   const npx = bin.log('npx');
-  for (const skill of ['vercel-react-best-practices', 'vercel-composition-patterns', 'web-design-guidelines'])
+  for (const skill of ['vercel-react-best-practices', 'vercel-composition-patterns', 'web-design-guidelines', 'frontend-design'])
     assert.equal(npx.split('\n').filter((line) => line.includes(`--skill ${skill} `)).length, 1, skill);
+  assert.match(npx, /add anthropics\/claude-plugins-official --skill frontend-design /);
+  assert.doesNotMatch(npx, /--skill shadcn /);
+  assert.ok(!json(dir, '.claude/harness.json').paths.includes('.claude/skills/shadcn'));
   assert.match(npx, /--skill electron /);
   assert.match(bin.log('npm'), /^install --save-dev --save-exact -w desktop .*\belectron\b/m);
   // The rule for outside calls is written for the web stacks' folders, not desktop/.
   assert.ok(!existsSync(join(dir, '.claude/rules/external-requests.md')));
+});
+
+test('react-practices installs the shadcn skill with a components.json or a shadcn components answer', () => {
+  const shadcn = (project, answers) => {
+    const dir = makeProject({ ...PROJECT, ...project });
+    const bin = fakeBin();
+    const r = apply(dir, { ...ANSWERS, modules: [...ANSWERS.modules, 'react-practices', 'libraries'], ...answers }, { PATH: bin.PATH, HARNESS_NO_INSTALL: '' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(json(dir, '.claude/harness.json').paths.includes('.claude/skills/shadcn'));
+    return bin.log('npx');
+  };
+  assert.match(shadcn({ 'desktop/components.json': '{}' }, {}), /add shadcn\/ui --skill shadcn /);
+  assert.match(shadcn({}, { libraries: { components: 'shadcn/ui' } }), /add shadcn\/ui --skill shadcn /);
 });
 
 test('python + electron installs typescript into the desktop workspace', () => {

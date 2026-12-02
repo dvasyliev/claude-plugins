@@ -57,7 +57,12 @@ const files = moduleFiles(root, catalog, modules, stacksOf);
 // stacks (one file can name only package managers the project has, which per-language files cannot do for JS + Python).
 if (wanted.has("libraries")) files[".claude/rules/libraries.md"] = null;
 if (wanted.has("dependency-updates")) files[".github/dependabot.yml"] = null;
-const installs = collect("install");
+// An install with `when` runs only when one of its `files` exists or the named `libraries` answer names its value (an
+// answer may be a library the user typed, such as "shadcn/ui").
+const named = (section, name) => String(answers.libraries[section] ?? "").toLowerCase().includes(name);
+const installs = collect("install").filter(
+  ({ when }) => !when || (when.files ?? []).some((path) => existsSync(path)) || Object.entries(when.libraries ?? {}).some(([section, name]) => named(section, name)),
+);
 const paths = [...new Set([...Object.keys(files), ...installs.flatMap((i) => i.creates ?? [])])];
 
 // What the previous run wrote, so what no module needs any more goes too.

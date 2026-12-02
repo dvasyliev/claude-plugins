@@ -67,7 +67,7 @@ With the `feature-workflow` module, your project also gets:
 | `tailwind` | Keeps Tailwind classes in the same order everywhere. | Auto |
 | `i18n` | For an app in several languages (next-intl or i18next): [eloqnt lint](https://cli.eloqnt.dev) fails when a language lacks a key or an argument, a message is broken, or (with next-intl) code uses a key no file has; with `eslint`, flags text written straight into JSX. Gives Claude a rule on messages, plurals and the page's language. | Auto |
 | `playwright` | Runs browser tests (Playwright) and checks pages for accessibility problems before you push. | Recommended |
-| `react-practices` | Gives Claude Vercel's guides for React and Next.js (and for the Electron window). On React and Next.js, calls to other services get time limits and safe retries, failures show an error you can act on, and a change clears old cached data. | Recommended |
+| `react-practices` | Gives Claude Vercel's guides for React and Next.js (and for the Electron window), Anthropic's frontend-design skill for how screens look, and the shadcn skill when the project uses shadcn/ui. On React and Next.js, calls to other services get time limits and safe retries, failures show an error you can act on, and a change clears old cached data. | Recommended |
 | `page-speed` | Rules for fast pages, a browser tool to measure them, and a size limit for your code bundle (React). | Recommended |
 
 ### Next.js
