@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.4.0 (2026-12-02)
+
+### Features
+
+- add the electron stack, its modules, rules and docs (f2cdb1c)
+- file checks can be limited to paths (a150336)
+- route an add-on stack's scripts, checks and packages to its workspace (f5f7454)
+- add-on stacks bring only their own files and fields (e6c8f2d)
+
+### Other
+
+- split apply.mjs into parts (3b2bf77)
+
 ## 2.3.1 (2026-12-01)
 
 ### Other
