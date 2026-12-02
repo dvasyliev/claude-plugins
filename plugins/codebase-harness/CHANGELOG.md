@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.5.0 (2026-12-02)
+
+### Features
+
+- design skills for React, Next.js and the Electron window (8c2b79b)
+
+### Fixes
+
+- the React library sections apply to the electron window too (231c35c)
+
 ## 2.4.0 (2026-12-02)
 
 ### Features
