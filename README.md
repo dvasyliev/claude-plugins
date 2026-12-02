@@ -24,7 +24,7 @@
 
 | Plugin | What it does |
 |---|---|
-| [codebase-harness](plugins/codebase-harness/README.md) | Sets up hooks, rules and checks so Claude checks its own work and writes code that fits your project: React, Next.js, Python or Node. |
+| [codebase-harness](plugins/codebase-harness/README.md) | Sets up hooks, rules and checks so Claude checks its own work and writes code that fits your project: React, Next.js, Python, Node or Electron. |
 
 ## Renamed: frontend-harness is now codebase-harness
 
