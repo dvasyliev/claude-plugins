@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.6.0 (2026-12-02)
+
+### Features
+
+- recommend shadcn/ui and a store for streamed state (8ce07a0)
+
 ## 2.5.0 (2026-12-02)
 
 ### Features
