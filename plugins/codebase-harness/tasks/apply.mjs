@@ -16,6 +16,7 @@ import { merge, unmerge } from "./lib/json-merge.mjs";
 import { attempt, fail, readJson, write, writeJson } from "./lib/io.mjs";
 import { librariesRule } from "./lib/libraries.mjs";
 import { checkStacks } from "./lib/stacks.mjs";
+import { checksWithCommands, ensureWorkspacePackage, packageOf, scriptsByPackage } from "./lib/workspace.mjs";
 
 const root = join(import.meta.dirname, "..");
 const old = readJson(".claude/harness.json", {});
@@ -31,6 +32,9 @@ const hasJs = stackIds.some(isJs);
 // Checked before anything is written, so a failed run leaves the folder as it was.
 if (stackIds.some((id) => catalog.stacks[id].language === "python") && !existsSync("pyproject.toml"))
   fail("pyproject.toml is missing; run this in the project folder");
+// An add-on stack's workspace is an npm workspace.
+const addons = stackIds.filter((id) => catalog.stacks[id].addon);
+if (addons.length && packageManager(readJson("package.json", {})) === "pnpm") fail(`the ${addons[0]} stack needs npm in v1 (pnpm is not supported yet)`);
 // The node stack may start without one (loose scripts next to Python): it gets a minimal one.
 if (stackIds.includes("node") && !existsSync("package.json")) {
   writeJson("package.json", { name: basename(process.cwd()), private: true });
@@ -83,21 +87,30 @@ const notes = [];
 removeStale(previous.paths, paths, base, notes);
 writeFiles(files, base, previous.paths, (path) => (path === ".github/dependabot.yml" ? dependabotConfig(catalog, stackIds) : librariesRule(root, catalog, stackIds, answers, notes)), notes);
 
-// Scripts: one a module brings on a `js` stack goes into package.json and runs through the package manager;
-// the rest (on `python` only) run their `command` as written, its first word from `npx -y <npx>` when the script names one.
-const scripts = Object.assign({}, ...modules.map(([, m]) => m.scripts));
-const inPackage = new Set(onLanguage("js").flatMap((m) => Object.keys(m.scripts ?? {})));
+// Scripts: one a module brings on a `js` stack goes into its package's package.json (the root's, or an add-on stack's
+// workspace's) and runs through the package manager; the rest (on `python` only) run their `command` as written, its
+// first word from `npx -y <npx>` when the script names one. `scripts`: the root's and the `python` ones, in module order.
+const byPackage = scriptsByPackage(catalog, perStack);
+const workspaces = addons.map((id) => catalog.stacks[id].package);
+const scripts = Object.assign({}, ...perStack.map(([stackId, r]) => Object.fromEntries(Object.entries(r.scripts ?? {}).filter(([, s]) => packageOf(catalog, stackId, s) === "."))));
+const inPackage = new Set(Object.keys(byPackage["."]));
 const direct = (name) => (scripts[name].npx ? scripts[name].command.replace(/^\S+/, `npx -y ${scripts[name].npx}`) : scripts[name].command);
-// package.json scripts, .claude/settings.json and .mcp.json servers: the modules' keys are set, the project's own are kept.
-// A project with no package.json and no `js` stack gets none.
+const commandsOf = (pkgScripts = {}) => Object.fromEntries(Object.entries(pkgScripts).map(([name, s]) => [name, s.command]));
+for (const dir of workspaces) if (ensureWorkspacePackage(dir, pkg)) notes.push(`created ${dir}/package.json`);
+// package.json scripts (and the workspaces), .claude/settings.json and .mcp.json servers: the modules' keys are set, the
+// project's own are kept. A project with no package.json and no `js` stack gets none.
 const merged = {
   ...((hasJs || existsSync("package.json")) && {
-    "package.json": { scripts: Object.fromEntries(Object.entries(scripts).filter(([name]) => inPackage.has(name)).map(([name, s]) => [name, s.command])) },
+    "package.json": { scripts: commandsOf(byPackage["."]), ...(workspaces.length && { workspaces }) },
   }),
+  ...Object.fromEntries(workspaces.map((dir) => [`${dir}/package.json`, { scripts: commandsOf(byPackage[dir]) }])),
   ".claude/settings.json": modules.reduce((settings, [, m]) => merge(settings, m.settings ?? {}), {}),
   ".mcp.json": { mcpServers: Object.assign({}, ...modules.map(([, m]) => m.mcpServers ?? {})) },
 };
-for (const [path, add] of Object.entries(merged)) {
+// A file the previous run merged into and this one does not (an add-on stack's workspace that went) is only taken back.
+for (const path of new Set([...Object.keys(merged), ...Object.keys(previous.merged)])) {
+  if (!(path in merged) && !existsSync(path)) continue;
+  const add = merged[path] ?? {};
   const json = readJson(path, {});
   unmerge(json, previous.merged[path] ?? {}, add);
   const kept = [];
@@ -125,12 +138,8 @@ const ignoresAdded = updateGitignore([...new Set(collect("gitignore"))], previou
 // .claude/harness.json: what the hooks read, and what this run wrote.
 // The hooks run `command` as written: a package.json script through the project's package manager, else the script's own command
 // (a file check gets the file as its last argument).
-const checks = collect("checks")
-  .filter((c) => !skip.has(c.name))
-  .map(({ name, script }) => ({ name, command: inPackage.has(script) ? `${pm} run -s ${script}` : direct(script) }));
-const fileChecks = collect("fileChecks")
-  .filter((c) => !skip.has(c.name))
-  .map(({ name, script, extensions, blocking }) => ({ name, command: inPackage.has(script) ? `${pm} run -s ${script} --` : direct(script), extensions, blocking }));
+const checks = checksWithCommands(catalog, perStack, "checks", pm, direct, skip);
+const fileChecks = checksWithCommands(catalog, perStack, "fileChecks", pm, direct, skip);
 // Reports are commands for audits; the hooks do not run them. The key is there only when a module brings one.
 const reports = collect("reports");
 writeHarnessJson({
@@ -165,7 +174,10 @@ write(
     paths,
     port,
     pm,
-    commands: Object.entries(scripts).map(([name, s]) => (inPackage.has(name) ? `${pm} run ${name}`.padEnd(24) : `${direct(name)}  `) + `# ${s.description}`),
+    commands: [
+      ...Object.entries(scripts).map(([name, s]) => (inPackage.has(name) ? `${pm} run ${name}`.padEnd(24) : `${direct(name)}  `) + `# ${s.description}`),
+      ...workspaces.flatMap((dir) => Object.entries(byPackage[dir] ?? {}).map(([name, s]) => `${pm} run -w ${dir} ${name}  `.padEnd(24) + `# ${s.description}`)),
+    ],
   }),
 );
 
@@ -198,6 +210,12 @@ console.log(`harness ${version}: ${modules.map(([id]) => id).join(", ")} on ${st
 for (const note of notes) console.log(`harness: ${note}`);
 
 // Packages last, so every file above is written even when the install fails.
-installPackages({ pm, pkg, devDependencies: onLanguage("js").flatMap((m) => m.devDependencies ?? []), noInstall });
+// Each package's dev dependencies: the root's from the `js` stacks that are not add-ons, a workspace's from its stack.
+const devDependenciesOf = (has) => perStack.filter(([stackId]) => has(stackId)).flatMap(([, result]) => result.devDependencies ?? []);
+installPackages({ pm, pkg, devDependencies: devDependenciesOf((id) => isJs(id) && !catalog.stacks[id].addon), noInstall });
+for (const id of addons) {
+  const dir = catalog.stacks[id].package;
+  installPackages({ pm, pkg: readJson(`${dir}/package.json`), devDependencies: devDependenciesOf((stackId) => stackId === id), noInstall, workspace: dir });
+}
 installPython({ stackIds, catalog, pyDevDependencies: onLanguage("python").flatMap((m) => m.devDependencies ?? []), noInstall });
 runInstalls(installs, noInstall);
