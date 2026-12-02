@@ -1,0 +1,27 @@
+// The Dependabot config: a weekly grouped pull request for GitHub Actions and for each package manager the stacks use.
+// The `chore(deps)` commit messages pass commitlint.
+export function dependabotConfig(catalog, stackIds) {
+  const isJs = (stackId) => catalog.stacks[stackId].language === "js";
+  const hasJs = stackIds.some(isJs);
+  const ecosystems = ["github-actions", ...(hasJs ? ["npm"] : []), ...(stackIds.some((id) => !isJs(id)) ? ["uv"] : [])];
+  const update = (ecosystem) =>
+    [
+      `  - package-ecosystem: ${ecosystem}`,
+      "    directory: /",
+      "    schedule:",
+      "      interval: weekly",
+      "    commit-message:",
+      "      prefix: chore",
+      "      include: scope",
+      "    groups:",
+      `      ${ecosystem}:`,
+      '        patterns: ["*"]',
+    ].join("\n");
+  return [
+    "# Opens a weekly pull request with the new versions of this project's packages and GitHub Actions.",
+    "version: 2",
+    "updates:",
+    ...ecosystems.map(update),
+    "",
+  ].join("\n");
+}
