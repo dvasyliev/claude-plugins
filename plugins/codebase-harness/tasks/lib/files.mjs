@@ -5,7 +5,7 @@ import { basename, dirname, join, relative } from "node:path";
 import { fail, readJson, write, writeJson } from "./io.mjs";
 
 // Files: modules/<group>/<module>/all/, <language>/ and <stack>/ for each stack the module applies to, each written at
-// the same path in the project; a later folder replaces the same path. Two stacks, or two modules, give one path only with the same text.
+// the same path in the project (an add-on stack reads only its own <stack>/); a later folder replaces the same path. Two stacks, or two modules, give one path only with the same text.
 export function moduleFiles(root, catalog, modules, stacksOf) {
   const files = {};
   const owner = {};
@@ -13,7 +13,7 @@ export function moduleFiles(root, catalog, modules, stacksOf) {
     const from = {};
     for (const stackId of stacksOf[id]) {
       const mine = {};
-      for (const dir of ["all", catalog.stacks[stackId].language, stackId]) {
+      for (const dir of catalog.stacks[stackId].addon ? [stackId] : ["all", catalog.stacks[stackId].language, stackId]) {
         const base = join(root, "modules", m.group, id, dir);
         if (!existsSync(base)) continue;
         for (const d of readdirSync(base, { recursive: true, withFileTypes: true })) {

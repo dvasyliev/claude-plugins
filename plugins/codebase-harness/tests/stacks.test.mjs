@@ -8,6 +8,7 @@ const cat = {
     nextjs: { language: 'js', excludes: ['react'], srcDirs: ['app'] },
     python: { language: 'python', srcDirs: ['app'] },
     node: { language: 'js', excludes: ['react', 'nextjs'], srcDirs: [] },
+    electron: { language: 'js', addon: true, package: 'desktop', srcDirs: ['desktop/src'] },
   },
   groups: {
     shared: { stacks: null },
@@ -47,6 +48,25 @@ test('applies: a module applies to its group\'s stacks unless it names its own',
   const tsc = { group: 'js', by: { node: { detect: { files: ['tsconfig.json'] } } } };
   assert.equal(applies(tsc, 'node', cat, no, {}), false);
   assert.equal(applies(tsc, 'react', cat, no, {}), true);
+});
+
+test('checkStacks: an add-on stack needs a stack of its language', () => {
+  assert.throws(() => checkStacks(cat, ['electron']), /needs a js stack/);
+  assert.throws(() => checkStacks(cat, ['python', 'electron']), /needs a js stack/);
+  checkStacks(cat, ['node', 'electron']);
+  checkStacks(cat, ['nextjs', 'electron']);
+});
+
+test('effective: on an add-on stack only by.<stack> fields are brought', () => {
+  const m = { group: 'shared', required: true, scripts: { check: { command: 'x' } }, audit: ['a.md'],
+    by: { js: { scripts: { lint: { command: 'y' } } }, electron: { gitignore: ['desktop/out/'] } } };
+  const r = effective(m, 'electron', cat, { electron: ['desktop/src'] });
+  assert.deepEqual(r, { group: 'shared', required: true, gitignore: ['desktop/out/'] });
+});
+
+test('applies: a language detect does not limit an add-on stack', () => {
+  const m = { by: { js: { detect: { files: ['tsconfig.json'] } } } };
+  assert.equal(applies(m, 'electron', cat, () => false, {}), true);
 });
 
 test('renameModules follows every rename, once each, and ends on a loop', () => {

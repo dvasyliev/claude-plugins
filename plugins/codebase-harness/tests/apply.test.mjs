@@ -1,10 +1,11 @@
 // apply.mjs answers: stacks in place of one framework, and the checks on them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, chmodSync, cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { moduleFiles } from '../tasks/lib/files.mjs';
 import { renameModules } from '../tasks/lib/stacks.mjs';
 import { NEXT_PKG, REACT_PKG, apply, applyFrom, makeProject } from './helpers.mjs';
 
@@ -448,4 +449,28 @@ test('i18n comes with next-intl: its rule, its check and the eslint block, and s
   const plain = makeProject({ 'package.json': NEXT_PKG, 'app/page.tsx': '' });
   assert.equal(apply(plain, { stacks: ['nextjs'], modules: ['core', 'eslint'] }).status, 0);
   assert.ok(!harnessJson(plain).modules.includes('i18n'));
+});
+
+test('an add-on stack writes only its own module files', () => {
+  const copy = mkdtempSync(join(tmpdir(), 'harness-plugin-'));
+  const plugin = join(dirname(fileURLToPath(import.meta.url)), '..');
+  for (const name of ['modules', 'modules.json', 'tasks', '.claude-plugin']) cpSync(join(plugin, name), join(copy, name), { recursive: true });
+  const catalog = JSON.parse(readFileSync(join(copy, 'modules.json'), 'utf8'));
+  catalog.stacks.extra = { description: 'test add-on', language: 'js', addon: true, package: 'desktop', srcDirs: ['desktop/src'] };
+  catalog.modules.x = { description: 'test', group: 'shared', category: 'core', required: true };
+  writeFileSync(join(copy, 'modules.json'), JSON.stringify(catalog, null, 2));
+  for (const [path, text] of [['all/x-all.txt', 'all'], ['js/x-js.txt', 'js'], ['extra/desktop/x.txt', 'extra']]) {
+    mkdirSync(dirname(join(copy, 'modules/shared/x', path)), { recursive: true });
+    writeFileSync(join(copy, 'modules/shared/x', path), text);
+  }
+  const dir = makeProject({ 'package.json': '{"name":"bot","private":true}' });
+  const r = applyFrom(join(copy, 'tasks', 'apply.mjs'), dir, { stacks: ['node', 'extra'], modules: ['core', 'prettier', 'oxlint'] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(join(dir, 'desktop/x.txt'), 'utf8'), 'extra');
+  assert.equal(readFileSync(join(dir, 'x-all.txt'), 'utf8'), 'all');
+  assert.equal(readFileSync(join(dir, 'x-js.txt'), 'utf8'), 'js');
+  assert.ok(JSON.parse(readFileSync(join(dir, '.claude/harness.json'), 'utf8')).paths.includes('desktop/x.txt'));
+  // Where the module applies only to the add-on, the all/ and js/ files stay out.
+  const files = moduleFiles(copy, catalog, [['x', catalog.modules.x]], { x: ['extra'] });
+  assert.deepEqual(Object.keys(files), ['desktop/x.txt']);
 });
