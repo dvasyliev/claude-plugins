@@ -1,62 +1,26 @@
-// The electron add-on stack: its scripts, checks and packages go to the `desktop` npm workspace.
+// The electron add-on stack: its files go under desktop/, its scripts, checks and packages to the `desktop` npm workspace.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { applyFrom, cleanEnv, makeProject, snapshot } from './helpers.mjs';
+import { join } from 'node:path';
+import { apply, cleanEnv, makeProject, snapshot } from './helpers.mjs';
 
-// Until the plugin has its electron modules, a copy of it gets the electron stack and a stub module, `electron-x`.
-function pluginWithElectron() {
-  const copy = mkdtempSync(join(tmpdir(), 'harness-plugin-'));
-  const plugin = join(dirname(fileURLToPath(import.meta.url)), '..');
-  for (const name of ['modules', 'modules.json', 'tasks', '.claude-plugin']) cpSync(join(plugin, name), join(copy, name), { recursive: true });
-  const catalog = JSON.parse(readFileSync(join(copy, 'modules.json'), 'utf8'));
-  catalog.stacks.electron = { description: 'Electron desktop app (in desktop/)', language: 'js', addon: true, package: 'desktop', srcDirs: ['desktop/src'], detect: { files: ['desktop/package.json'] } };
-  catalog.groups.electron = { description: 'Electron desktop app', stacks: ['electron'] };
-  catalog.modules['electron-x'] = {
-    description: 'Test module for the electron stack.',
-    group: 'electron',
-    category: 'testing',
-    required: true,
-    by: {
-      electron: {
-        scripts: {
-          test: { command: 'vitest run', description: 'desktop unit tests' },
-          lint: { command: 'oxlint --deny-warnings', description: 'desktop oxlint' },
-          'lint:file': { command: 'oxlint --deny-warnings --no-error-on-unmatched-pattern', description: 'desktop oxlint on one file' },
-          'app:dev': { command: 'npm run -w desktop dev', description: 'the desktop app in dev mode', root: true },
-          dev: { command: 'electron-vite dev', description: 'desktop dev server' },
-        },
-        checks: [
-          { name: 'test-desktop', script: 'test' },
-          { name: 'lint-desktop', script: 'lint' },
-        ],
-        fileChecks: [{ name: 'lint-desktop', script: 'lint:file', extensions: ['ts', 'tsx'], blocking: true }],
-        devDependencies: ['vitest'],
-      },
-    },
-  };
-  writeFileSync(join(copy, 'modules.json'), JSON.stringify(catalog, null, 2));
-  return join(copy, 'tasks', 'apply.mjs');
-}
-
-const APPLY = pluginWithElectron();
-const run = (dir, answers) => applyFrom(APPLY, dir, answers);
-const ANSWERS = { stacks: ['node', 'electron'], modules: ['core', 'tsc', 'prettier', 'oxlint', 'vitest', 'electron-x'] };
+const ANSWERS = { stacks: ['node', 'electron'], modules: ['core', 'tsc', 'prettier', 'oxlint', 'knip', 'vitest', 'electron-vitest'] };
 const PROJECT = { 'package.json': '{"name":"bot","private":true,"type":"module"}', 'tsconfig.json': '{"include":["src"]}' };
 const json = (dir, path) => JSON.parse(readFileSync(join(dir, path), 'utf8'));
+const rootScripts = (dir) => json(dir, 'package.json').scripts;
 const gitStatus = (dir) => spawnSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8', env: cleanEnv() }).stdout;
 
 test('node + electron: workspace, desktop package and routed scripts', () => {
   const dir = makeProject(PROJECT);
-  const r = run(dir, ANSWERS);
+  const r = apply(dir, ANSWERS);
   assert.equal(r.status, 0, r.stderr);
   const root = json(dir, 'package.json');
   assert.deepEqual(root.workspaces, ['desktop']);
   assert.equal(root.scripts['app:dev'], 'npm run -w desktop dev');
+  assert.equal(root.scripts['app:dist'], 'npm run -w desktop dist');
   assert.equal(root.scripts.test, 'vitest run --passWithNoTests');
   assert.equal(root.scripts.dev, undefined);
   const desktop = json(dir, 'desktop/package.json');
@@ -64,40 +28,86 @@ test('node + electron: workspace, desktop package and routed scripts', () => {
   assert.equal(desktop.productName, 'bot');
   assert.equal(desktop.main, 'out/main/index.js');
   assert.equal(desktop.private, true);
-  assert.equal(desktop.scripts.test, 'vitest run');
-  assert.equal(desktop.scripts.dev, 'electron-vite dev');
+  assert.equal(desktop.scripts.test, 'vitest run --passWithNoTests');
+  // Electron 45+ downloads its binary only when asked; electron-vite fails with "Electron uninstall" without it.
+  assert.equal(desktop.scripts.dev, 'install-electron && env -u ELECTRON_RUN_AS_NODE electron-vite dev --remoteDebuggingPort 9333');
+  assert.equal(desktop.scripts.dist, 'env -u ELECTRON_RUN_AS_NODE electron-vite build && env -u ELECTRON_RUN_AS_NODE electron-builder');
   assert.equal(desktop.scripts['app:dev'], undefined);
 });
 
-test('node + electron: checks run in the workspace, file checks only on its files', () => {
+test('node + electron writes the desktop configs', () => {
   const dir = makeProject(PROJECT);
-  assert.equal(run(dir, ANSWERS).status, 0);
+  const r = apply(dir, ANSWERS);
+  assert.equal(r.status, 0, r.stderr);
+  for (const path of [
+    'desktop/electron.vite.config.ts',
+    'desktop/electron-builder.yml',
+    'desktop/tsconfig.json',
+    'desktop/tsconfig.node.json',
+    'desktop/tsconfig.web.json',
+    'desktop/.oxlintrc.json',
+    'desktop/vitest.config.mts',
+    '.claude/rules/electron.md',
+    '.claude/rules/structure-electron.md',
+  ])
+    assert.ok(existsSync(join(dir, path)), path);
+  const oxlint = json(dir, 'desktop/.oxlintrc.json');
+  const renderer = oxlint.overrides.find((o) => o.files.includes('src/renderer/**'));
+  // Exact module names in `paths`: a bare name in `patterns` would also match the app's own `./utils/path`.
+  const [, restricted] = renderer.rules['no-restricted-imports'];
+  assert.deepEqual(restricted.paths.map((p) => p.name), ['electron', 'fs', 'path', 'child_process', 'os']);
+  assert.deepEqual(restricted.patterns.flatMap((p) => p.group), ['node:*', '**/main/**', '**/preload/**']);
+  // The root keeps its own configs.
+  assert.notDeepEqual(json(dir, '.oxlintrc.json'), oxlint);
+  const gitignore = readFileSync(join(dir, '.gitignore'), 'utf8');
+  assert.match(gitignore, /^desktop\/out\/$/m);
+  assert.match(gitignore, /^desktop\/dist\/$/m);
+  assert.match(gitignore, /^desktop\/\*\.tsbuildinfo$/m);
+});
+
+test('node + electron checks', () => {
+  const dir = makeProject(PROJECT);
+  const r = apply(dir, ANSWERS);
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stderr, /choose one linter/);
   const harness = json(dir, '.claude/harness.json');
   const check = (name) => harness.checks.find((c) => c.name === name);
-  assert.equal(check('test-desktop').command, 'npm run -s -w desktop test');
+  assert.equal(check('types-desktop').command, 'npm run -s -w desktop typecheck');
   assert.equal(check('lint-desktop').command, 'npm run -s -w desktop lint');
+  assert.equal(check('test-desktop').command, 'npm run -s -w desktop test');
+  assert.equal(check('types').command, 'npm run -s typecheck');
+  assert.equal(check('lint').command, 'npm run -s lint');
+  // Without this flag oxlint reads desktop/.oxlintrc.json and lints desktop/ from the root too, whatever the root's `ignorePatterns`.
+  assert.equal(rootScripts(dir).lint, 'oxlint --deny-warnings --disable-nested-config');
+  assert.equal(rootScripts(dir)['lint:file'], 'oxlint --deny-warnings --disable-nested-config --no-error-on-unmatched-pattern');
   assert.equal(check('test').command, 'npm run -s test');
   const fileCheck = (name) => harness.fileChecks.find((c) => c.name === name);
-  assert.deepEqual(fileCheck('lint-desktop'), { name: 'lint-desktop', command: 'npm run -s -w desktop lint:file --', extensions: ['ts', 'tsx'], blocking: true, paths: ['desktop/'] });
+  assert.deepEqual(fileCheck('lint-desktop'), {
+    name: 'lint-desktop',
+    command: 'npm run -s -w desktop lint:file --',
+    extensions: ['ts', 'tsx', 'mts', 'js', 'jsx', 'mjs'],
+    blocking: true,
+    paths: ['desktop/'],
+  });
   assert.equal(fileCheck('lint').command, 'npm run -s lint:file --');
   assert.equal(fileCheck('lint').paths, undefined);
 });
 
 test('harness.md lists desktop scripts with -w desktop', () => {
   const dir = makeProject(PROJECT);
-  assert.equal(run(dir, ANSWERS).status, 0);
+  assert.equal(apply(dir, ANSWERS).status, 0);
   const md = readFileSync(join(dir, '.claude/rules/harness.md'), 'utf8');
   assert.match(md, /^npm run test +# all unit tests/m);
-  assert.match(md, /^npm run app:dev +# the desktop app in dev mode$/m);
-  assert.match(md, /^npm run -w desktop test +# desktop unit tests$/m);
-  assert.match(md, /^npm run -w desktop lint:file +# desktop oxlint on one file$/m);
+  assert.match(md, /^npm run app:dev +# the desktop app in dev mode/m);
+  assert.match(md, /^npm run -w desktop test +# desktop unit tests/m);
+  assert.match(md, /^npm run -w desktop lint:file +# desktop oxlint on one file/m);
   assert.doesNotMatch(md, /^npm run -w desktop app:dev/m);
 });
 
 test('an existing desktop/package.json keeps its values and scripts', () => {
   const own = { name: 'my-desktop', productName: 'My App', version: '2.0.0', main: 'dist/main.js', scripts: { start: 'electron .', test: 'jest' } };
   const dir = makeProject({ ...PROJECT, 'desktop/package.json': JSON.stringify(own) });
-  const r = run(dir, ANSWERS);
+  const r = apply(dir, ANSWERS);
   assert.equal(r.status, 0, r.stderr);
   const desktop = json(dir, 'desktop/package.json');
   assert.equal(desktop.name, 'my-desktop');
@@ -112,17 +122,17 @@ test('an existing desktop/package.json keeps its values and scripts', () => {
 
 test('a second run changes nothing', () => {
   const dir = makeProject(PROJECT);
-  assert.equal(run(dir, ANSWERS).status, 0);
+  assert.equal(apply(dir, ANSWERS).status, 0);
   const first = snapshot(dir);
-  const r = run(dir, ANSWERS);
+  const r = apply(dir, ANSWERS);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(snapshot(dir), first);
 });
 
 test('removing electron takes back its scripts and the workspace', () => {
   const dir = makeProject(PROJECT);
-  assert.equal(run(dir, ANSWERS).status, 0);
-  const r = run(dir, { stacks: ['node'] });
+  assert.equal(apply(dir, ANSWERS).status, 0);
+  const r = apply(dir, { stacks: ['node'] });
   assert.equal(r.status, 0, r.stderr);
   const root = json(dir, 'package.json');
   assert.equal(root.workspaces, undefined);
@@ -136,9 +146,43 @@ test('removing electron takes back its scripts and the workspace', () => {
   assert.ok(!('desktop/package.json' in harness.merged));
 });
 
+// Fake `npm`, `npx` and `uv` on PATH log their arguments instead of installing.
+function fakeBin() {
+  const bin = mkdtempSync(join(tmpdir(), 'harness-bin-'));
+  symlinkSync(process.execPath, join(bin, 'node'));
+  for (const name of ['npm', 'npx', 'uv']) {
+    writeFileSync(join(bin, name), `#!/bin/sh\necho "$@" >> "${join(bin, `${name}.log`)}"\n`);
+    chmodSync(join(bin, name), 0o755);
+  }
+  return { PATH: `${bin}:/usr/bin:/bin`, log: (name) => readFileSync(join(bin, `${name}.log`), 'utf8') };
+}
+
+test('react-practices on node + electron installs its three skills once', () => {
+  const dir = makeProject(PROJECT);
+  const bin = fakeBin();
+  const r = apply(dir, { ...ANSWERS, modules: [...ANSWERS.modules, 'react-practices'] }, { PATH: bin.PATH, HARNESS_NO_INSTALL: '' });
+  assert.equal(r.status, 0, r.stderr);
+  const npx = bin.log('npx');
+  for (const skill of ['vercel-react-best-practices', 'vercel-composition-patterns', 'web-design-guidelines'])
+    assert.equal(npx.split('\n').filter((line) => line.includes(`--skill ${skill} `)).length, 1, skill);
+  assert.match(npx, /--skill electron /);
+  assert.match(bin.log('npm'), /^install --save-dev --save-exact -w desktop .*\belectron\b/m);
+  // The rule for outside calls is written for the web stacks' folders, not desktop/.
+  assert.ok(!existsSync(join(dir, '.claude/rules/external-requests.md')));
+});
+
+test('python + electron installs typescript into the desktop workspace', () => {
+  // The root `tsc` module needs a root tsconfig.json, so here the desktop `tsc -b` gets its TypeScript only from this install.
+  const dir = makeProject({ 'package.json': PROJECT['package.json'], 'pyproject.toml': '[project]\nname = "bot"\n' });
+  const bin = fakeBin();
+  const r = apply(dir, { stacks: ['python', 'node', 'electron'], modules: ['core', 'ruff', 'oxlint', 'electron-vitest'] }, { PATH: bin.PATH, HARNESS_NO_INSTALL: '' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(bin.log('npm'), /^install --save-dev --save-exact -w desktop .*\btypescript\b/m);
+});
+
 test('electron alone fails', () => {
   const dir = makeProject(PROJECT);
-  const r = run(dir, { stacks: ['electron'], modules: ['core', 'electron-x'] });
+  const r = apply(dir, { stacks: ['electron'], modules: ['core', 'electron-vitest'] });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /needs a js stack/);
   assert.equal(gitStatus(dir), '');
@@ -146,7 +190,7 @@ test('electron alone fails', () => {
 
 test('electron on pnpm fails', () => {
   const dir = makeProject({ ...PROJECT, 'pnpm-lock.yaml': "lockfileVersion: '9.0'\n" });
-  const r = run(dir, ANSWERS);
+  const r = apply(dir, ANSWERS);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /the electron stack needs npm in v1 \(pnpm is not supported yet\)/);
   assert.equal(gitStatus(dir), '');

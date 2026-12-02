@@ -179,7 +179,7 @@ test('every npx -y in the catalog and the module files names an exact version', 
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
     // `npx -y <pkg>`, `npx -y -p <pkg> -p <pkg>`, and an MCP server's "args": ["-y", "<pkg>"].
-    for (const [, flags] of text.matchAll(/npx -y((?: -p \S+)+| [^\s<"]+)/g)) {
+    for (const [, flags] of text.matchAll(/npx -y((?: -p \S+)+| [^\s<"`]+)/g)) {
       for (const pkg of flags.trim().split(/\s+/).filter((w) => w !== '-p')) {
         seen++;
         assert.match(pkg, pinned, `${file}: npx -y ${pkg}`);
@@ -305,15 +305,18 @@ test('modules that bring the same path must bring the same text', () => {
   const plugin = join(dirname(fileURLToPath(import.meta.url)), '..');
   const modules = join(plugin, 'modules');
   const catalog = JSON.parse(readFileSync(join(plugin, 'modules.json'), 'utf8'));
-  // The stacks a module applies to (its own `stacks` may name languages), and whether two modules can be in one project:
-  // some stack of each, the same or two that do not exclude each other.
+  // The stacks a module applies to (its own `stacks` may name languages), the ones a file in its <folder>/ is written on
+  // (an add-on stack takes only its own folder), and whether two files can be in one project: some stack of each, the same
+  // or two that do not exclude each other.
   const stacksOf = (id) => {
     const m = catalog.modules[id];
     const names = m.stacks ?? catalog.groups[m.group].stacks ?? Object.keys(catalog.stacks);
     return Object.keys(catalog.stacks).filter((s) => names.includes(s) || names.includes(catalog.stacks[s].language));
   };
   const excludes = (a, b) => catalog.stacks[a].excludes?.includes(b) || catalog.stacks[b].excludes?.includes(a);
-  const together = (a, b) => stacksOf(a).some((x) => stacksOf(b).some((y) => !excludes(x, y)));
+  const fileStacks = (id, folder) =>
+    stacksOf(id).filter((s) => (catalog.stacks[s].addon ? folder === s : ['all', catalog.stacks[s].language, s].includes(folder)));
+  const together = (a, b) => a.some((x) => b.some((y) => !excludes(x, y)));
   const sources = {};
   for (const group of readdirSync(modules)) {
     for (const id of readdirSync(join(modules, group))) {
@@ -323,8 +326,10 @@ test('modules that bring the same path must bring the same text', () => {
         const file = join(d.parentPath, d.name);
         const [folder, ...rest] = relative(root, file).split(sep);
         // Only <module>/all|<language>|<stack>/ folders bring project files.
-        if (!['all', 'js', 'python', 'react', 'nextjs', 'node'].includes(folder)) continue;
-        ((sources[rest.join('/')] ??= {})[id] ??= []).push(file);
+        if (!['all', 'js', 'python', ...Object.keys(catalog.stacks)].includes(folder)) continue;
+        const from = ((sources[rest.join('/')] ??= {})[id] ??= { files: [], stacks: [] });
+        from.files.push(file);
+        from.stacks.push(...fileStacks(id, folder));
       }
     }
   }
@@ -332,8 +337,8 @@ test('modules that bring the same path must bring the same text', () => {
     const ids = Object.keys(byModule);
     for (const [i, a] of ids.entries()) {
       for (const b of ids.slice(i + 1)) {
-        if (!together(a, b)) continue;
-        const texts = new Set([...byModule[a], ...byModule[b]].map((f) => readFileSync(f, 'utf8')));
+        if (!together(byModule[a].stacks, byModule[b].stacks)) continue;
+        const texts = new Set([...byModule[a].files, ...byModule[b].files].map((f) => readFileSync(f, 'utf8')));
         assert.equal(texts.size, 1, `${path} comes from both ${a} and ${b} with different text`);
       }
     }

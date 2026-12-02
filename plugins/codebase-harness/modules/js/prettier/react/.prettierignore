@@ -4,6 +4,7 @@
 /*
 !/src/
 !/tests/
+!/desktop/
 !/*.ts
 !/*.mts
 !/*.mjs

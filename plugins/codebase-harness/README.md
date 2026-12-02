@@ -13,6 +13,7 @@
   <a href="docs/modules.md#stacks"><img src="https://img.shields.io/badge/Vite-646CFF?logo=vite&amp;logoColor=white" alt="Vite" height="20"></a>
   <a href="docs/modules.md#stacks"><img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&amp;logoColor=white" alt="TypeScript" height="20"></a>
   <a href="docs/modules.md#stacks"><img src="https://img.shields.io/badge/Node-5FA04E?logo=nodedotjs&amp;logoColor=white" alt="Node" height="20"></a>
+  <a href="docs/modules.md#stacks"><img src="https://img.shields.io/badge/Electron-47848F?logo=electron&amp;logoColor=white" alt="Electron" height="20"></a>
   <a href="docs/modules.md#stacks"><img src="https://img.shields.io/badge/Python-3776AB?logo=python&amp;logoColor=white" alt="Python" height="20"></a>
   <a href="docs/modules.md#stacks"><img src="https://img.shields.io/badge/uv-DE5FE9?logo=uv&amp;logoColor=white" alt="uv" height="20"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-DFB317" alt="MIT license" height="20"></a>
@@ -30,7 +31,7 @@
   <a href="#contributing"><b>Contributing</b></a>
 </p>
 
-A Claude Code plugin that makes Claude check its own work. After every change it formats and checks the code, and if something is broken, Claude fixes it before it says "done". It works with React, Next.js, Node and Python, and puts everything into your project's own files, so it works for everyone who clones the project.
+A Claude Code plugin that makes Claude check its own work. After every change it formats and checks the code, and if something is broken, Claude fixes it before it says "done". It works with React, Next.js, Node, Electron and Python, and puts everything into your project's own files, so it works for everyone who clones the project.
 
 > [!NOTE]
 > Used **frontend-harness**? It is now codebase-harness: [how to move](docs/migration.md).

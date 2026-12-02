@@ -1,5 +1,5 @@
 {
-  "$comment": "Every stack and module the harness can install. A project chooses one or more `stacks`; each has a `language` (stacks of one language share tools), `srcDirs` (its source folders, the default answer; `srcLayouts` gives other defaults, each used when its `when` path exists, and `pastSrcDirs` the defaults of earlier versions, which a stored answer equal to them follows), `detect`, a default `linter`, and the stacks it `excludes`. Each module is in a `group` (`groups`: the stacks its modules apply to, every stack when `null`); a module narrows it with its own `stacks` (stack or language names). Its files are in modules/<group>/<module>/: all/ for every stack it applies to, then <language>/, then <stack>/, a later folder replacing the same path; each is written at the same path in the project and merged with the project's edits. A module also brings: `scripts` (in package.json when the module brings the script on a `js` stack; otherwise, such as a `by.python` script even with a `js` stack chosen, the hooks run its `command` as written, its first word from `npx -y <npx>` when the script has an `npx` field), `checks` and `fileChecks` (what the hooks run, read from .claude/harness.json), `reports` (commands for audits, not run by the hooks), `settings` (merged into .claude/settings.json), `mcpServers` (merged into .mcp.json), `install` (commands, each run when one of the paths it `creates` is missing; with none, every time), `mcp` (the .mcp.json servers its install adds), npm `devDependencies` (a name, or `name@version` for packages that must match each other), and `audit` (the rule files and skill folders, at their paths in the project, that the audit skill checks existing code against). `by.<language or stack>` holds any of these fields for one language or stack, merged over the module's own for each chosen stack (language first, then stack; a `detect` in it limits the module to stacks where it matches). `{srcDirs}` in a command is the folders of every chosen stack the module applies to, or inside `by` those of its language or stack. `required` modules are always installed, `auto` ones exactly when their `detect` matches (package.json fields, or `files` that exist), and exactly one `linter` module per chosen stack that has one is. The setup skill suggests modules by `detect` and `recommended`, and asks about them by `group`, then by `category` (the kind of check). Modules are listed in the order their checks run. `renamed` maps a module's old name to its new one or ones, for projects that still list the old; a new name that applies to none of the chosen stacks is dropped.",
+  "$comment": "Every stack and module the harness can install. A project chooses one or more `stacks`; each has a `language` (stacks of one language share tools), `srcDirs` (its source folders, the default answer; `srcLayouts` gives other defaults, each used when its `when` path exists, and `pastSrcDirs` the defaults of earlier versions, which a stored answer equal to them follows), `detect`, a default `linter`, and the stacks it `excludes`. An `addon` stack (`electron`) sits beside a stack of its language and takes only a module's <stack>/ files and `by.<stack>` fields; its scripts, checks and npm dev dependencies go into the workspace in its `package` folder, except a script with `root: true`, which stays in the root package.json, and apply.mjs gives its file checks `paths` (the folders they run on). Each module is in a `group` (`groups`: the stacks its modules apply to, every stack when `null`); a module narrows it with its own `stacks` (stack or language names). Its files are in modules/<group>/<module>/: all/ for every stack it applies to, then <language>/, then <stack>/, a later folder replacing the same path; each is written at the same path in the project and merged with the project's edits. A module also brings: `scripts` (in package.json when the module brings the script on a `js` stack; otherwise, such as a `by.python` script even with a `js` stack chosen, the hooks run its `command` as written, its first word from `npx -y <npx>` when the script has an `npx` field), `checks` and `fileChecks` (what the hooks run, read from .claude/harness.json), `reports` (commands for audits, not run by the hooks), `settings` (merged into .claude/settings.json), `mcpServers` (merged into .mcp.json), `install` (commands, each run when one of the paths it `creates` is missing; with none, every time), `mcp` (the .mcp.json servers its install adds), npm `devDependencies` (a name, or `name@version` for packages that must match each other), and `audit` (the rule files and skill folders, at their paths in the project, that the audit skill checks existing code against). `by.<language or stack>` holds any of these fields for one language or stack, merged over the module's own for each chosen stack (language first, then stack; a `detect` in it limits the module to stacks where it matches). `{srcDirs}` in a command is the folders of every chosen stack the module applies to, or inside `by` those of its language or stack. `required` modules are always installed, `auto` ones exactly when their `detect` matches (package.json fields, or `files` that exist), and exactly one `linter` module per chosen stack that has one is. The setup skill suggests modules by `detect` and `recommended`, and asks about them by `group`, then by `category` (the kind of check). Modules are listed in the order their checks run. `renamed` maps a module's old name to its new one or ones, for projects that still list the old; a new name that applies to none of the chosen stacks is dropped.",
   "stacks": {
     "nextjs": {
       "description": "Next.js App Router",
@@ -40,6 +40,16 @@
         "files": ["pyproject.toml"]
       },
       "linter": "ruff"
+    },
+    "electron": {
+      "description": "Electron desktop app (in desktop/)",
+      "language": "js",
+      "addon": true,
+      "package": "desktop",
+      "srcDirs": ["desktop/src"],
+      "detect": {
+        "files": ["desktop/package.json"]
+      }
     }
   },
   "groups": {
@@ -66,6 +76,10 @@
     "python": {
       "description": "Python",
       "stacks": ["python"]
+    },
+    "electron": {
+      "description": "Electron desktop app",
+      "stacks": ["electron"]
     }
   },
   "modules": {
@@ -97,6 +111,10 @@
         },
         "python": {
           "audit": [".claude/rules/structure-python.md"]
+        },
+        "electron": {
+          "audit": [".claude/rules/structure-electron.md"],
+          "gitignore": ["desktop/out/", "desktop/dist/", "desktop/*.tsbuildinfo"]
         }
       },
       "settings": {
@@ -152,6 +170,63 @@
         }
       }
     },
+    "electron-app": {
+      "description": "The desktop app's build: electron-vite and electron-builder configs, scripts that start Electron, the Electron rule, and the `electron` skill for driving the window.",
+      "group": "electron",
+      "category": "core",
+      "required": true,
+      "by": {
+        "electron": {
+          "audit": [".claude/rules/electron.md", ".claude/skills/electron"],
+          "scripts": {
+            "dev": {
+              "command": "install-electron && env -u ELECTRON_RUN_AS_NODE electron-vite dev --remoteDebuggingPort 9333",
+              "description": "desktop app in dev mode, remote debugging on port 9333; first fetches the Electron binary if missing"
+            },
+            "build": {
+              "command": "env -u ELECTRON_RUN_AS_NODE electron-vite build",
+              "description": "desktop app build into out/"
+            },
+            "dist": {
+              "command": "env -u ELECTRON_RUN_AS_NODE electron-vite build && env -u ELECTRON_RUN_AS_NODE electron-builder",
+              "description": "desktop app build, then its installer for this platform in dist/"
+            },
+            "app:dev": {
+              "command": "npm run -w desktop dev",
+              "description": "the desktop app in dev mode (remote debugging on port 9333)",
+              "root": true
+            },
+            "app:build": {
+              "command": "npm run -w desktop build",
+              "description": "the desktop app build",
+              "root": true
+            },
+            "app:dist": {
+              "command": "npm run -w desktop dist",
+              "description": "the desktop app installer for this platform, in desktop/dist/",
+              "root": true
+            }
+          },
+          "devDependencies": [
+            "electron",
+            "electron-vite",
+            "electron-builder",
+            "vite",
+            "@vitejs/plugin-react",
+            "react",
+            "react-dom",
+            "@types/react",
+            "@types/react-dom"
+          ],
+          "install": [
+            {
+              "command": "npx -y skills@1.8.1 add vercel-labs/agent-browser --skill electron -a claude-code --copy -y",
+              "creates": [".claude/skills/electron"]
+            }
+          ]
+        }
+      }
+    },
     "tsc": {
       "description": "TypeScript type checking with `tsc -b` on every turn (on Next.js after regenerating the route types; on Node only with a tsconfig.json).",
       "group": "js",
@@ -183,6 +258,29 @@
           "detect": {
             "files": ["tsconfig.json"]
           }
+        }
+      }
+    },
+    "electron-tsc": {
+      "description": "TypeScript type checking of the desktop app with `tsc -b` on every turn, the main process and the window each with its own settings.",
+      "group": "electron",
+      "category": "types",
+      "required": true,
+      "by": {
+        "electron": {
+          "scripts": {
+            "typecheck": {
+              "command": "tsc -b",
+              "description": "desktop TypeScript; never `tsc --noEmit`"
+            }
+          },
+          "checks": [
+            {
+              "name": "types-desktop",
+              "script": "typecheck"
+            }
+          ],
+          "devDependencies": ["typescript", "@electron-toolkit/tsconfig"]
         }
       }
     },
@@ -339,11 +437,11 @@
       "linter": true,
       "scripts": {
         "lint": {
-          "command": "oxlint --deny-warnings",
-          "description": "oxlint, no warnings allowed"
+          "command": "oxlint --deny-warnings --disable-nested-config",
+          "description": "oxlint, no warnings allowed; nested .oxlintrc.json files are not read"
         },
         "lint:file": {
-          "command": "oxlint --deny-warnings --no-error-on-unmatched-pattern",
+          "command": "oxlint --deny-warnings --disable-nested-config --no-error-on-unmatched-pattern",
           "description": "oxlint on one file (used by the edit hook)"
         }
       },
@@ -362,6 +460,41 @@
         }
       ],
       "devDependencies": ["oxlint"]
+    },
+    "electron-oxlint": {
+      "description": "oxlint on the desktop app, whatever the root's linter: React hooks, accessibility, no import cycles, a 400-line file limit, and a window that never imports Node or Electron.",
+      "group": "electron",
+      "category": "linting",
+      "required": true,
+      "by": {
+        "electron": {
+          "scripts": {
+            "lint": {
+              "command": "oxlint --deny-warnings",
+              "description": "desktop oxlint, no warnings allowed"
+            },
+            "lint:file": {
+              "command": "oxlint --deny-warnings --no-error-on-unmatched-pattern",
+              "description": "desktop oxlint on one file (used by the edit hook)"
+            }
+          },
+          "checks": [
+            {
+              "name": "lint-desktop",
+              "script": "lint"
+            }
+          ],
+          "fileChecks": [
+            {
+              "name": "lint-desktop",
+              "script": "lint:file",
+              "extensions": ["ts", "tsx", "mts", "js", "jsx", "mjs"],
+              "blocking": true
+            }
+          ],
+          "devDependencies": ["oxlint"]
+        }
+      }
     },
     "ruff": {
       "description": "Ruff formats and lints Python (checked at the end of every turn, and on each edited file), plus a strict report.",
@@ -654,6 +787,29 @@
         }
       }
     },
+    "electron-vitest": {
+      "description": "Vitest unit tests of the desktop app, the main process in Node and the window in jsdom, run at the end of every turn.",
+      "group": "electron",
+      "category": "testing",
+      "recommended": true,
+      "by": {
+        "electron": {
+          "scripts": {
+            "test": {
+              "command": "vitest run --passWithNoTests",
+              "description": "desktop unit tests (Vitest); `npx vitest run <file>` in desktop/ for one"
+            }
+          },
+          "checks": [
+            {
+              "name": "test-desktop",
+              "script": "test"
+            }
+          ],
+          "devDependencies": ["vitest", "jsdom", "@testing-library/react", "@testing-library/dom"]
+        }
+      }
+    },
     "pytest": {
       "description": "pytest with coverage and HTTP mocks (responses), run at the end of every turn.",
       "group": "python",
@@ -797,9 +953,10 @@
       "category": "ci"
     },
     "react-practices": {
-      "description": "Vercel's performance rules, composition patterns and Web Interface Guidelines review skills, and a rule for calls to outside services: time limits, retries only where they can help, errors the user can act on, and clearing caches after a write.",
+      "description": "Vercel's performance rules, composition patterns and Web Interface Guidelines review skills, and, on React and Next.js, a rule for calls to outside services: time limits, retries only where they can help, errors the user can act on, and clearing caches after a write.",
       "group": "web",
       "category": "best-practices",
+      "stacks": ["react", "nextjs", "electron"],
       "recommended": true,
       "audit": [
         ".claude/skills/vercel-react-best-practices",
@@ -820,7 +977,30 @@
           "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill web-design-guidelines -a claude-code --copy -y",
           "creates": [".claude/skills/web-design-guidelines"]
         }
-      ]
+      ],
+      "by": {
+        "electron": {
+          "audit": [
+            ".claude/skills/vercel-react-best-practices",
+            ".claude/skills/vercel-composition-patterns",
+            ".claude/skills/web-design-guidelines"
+          ],
+          "install": [
+            {
+              "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill vercel-react-best-practices -a claude-code --copy -y",
+              "creates": [".claude/skills/vercel-react-best-practices"]
+            },
+            {
+              "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill vercel-composition-patterns -a claude-code --copy -y",
+              "creates": [".claude/skills/vercel-composition-patterns"]
+            },
+            {
+              "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill web-design-guidelines -a claude-code --copy -y",
+              "creates": [".claude/skills/web-design-guidelines"]
+            }
+          ]
+        }
+      }
     },
     "node-practices": {
       "description": "wshobson's backend, modern JavaScript and testing pattern skills, and a rule for calls to outside services: timeouts, retries only inside a service's client, HTTP mocked in tests.",
