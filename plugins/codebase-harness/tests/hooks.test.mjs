@@ -89,6 +89,25 @@ test('format-lint-file.sh runs a command with a backslash unchanged', () => {
   assert.equal(r.status, 0, r.stderr);
 });
 
+test('format-lint-file.sh runs a file check with paths only on files under them', () => {
+  const dir = project({ checks: [], fileChecks: [{ name: 'lint-desktop', command: 'false', extensions: ['ts'], blocking: true, paths: ['desktop/'] }] });
+  const edit = (name) => {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), 'x\n');
+    return run(dir, 'format-lint-file.sh', [], JSON.stringify({ tool_input: { file_path: join(dir, name) } }));
+  };
+  assert.equal(edit('src/a.ts').status, 0);
+  assert.equal(edit('desktop/src/a.ts').status, 2);
+});
+
+test('format-lint-file.sh runs a file check without paths on every file', () => {
+  const dir = project({ checks: [], fileChecks: [{ name: 'lint', command: 'false', extensions: ['ts'], blocking: true }] });
+  mkdirSync(join(dir, 'desktop/src'), { recursive: true });
+  writeFileSync(join(dir, 'desktop/src/a.ts'), 'x\n');
+  const r = run(dir, 'format-lint-file.sh', [], JSON.stringify({ tool_input: { file_path: join(dir, 'desktop/src/a.ts') } }));
+  assert.equal(r.status, 2);
+});
+
 // A Claude worktree of the project at .claude/worktrees/wt, with one changed file in it.
 function worktree(harness) {
   const dir = project(harness, { '.gitignore': '/.claude/worktrees/\n' });
