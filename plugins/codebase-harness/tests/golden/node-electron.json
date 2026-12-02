@@ -1,5 +1,5 @@
 {
-  ".claude/harness.json": "6e1aa4e166701f5ff596560b97d265a0460ffaea40b3f7fda9d0f3450c6b72a8",
+  ".claude/harness.json": "82b9568e014c1b5cce24a099e68abec544b2ef8864bbfc34dd1a1a3c8571b4eb",
   ".claude/hooks/check-all.sh": "3fa8b1aa187de6e5f36a4fb025044e0281574ce2f60fee2aade5d9f2244e709d",
   ".claude/hooks/format-lint-file.sh": "fdc22e17fb7234b6201b4df0f97c6e4067b603cec46863f17921899bc3649ba1",
   ".claude/hooks/guard.sh": "6622261ce4d4d2fbb601bb780116900052a4cf8f6fc9f5fb76044df751455b6f",
@@ -11,9 +11,9 @@
   ".claude/rules/harness.md": "ca7b165fbbecfed72574390222b131301ebec85f66dcaad051eaf2819b332ae7",
   ".claude/rules/hooks.md": "2486f0de523f017bb2b01ea0cb898464ba8ac232aecfc4fcc2050e3fa26f8d3d",
   ".claude/rules/javascript.md": "cb892abc1c06e7731059f0722906a14ed162a7f0d01b855bb17a8fd7daa741de",
-  ".claude/rules/libraries.md": "751a9004ae6744885d97ff1c72162325e2cac2e9352c10f55bfef03801f301ad",
+  ".claude/rules/libraries.md": "1b6db0c8d255ee49d03a5a579ff6e8c8283911e5c8634e9b84b5ba67b02651b9",
   ".claude/rules/plan-execution.md": "61b5ad1e85073513cf4f25d1cbf66a02abfb8f6f823f80077914a92caff12116",
-  ".claude/rules/structure-electron.md": "b81861b04c12ad5318adde061dadf4d3240c2a120ef8f02fe6cb8131b0b44396",
+  ".claude/rules/structure-electron.md": "232db7bb69aaf6b99db857197e457c39e273a3ff4d86a2e5a0f0dda9ad9432cb",
   ".claude/rules/structure-node.md": "d6e645b2ce58a96e989961e85a2d25f03a9e698d8ded7fd75258597cedac23ab",
   ".claude/rules/structure.md": "10021f80a63ae97b17383cbb00e0cf3f6c1e6d2914ecceece22871bb7180815f",
   ".claude/rules/tests-unit.md": "5be1448c1d6f1170cb678f455b8e7c586f3c08c254d86cb5a1064c8d86013e3d",

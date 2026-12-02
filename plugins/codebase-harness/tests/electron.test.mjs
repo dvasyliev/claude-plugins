@@ -180,6 +180,35 @@ test('python + electron installs typescript into the desktop workspace', () => {
   assert.match(bin.log('npm'), /^install --save-dev --save-exact -w desktop .*\btypescript\b/m);
 });
 
+const BOT = { 'package.json': PROJECT['package.json'], 'pyproject.toml': '[project]\nname = "bot"\n' };
+const BOT_MODULES = ['core', 'ruff', 'oxlint', 'libraries'];
+
+test('libraries on python + node + electron: the React sections too, loaded for desktop/', () => {
+  const dir = makeProject(BOT);
+  const r = apply(dir, { stacks: ['python', 'node', 'electron'], modules: [...BOT_MODULES, 'electron-vitest'] });
+  assert.equal(r.status, 0, r.stderr);
+  const rule = readFileSync(join(dir, '.claude/rules/libraries.md'), 'utf8');
+  assert.equal(rule.startsWith('---\npaths:\n  - "**/*.{js,mjs,cjs,ts,mts,cts}"\n  - "desktop/**"\n  - "**/*.py"\n---\n'), true);
+  for (const heading of ['Components', 'Forms', 'Validation', 'URL state', 'Data', 'Client state', 'Notifications', 'Dates and numbers', 'HTTP', 'Command line'])
+    assert.match(rule, new RegExp(`^## ${heading}$`, 'm'), heading);
+  assert.match(rule, /In React code, such as a desktop app's window, it means the browser and React\./);
+  assert.match(rule, /the preload's function in a desktop window/);
+  assert.equal(json(dir, '.claude/harness.json').libraries.components, 'base-ui');
+});
+
+test('an update that adds electron asks only the new sections: the old answers stay', () => {
+  const dir = makeProject(BOT);
+  assert.equal(apply(dir, { stacks: ['python', 'node'], modules: BOT_MODULES, libraries: { 'validation-node': 'valibot' } }).status, 0);
+  const r = apply(dir, { stacks: ['python', 'node', 'electron'], modules: [...BOT_MODULES, 'electron-vitest'], libraries: { components: 'radix' } });
+  assert.equal(r.status, 0, r.stderr);
+  const { libraries } = json(dir, '.claude/harness.json');
+  assert.equal(libraries['validation-node'], 'valibot');
+  assert.equal(libraries.components, 'radix');
+  assert.equal(libraries.forms, 'react-hook-form');
+  assert.match(r.stdout, /no answer for forms/);
+  assert.doesNotMatch(r.stdout, /no answer for (validation-node|components)\b/);
+});
+
 test('electron alone fails', () => {
   const dir = makeProject(PROJECT);
   const r = apply(dir, { stacks: ['electron'], modules: ['core', 'electron-vitest'] });

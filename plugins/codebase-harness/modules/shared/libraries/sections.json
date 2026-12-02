@@ -1,10 +1,10 @@
 {
-  "$comment": "The sections of the libraries rule. stacks: the stacks a section is for; only the sections of the chosen stacks are asked about and written. The setup skill asks one question per section; apply.mjs writes the rule from the answers. platform: what to use without a library, always in the rule. use: follows the library's name on its line. notes: rules that hold while a library is chosen. Options are in the order they are offered: the first is the recommended one, the rest by popularity. firstWhen moves an option to the front when another section chose the named option. An option's packages find it in package.json (a name ending in / matches a whole scope), or in pyproject.toml for a Python section; when says when to pick it. Keep at most three options per section: a question has room for three and No library. A section with no options is one the platform covers: its answer is none unless the user names a library. The answer is an option id, none, or any other name the user gave.",
+  "$comment": "The sections of the libraries rule. stacks: the stacks a section is for; only the sections of the chosen stacks are asked about and written. The setup skill asks one question per section, and its answer holds for every chosen stack the section is for (react and electron in one project: asked once); apply.mjs writes the rule from the answers. platform: what to use without a library, always in the rule. use: follows the library's name on its line. notes: rules that hold while a library is chosen. Options are in the order they are offered: the first is the recommended one, the rest by popularity. firstWhen moves an option to the front when another section chose the named option. An option's packages find it in package.json (a name ending in / matches a whole scope), or in pyproject.toml for a Python section; when says when to pick it. Keep at most three options per section: a question has room for three and No library. A section with no options is one the platform covers: its answer is none unless the user names a library. The answer is an option id, none, or any other name the user gave.",
   "sections": [
     {
       "id": "components",
       "title": "Components",
-      "stacks": ["react", "nextjs"],
+      "stacks": ["react", "nextjs", "electron"],
       "platform": "a plain `<button>` for toggles, a native `<select>` for a short list of options.",
       "use": " for menus, popovers, windows, confirmations, radio groups, bottom panels and search suggestions. The platform covers only part of these: focus, keyboard navigation and positioning stay on you.",
       "options": [
@@ -31,7 +31,7 @@
     {
       "id": "forms",
       "title": "Forms",
-      "stacks": ["react", "nextjs"],
+      "stacks": ["react", "nextjs", "electron"],
       "platform": "a native `<form>`, enough for a few independent fields.",
       "use": ", when a form has many fields, fields that depend on each other, fields added at runtime, or errors per field as the user types. It uses the same schema as the server.",
       "options": [
@@ -52,11 +52,11 @@
     {
       "id": "validation",
       "title": "Validation",
-      "stacks": ["react", "nextjs"],
-      "platform": "field attributes help the user; they protect nothing, as the server can get any request.",
-      "use": " for data from outside the code: request bodies, server action arguments, query values. Do not check these by hand or cast them.",
+      "stacks": ["react", "nextjs", "electron"],
+      "platform": "field attributes help the user; they protect nothing, as the code that receives the data (a server, a desktop app's main process) can get anything.",
+      "use": " for data from outside the code: request bodies, server action arguments, query values, IPC messages. Do not check these by hand or cast them.",
       "notes": [
-        "Validate at the edge of a route or action; code behind it gets typed data and does not check again.",
+        "Validate at the edge of a route, action or IPC handler; code behind it gets typed data and does not check again.",
         "Keep the library out of client code unless a form needs it, so the browser does not download it.",
         "Validate a third-party API's response only where a wrong answer would do real harm."
       ],
@@ -78,7 +78,7 @@
     {
       "id": "url",
       "title": "URL state",
-      "stacks": ["react", "nextjs"],
+      "stacks": ["react", "nextjs", "electron"],
       "platform": "`URLSearchParams` for building a one-off link or an address for a request.",
       "use": " for filters and anything else that reads and changes the page's query parameters. Check that it works with the framework's caching before relying on it.",
       "notes": [
@@ -96,9 +96,9 @@
     {
       "id": "data",
       "title": "Data",
-      "stacks": ["react", "nextjs"],
-      "platform": "a single request from the browser with nothing shared or saved around it is a plain `fetch`.",
-      "use": " for data in the browser: next pages of a list, search suggestions, data shared by many components, and every write that shows at once. In an app without server rendering, for all server data.",
+      "stacks": ["react", "nextjs", "electron"],
+      "platform": "a single request with nothing shared or saved around it is a plain call: `fetch` in a web app, the preload's function in a desktop window, whose data comes over IPC.",
+      "use": " for data in the client: next pages of a list, search suggestions, data shared by many components, and every write that shows at once. In an app without server rendering, for all server data.",
       "notes": [
         "Do not write rollback by hand; a failed write puts the old data back through the library.",
         "Writes to one item run in order, so quick clicks cannot race.",
@@ -128,7 +128,7 @@
     {
       "id": "client-state",
       "title": "Client state",
-      "stacks": ["react", "nextjs"],
+      "stacks": ["react", "nextjs", "electron"],
       "platform": "the URL for what a link should keep, `useState` for one component, Context for a few components under one provider. Data from the server does not go in a hand-written store.",
       "use": ", when state is shared by distant components and Context re-renders are measured as a real slowdown.",
       "options": [
@@ -155,7 +155,7 @@
     {
       "id": "notifications",
       "title": "Notifications",
-      "stacks": ["react", "nextjs"],
+      "stacks": ["react", "nextjs", "electron"],
       "platform": "an error shows in place as `role=\"alert\"`, through one shared component.",
       "use": ", when a message must outlive the place it came from. Do not add a second toast library.",
       "options": [
@@ -183,7 +183,7 @@
     {
       "id": "dates",
       "title": "Dates and numbers",
-      "stacks": ["react", "nextjs", "node"],
+      "stacks": ["react", "nextjs", "electron", "node"],
       "platform": "`Intl` and `Date`.",
       "use": ", only for calculations these cannot do, such as time zone arithmetic.",
       "options": [

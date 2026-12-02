@@ -26,7 +26,14 @@ export function librariesRule(root, catalog, stackIds, answers, notes) {
   const sections = readJson(join(dir, "sections.json")).sections.filter(chosen);
   if (!hasJs) return fill("libraries-python.md", sections);
   const python = sections.filter((section) => section.stacks.includes("python"));
-  const js = fill(stackIds.includes("node") ? "libraries-node.md" : "libraries.md", sections.filter((section) => !python.includes(section)));
+  // The rule also loads for the desktop app (electron, its .tsx included) and for Python files.
+  const globs = [...(stackIds.includes("electron") ? ["desktop/**"] : []), ...(python.length ? ["**/*.py"] : [])];
+  // On node with another JS stack (a React app, a desktop window), the node text says what the platform is in React code.
+  const node = stackIds.includes("node");
+  const react = node && stackIds.some((id) => id !== "node" && catalog.stacks[id].language === "js");
+  const text = fill(node ? "libraries-node.md" : "libraries.md", sections.filter((section) => !python.includes(section)));
+  const intro = react ? text.replace(" One library per job.", " In React code, such as a desktop app's window, it means the browser and React. One library per job.") : text;
+  const js = intro.replace(/^(paths:\n(?: {2}- .*\n)*)/m, (head) => head + globs.map((glob) => `  - "${glob}"\n`).join(""));
   if (!python.length) return js;
-  return js.replace(/^(paths:\n(?: {2}- .*\n)*)/m, '$1  - "**/*.py"\n') + "\n" + fill("libraries-python-after-js.md", python);
+  return js + "\n" + fill("libraries-python-after-js.md", python);
 }
