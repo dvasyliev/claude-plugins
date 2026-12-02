@@ -209,7 +209,7 @@ test('libraries on python + node + electron: the React sections too, loaded for 
     assert.match(rule, new RegExp(`^## ${heading}$`, 'm'), heading);
   assert.match(rule, /In React code, such as a desktop app's window, it means the browser and React\./);
   assert.match(rule, /the preload's function in a desktop window/);
-  assert.equal(json(dir, '.claude/harness.json').libraries.components, 'base-ui');
+  assert.equal(json(dir, '.claude/harness.json').libraries.components, 'shadcn');
 });
 
 test('an update that adds electron asks only the new sections: the old answers stay', () => {

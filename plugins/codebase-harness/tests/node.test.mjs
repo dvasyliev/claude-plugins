@@ -19,6 +19,8 @@ test('node with Python creates package.json and keeps its stacks', () => {
   assert.equal(JSON.parse(read(dir, 'package.json')).private, true);
   assert.deepEqual(JSON.parse(read(dir, '.claude/harness.json')).stacks, ['python', 'node']);
   assert.match(read(dir, '.prettierignore'), /\*\.mjs/);
+  // Skills copied from other repos ship their own JS; Claude Code's folder is never formatted.
+  assert.match(read(dir, '.prettierignore'), /^\.claude$/m);
   assert.match(read(dir, '.oxlintrc.json'), /import\/no-cycle/);
 });
 

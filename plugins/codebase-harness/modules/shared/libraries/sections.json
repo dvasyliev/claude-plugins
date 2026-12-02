@@ -9,10 +9,16 @@
       "use": " for menus, popovers, windows, confirmations, radio groups, bottom panels and search suggestions. The platform covers only part of these: focus, keyboard navigation and positioning stay on you.",
       "options": [
         {
+          "id": "shadcn",
+          "name": "shadcn/ui",
+          "packages": ["shadcn"],
+          "when": "New projects: Base UI components with a ready look and Tailwind, copied into the project to change freely."
+        },
+        {
           "id": "base-ui",
           "name": "Base UI",
           "packages": ["@base-ui/react"],
-          "when": "New projects: one library with every component, unstyled, including search suggestions."
+          "when": "A design of your own: one library with every component, unstyled, including search suggestions."
         },
         {
           "id": "radix",
@@ -130,7 +136,7 @@
       "title": "Client state",
       "stacks": ["react", "nextjs", "electron"],
       "platform": "the URL for what a link should keep, `useState` for one component, Context for a few components under one provider. Data from the server does not go in a hand-written store.",
-      "use": ", when state is shared by distant components and Context re-renders are measured as a real slowdown.",
+      "use": ", when state is shared by distant components and Context re-renders are measured as a real slowdown, or when the state streams in from outside React (IPC events, a WebSocket) and parts of the screen far apart read it: then from the start.",
       "options": [
         {
           "id": "zustand",
