@@ -759,12 +759,17 @@
         "test": {
           "command": "vitest run --passWithNoTests",
           "description": "all unit tests (Vitest); `npx vitest run <file>` for one"
+        },
+        "test:changed": {
+          "command": "vitest run --changed --passWithNoTests",
+          "description": "only the unit tests the uncommitted changes affect; the Stop hook runs it"
         }
       },
       "checks": [
         {
           "name": "test",
-          "script": "test"
+          "script": "test",
+          "turnScript": "test:changed"
         }
       ],
       "devDependencies": ["vitest"],
@@ -788,12 +793,17 @@
             "test": {
               "command": "vitest run --passWithNoTests",
               "description": "desktop unit tests (Vitest); `npx vitest run <file>` in desktop/ for one"
+            },
+            "test:changed": {
+              "command": "vitest run --changed --passWithNoTests",
+              "description": "only the desktop unit tests the uncommitted changes affect; the Stop hook runs it"
             }
           },
           "checks": [
             {
               "name": "test-desktop",
-              "script": "test"
+              "script": "test",
+              "turnScript": "test:changed"
             }
           ],
           "devDependencies": ["vitest", "jsdom", "@testing-library/react", "@testing-library/dom"]
@@ -809,12 +819,17 @@
         "pytest": {
           "command": "uv run pytest || [ $? -eq 5 ]",
           "description": "all Python tests (pytest); green with none yet (exit 5, no tests collected)"
+        },
+        "pytest-changed": {
+          "command": "uv run pytest --testmon || [ $? -eq 5 ]",
+          "description": "only the tests the code changed since its last run affects (pytest-testmon); the Stop hook runs it"
         }
       },
       "checks": [
         {
           "name": "pytest",
-          "script": "pytest"
+          "script": "pytest",
+          "turnScript": "pytest-changed"
         }
       ],
       "reports": [
@@ -823,8 +838,8 @@
           "command": "uv run pytest --cov=. --cov-report=term:skip-covered"
         }
       ],
-      "devDependencies": ["pytest", "pytest-cov", "responses"],
-      "gitignore": ["/.coverage"],
+      "devDependencies": ["pytest", "pytest-cov", "pytest-testmon", "responses"],
+      "gitignore": ["/.coverage", "/.testmondata*"],
       "audit": [".claude/rules/tests-python.md"]
     },
     "playwright": {

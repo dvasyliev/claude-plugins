@@ -154,6 +154,13 @@ test('check-all.sh blocks once per set of failing checks, and blocks again when 
   assert.equal(turn('5').status, 2, 'green clears the last red set');
 });
 
+test('check-all.sh runs turnCommand at the end of a turn and command with --force', () => {
+  const dir = project({ checks: [{ name: 't', command: 'echo full; false', turnCommand: 'echo changed; false' }], fileChecks: [] });
+  writeFileSync(join(dir, 'a.ts'), 'x\n');
+  assert.match(run(dir, 'check-all.sh', [], '{}').stderr, /^changed$/m);
+  assert.match(run(dir, 'check-all.sh', ['--force']).stderr, /^full$/m);
+});
+
 test('check-all.sh --force always reports red', () => {
   const dir = project({ checks: [{ name: 'a', command: 'false' }], fileChecks: [] });
   assert.equal(run(dir, 'check-all.sh', ['--force']).status, 2);

@@ -1,6 +1,6 @@
 {
-  ".claude/harness.json": "73a523972d8fd03d7686933c43b55e7d3acae13b4f3c65f701a7fa25ab7f6765",
-  ".claude/hooks/check-all.sh": "95699161a93b115bf51f56a543afd7dbab40d8f8045646b199b99284ce5b725a",
+  ".claude/harness.json": "8032eeb52450cfa58c2cdfd0a6d44715995f58be73d9f0d5465a5c7a6174258b",
+  ".claude/hooks/check-all.sh": "0e0b6c996906b78a9136c2bd2513716fe213a8f90ede61321dcef16cf017a539",
   ".claude/hooks/format-lint-file.sh": "fdc22e17fb7234b6201b4df0f97c6e4067b603cec46863f17921899bc3649ba1",
   ".claude/hooks/guard.sh": "6622261ce4d4d2fbb601bb780116900052a4cf8f6fc9f5fb76044df751455b6f",
   ".claude/hooks/node-version.sh": "2ddd41403657b3cbd6bfa4bd99d08ff602a5ed12720c8b5f3f5e3dcd0a6cb333",
@@ -9,7 +9,7 @@
   ".claude/rules/context7.md": "3ac7d046522a8cd1953c47e6612149fdee318c2550f9ec0d6c9ba0e4610e9c09",
   ".claude/rules/electron.md": "423778d1890610cd282f5846d7fabb3519772afdaed7f48e7722c4647372ee5c",
   ".claude/rules/feature-workflow.md": "64ec98ea5e9f862c008543b6897f58e3746b58a1ec0d8242b20fa9c9d2d459ff",
-  ".claude/rules/harness.md": "ca7b165fbbecfed72574390222b131301ebec85f66dcaad051eaf2819b332ae7",
+  ".claude/rules/harness.md": "13d21ef845c7f7ee23bf5092cf24031c665786ba9accc5c296d2f6f691bf6591",
   ".claude/rules/hooks.md": "2486f0de523f017bb2b01ea0cb898464ba8ac232aecfc4fcc2050e3fa26f8d3d",
   ".claude/rules/javascript.md": "cb892abc1c06e7731059f0722906a14ed162a7f0d01b855bb17a8fd7daa741de",
   ".claude/rules/libraries.md": "fb18f0d39f6f3d91d4b375781a730c08fe52f839b9f24f3676cdcb39eb8eacfe",
@@ -42,13 +42,13 @@
   "desktop/.oxlintrc.json": "e0f1608ec6a64fb1da7dea524c6711167981e73faa70f16fbaf1e3239a5e341a",
   "desktop/electron-builder.yml": "4dda8ebfd53d84d6e1269df396a795aad378a7f5fa585807a03106cc0b17b0e0",
   "desktop/electron.vite.config.ts": "ac3f2397bd4e0edc8046fb93db4d120932b91fa38fd7f6fded2bf757e5f10e5f",
-  "desktop/package.json": "2eb5aef783cb653051dcbe66d1e4737484170eb62c0f4ed91904d0271fd384fe",
+  "desktop/package.json": "f5660b846de535d7b1d7477b1f110867446da264747dc5000bdb0b61eca5f6fd",
   "desktop/tsconfig.json": "7d31dbb684d8fb3e73507969f42c0b8518ec710ffd64c1a43f401fc78ca1b775",
   "desktop/tsconfig.node.json": "f249e0740af2e3edb8ddb71ea066de2ef19aecd0730e7d611212bbfd2c8c30e6",
   "desktop/tsconfig.web.json": "491db6459bdbc602772655040cc326bcc7f49b6fe8a3b30f95454f9b8252dcde",
   "desktop/vitest.config.mts": "2e86056eede3b4d189dfa43f47ced8e87bb2b6b3f66397efe56aa00010685d17",
   "knip.json": "d18d56d3e5e1d8afed027d876ce477f0949e83e08a7964ea5d53b4792200cc51",
-  "package.json": "9f5bed1e4aa03611bc4859aeedbe6c3ea8e16bcd296b2b94980a8e3b65ac8326",
+  "package.json": "48a065adaedbd64f8996406e780c69e6f39270e3c3dc2976542b0d0af6b6036b",
   "tsconfig.json": "f3a7a6f7089b2ba142b04e38e73af1346eb2c93dce599e80327d6ef5e3d7e93e",
   "vitest.config.mts": "ee2ef1edd4ff27a178bc18896005166aec83578d25b470c4288310894e6d461e"
 }

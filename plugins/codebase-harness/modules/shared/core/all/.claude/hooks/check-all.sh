@@ -61,9 +61,14 @@ $(tail -15 <<<"$out")
 
 # The checks the installed harness modules list in .claude/harness.json, in order.
 # One JSON record per line, so a command keeps its backslashes and newlines.
+# At the end of a turn a check's `turnCommand` (only the tests the changes affect) runs in place of its full `command`.
 while IFS= read -r check; do
   name=$(jq -r '.name' <<<"$check")
-  command=$(jq -r '.command' <<<"$check")
+  if $force; then
+    command=$(jq -r '.command' <<<"$check")
+  else
+    command=$(jq -r '.turnCommand // .command' <<<"$check")
+  fi
   run "$name" bash -c "$command" </dev/null
 done < <(jq -c '.checks[]' .claude/harness.json)
 

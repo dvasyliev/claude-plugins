@@ -75,12 +75,14 @@ test('node + electron checks', () => {
   assert.equal(check('types-desktop').command, 'npm run -s -w desktop typecheck');
   assert.equal(check('lint-desktop').command, 'npm run -s -w desktop lint');
   assert.equal(check('test-desktop').command, 'npm run -s -w desktop test');
+  assert.equal(check('test-desktop').turnCommand, 'npm run -s -w desktop test:changed');
   assert.equal(check('types').command, 'npm run -s typecheck');
   assert.equal(check('lint').command, 'npm run -s lint');
   // Without this flag oxlint reads desktop/.oxlintrc.json and lints desktop/ from the root too, whatever the root's `ignorePatterns`.
   assert.equal(rootScripts(dir).lint, 'oxlint --deny-warnings --disable-nested-config');
   assert.equal(rootScripts(dir)['lint:file'], 'oxlint --deny-warnings --disable-nested-config --no-error-on-unmatched-pattern');
   assert.equal(check('test').command, 'npm run -s test');
+  assert.equal(check('test').turnCommand, 'npm run -s test:changed');
   const fileCheck = (name) => harness.fileChecks.find((c) => c.name === name);
   assert.deepEqual(fileCheck('lint-desktop'), {
     name: 'lint-desktop',
