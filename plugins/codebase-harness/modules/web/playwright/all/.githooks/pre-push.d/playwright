@@ -1,6 +1,15 @@
 #!/usr/bin/env sh
 # The playwright step of .githooks/pre-push: runs the end-to-end tests.
 # Way out for a human: SKIP_VERIFY=1 git push skips this step only
+#
+# Playwright starts its own web servers on fixed ports and refuses to start when
+# one is taken, which happens while another session runs the suite. So before the
+# tests this step waits until those ports are free. The ports are read from the
+# project's playwright.config.* (there is no single source): every 4-5 digit
+# number on a line that mentions "port" or "localhost". E2E_PORTS
+# (space separated) replaces that list. The wait polls every E2E_PORT_POLL_SECONDS
+# (whole seconds, default 5) for at most E2E_PORT_WAIT_SECONDS (default 900), then
+# fails. Without lsof and nc it cannot tell, so it does not wait.
 [ -n "$SKIP_VERIFY" ] && { echo "pre-push: skipped via SKIP_VERIFY" >&2; exit 0; }
 
 # The refs being pushed, one "<local ref> <local sha> <remote ref> <remote sha>" per line.
@@ -28,11 +37,50 @@ $refs
 EOT
 fi
 
+# Succeeds when something listens on the port; fails when it is free or unknown.
+port_busy() {
+	if command -v lsof >/dev/null 2>&1; then
+		lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
+	elif command -v nc >/dev/null 2>&1; then
+		nc -z localhost "$1" >/dev/null 2>&1
+	else
+		return 1
+	fi
+}
+
+busy_ports() {
+	for p in $ports; do port_busy "$p" && echo "$p"; done | tr '\n' ' ' | sed 's/ $//'
+}
+
+wait_for_ports() {
+	ports=$E2E_PORTS
+	if [ -z "$ports" ]; then
+		cfg=$(ls playwright.config.ts playwright.config.mts playwright.config.js playwright.config.mjs 2>/dev/null | head -n 1)
+		[ -n "$cfg" ] && ports=$(grep -Ei 'port|localhost' "$cfg" | grep -Eo '(^|[^0-9_.])[0-9]{4,5}([^0-9_]|$)' | grep -Eo '[0-9]+' | awk '$1 >= 1024 && $1 <= 65535' | sort -u | tr '\n' ' ')
+	fi
+	busy=$(busy_ports)
+	[ -z "$busy" ] && return 0
+	limit=${E2E_PORT_WAIT_SECONDS:-900}
+	step=${E2E_PORT_POLL_SECONDS:-5}
+	left=$limit
+	echo "pre-push: end-to-end ports $busy busy (another test run?), waiting…" >&2
+	while [ -n "$busy" ]; do
+		if [ "$left" -le 0 ]; then
+			echo "pre-push: end-to-end ports $busy still busy after ${limit}s; stop what listens on them and push again" >&2
+			return 1
+		fi
+		sleep "$step"
+		left=$((left - step))
+		busy=$(busy_ports)
+	done
+}
+
 if $same; then
 	echo "pre-push: this code already passed npm run verify; skipping it"
 else
 	# Run the end-to-end tests. If they fail, the push is cancelled.
 	# On macOS caffeinate keeps the Mac awake: a Mac that sleeps fails random tests.
+	wait_for_ports || exit 1
 	echo "pre-push: running npm run verify"
 	if [ -f pnpm-lock.yaml ]; then pm=pnpm; else pm=npm; fi
 	if command -v caffeinate >/dev/null 2>&1; then

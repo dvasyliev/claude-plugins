@@ -29,7 +29,7 @@
   ".githooks/pre-commit": "4e4160d58693458dad27ed18dee1d8e21bfcb1cb5e6ede51f6ea3a9bd8a29309",
   ".githooks/pre-push": "2624d8fcd8f122bc2377222120826ce76531fde7330447a0af4f649ad8ce50db",
   ".githooks/pre-push.d/full-tests": "560479168523a3eabaa862075da053462bec54fac2b89df4184d4bf0bee817dd",
-  ".githooks/pre-push.d/playwright": "052bdc8079fbd2128d7f251e5c470c162777caf90348125c54ed62c6a655a6de",
+  ".githooks/pre-push.d/playwright": "ad564dddaba1b3a778dd570d1b0f62aa2661bc0ebad3a4c9fee8fc4664f7f236",
   ".githooks/pre-push.d/releases": "5b808091cca555ee6eff6c1a7f8b7aa70d09fe4e6fd1d02d815ec7ca643fb454",
   ".githooks/release.mjs": "be490a281ac5ec42417d80e15c9c6b5e300d0c05da83878e943a778555b68be2",
   ".githooks/run-script.sh": "fc0f1db716cca8fee555a62088fc1320a531c04a734c6d992a32b1d6813a3536",

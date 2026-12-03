@@ -1,7 +1,8 @@
 // The pre-push dispatcher: runs .githooks/pre-push.d/* in name order, then pre-push.local.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:net';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -167,4 +168,46 @@ test('full-tests runs in full each check the Stop hook runs in part, and a failu
   harness([{ name: 'pytest', command: 'false', turnCommand: 'true' }]);
   assert.notEqual(push(dir).status, 0);
   assert.equal(push(dir, { SKIP_VERIFY: '1' }).status, 0);
+});
+
+// Holds a free port busy until the returned function is called.
+async function listen() {
+  const server = createServer();
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { port: server.address().port, close: () => new Promise((r) => server.close(r)) };
+}
+
+function pushAsync(dir, env) {
+  return new Promise((resolve) => {
+    const child = spawn('sh', ['.githooks/pre-push', 'origin', 'url'], { cwd: dir, env: cleanEnv(env) });
+    let stderr = '';
+    child.stderr.on('data', (d) => (stderr += d));
+    child.stdin.end(REFS + '\n');
+    child.on('close', (status) => resolve({ status, stderr, verify: existsSync(join(dir, 'verify.log')) }));
+  });
+}
+
+test('playwright waits while an end-to-end port is busy, then runs the tests once', async () => {
+  const dir = setup();
+  const busy = await listen();
+  writeFileSync(join(dir, 'playwright.config.ts'), `const FAKE = "http://localhost:${busy.port}";\n`);
+  const run = pushAsync(dir, { E2E_PORT_WAIT_SECONDS: '30', E2E_PORT_POLL_SECONDS: '1' });
+  await new Promise((r) => setTimeout(r, 2500));
+  assert.equal(existsSync(join(dir, 'verify.log')), false, 'must not run while the port is busy');
+  await busy.close();
+  const r = await run;
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, new RegExp(`end-to-end ports ${busy.port} busy`));
+  assert.equal(readFileSync(join(dir, 'verify.log'), 'utf8'), 'verify\n');
+});
+
+test('playwright fails when an end-to-end port stays busy past the limit', async () => {
+  const dir = setup();
+  const busy = await listen();
+  writeFileSync(join(dir, 'playwright.config.ts'), `const FAKE = "http://localhost:${busy.port}";\n`);
+  const r = await pushAsync(dir, { E2E_PORT_WAIT_SECONDS: '2', E2E_PORT_POLL_SECONDS: '1' });
+  await busy.close();
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /still busy after 2s/);
+  assert.equal(r.verify, false);
 });
