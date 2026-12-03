@@ -8,9 +8,17 @@ import { fileURLToPath } from 'node:url';
 import { moduleFiles } from '../tasks/lib/files.mjs';
 import { pluginPlan } from '../tasks/lib/plugins.mjs';
 import { renameModules } from '../tasks/lib/stacks.mjs';
-import { ALL_REACT, NEXT_PKG, REACT_PKG, apply, applyFrom, makeProject } from './helpers.mjs';
+import { ALL_REACT, NEXT_PKG, REACT_PKG, apply, applyFrom, makeProject, snapshot } from './helpers.mjs';
 
 const harnessJson = (dir) => JSON.parse(readFileSync(join(dir, '.claude/harness.json'), 'utf8'));
+
+test('a second run with no answers changes nothing, libraries defaults included', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  assert.equal(apply(dir, { stacks: ['react'], modules: ['core', 'oxlint', 'libraries', 'react-practices'] }).status, 0);
+  const first = snapshot(dir);
+  assert.equal(apply(dir, {}).status, 0);
+  assert.deepEqual(snapshot(dir), first);
+});
 
 test('an old harness.json with framework becomes stacks', () => {
   const old = { framework: 'react', modules: ['core', 'oxlint'] };

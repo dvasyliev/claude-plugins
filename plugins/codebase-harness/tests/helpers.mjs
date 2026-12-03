@@ -11,7 +11,8 @@ import assert from 'node:assert/strict';
 const here = dirname(fileURLToPath(import.meta.url));
 const APPLY = join(here, '..', 'tasks', 'apply.mjs');
 
-// The two package.json texts and the module lists of the smoke job in .github/workflows/ci.yml.
+// The package.json texts and the module lists of the smoke job in .github/workflows/ci.yml (which adds the type packages a
+// real project has, and a Vite that Vite's React plugin accepts, since it installs them).
 export const NEXT_PKG = '{"name":"smoke","private":true,"scripts":{"dev":"next dev"},"dependencies":{"next":"16.0.0","react":"19.2.0","react-dom":"19.2.0"}}';
 export const REACT_PKG = '{"name":"smoke","private":true,"scripts":{"dev":"vite"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"vite":"7.0.0"}}';
 export const NODE_PKG = '{"name":"smoke","private":true,"type":"module"}';

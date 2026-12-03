@@ -15,7 +15,7 @@ import { harnessMd, writeHarnessJson } from "./lib/harness-files.mjs";
 import { installPackages, installPython, runInstalls } from "./lib/install.mjs";
 import { merge, unmerge } from "./lib/json-merge.mjs";
 import { attempt, fail, readJson, write, writeJson } from "./lib/io.mjs";
-import { librariesRule } from "./lib/libraries.mjs";
+import { fillLibraryAnswers, librariesRule } from "./lib/libraries.mjs";
 import { pluginPlan } from "./lib/plugins.mjs";
 import { chosenSkills, ownedSkills, skillCommand, skillDir, userScope } from "./lib/skills.mjs";
 import { checkStacks } from "./lib/stacks.mjs";
@@ -55,10 +55,14 @@ const { modules, stacksOf, perStack, wanted } = chooseModules({ catalog, answers
 const onLanguage = (language) => perStack.filter(([stackId]) => catalog.stacks[stackId].language === language).map(([, result]) => result);
 const collect = (key) => modules.flatMap(([, m]) => m[key] ?? []);
 
+const notes = [];
 const files = moduleFiles(root, catalog, modules, stacksOf);
 // Two files have no source file: the libraries rule comes from the `libraries` answers, and the Dependabot config from the
 // stacks (one file can name only package managers the project has, which per-language files cannot do for JS + Python).
-if (wanted.has("libraries")) files[".claude/rules/libraries.md"] = null;
+if (wanted.has("libraries")) {
+  files[".claude/rules/libraries.md"] = null;
+  fillLibraryAnswers(root, catalog, stackIds, answers, notes);
+}
 if (wanted.has("dependency-updates")) files[".github/dependabot.yml"] = null;
 // An install or skill with `when` comes only when one of its `files` exists or the named `libraries` answer names its value
 // (an answer may be a library the user typed, such as "shadcn/ui").
@@ -104,7 +108,6 @@ if (existsSync(legacyBase)) {
   }
 }
 
-const notes = [];
 removeStale(previous.paths, [...paths, ...projectCopies], base, notes);
 for (const path of projectCopies) notes.push(`${path}: the copy in ~/.claude/skills wins; setup asks whether to delete this one`);
 if (scope === "user") userScope({ skills: skills.map((e) => e.skill), known: old.skillsScope === "user" ? (old.skills ?? []) : [], home, notes });

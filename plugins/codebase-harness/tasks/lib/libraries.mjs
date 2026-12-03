@@ -7,23 +7,36 @@ import { readJson } from "./io.mjs";
 // the Python sections follow the JS rule under libraries-python-after-js.md, and the rule's paths take Python files too.
 // An answer is an option id, `none`, or a library the user named. A section with no answer yet gets its first option
 // (`none` when it has none), or the one whose `firstWhen` matches an earlier section's answer.
-export function librariesRule(root, catalog, stackIds, answers, notes) {
-  const hasJs = stackIds.some((id) => catalog.stacks[id].language === "js");
+const sectionsOf = (root, catalog, stackIds) => {
   const dir = join(root, "modules", catalog.modules.libraries.group, "libraries");
   const chosen = (section) => stackIds.some((id) => section.stacks.includes(id) || section.stacks.includes(catalog.stacks[id].language));
+  return { dir, sections: readJson(join(dir, "sections.json")).sections.filter(chosen) };
+};
+
+function fillAnswer(section, answers, notes) {
+  if (section.id in answers.libraries) return;
+  const matches = (o) => Object.entries(o.firstWhen ?? {}).some(([id, answer]) => answers.libraries[id] === answer);
+  answers.libraries[section.id] = (section.options.find(matches) ?? section.options[0])?.id ?? "none";
+  notes.push(`libraries: no answer for ${section.id}, so it uses ${answers.libraries[section.id]}`);
+}
+
+// Fills the answers still missing, before anything reads them (a skill that comes only with an answer, such as shadcn):
+// otherwise the first run would not install it, and the next run, which finds the answer stored, would.
+export function fillLibraryAnswers(root, catalog, stackIds, answers, notes) {
+  for (const section of sectionsOf(root, catalog, stackIds).sections) fillAnswer(section, answers, notes);
+}
+
+export function librariesRule(root, catalog, stackIds, answers, notes) {
+  const hasJs = stackIds.some((id) => catalog.stacks[id].language === "js");
+  const { dir, sections } = sectionsOf(root, catalog, stackIds);
   const render = (section) => {
-    if (!(section.id in answers.libraries)) {
-      const matches = (o) => Object.entries(o.firstWhen ?? {}).some(([id, answer]) => answers.libraries[id] === answer);
-      answers.libraries[section.id] = (section.options.find(matches) ?? section.options[0])?.id ?? "none";
-      notes.push(`libraries: no answer for ${section.id}, so it uses ${answers.libraries[section.id]}`);
-    }
+    fillAnswer(section, answers, notes);
     const answer = answers.libraries[section.id];
     const name = section.options.find((o) => o.id === answer)?.name ?? answer;
     const library = answer === "none" ? [] : ["", `**Library:** ${name}${section.use}`, ...(section.notes ? ["", ...section.notes.map((note) => `- ${note}`)] : [])];
     return [`## ${section.title}`, "", `**Platform:** ${section.platform}`, ...library, ""].join("\n");
   };
   const fill = (file, sections) => readFileSync(join(dir, file), "utf8").replace("<!-- sections -->\n", () => sections.map(render).join("\n") + "\n");
-  const sections = readJson(join(dir, "sections.json")).sections.filter(chosen);
   if (!hasJs) return fill("libraries-python.md", sections);
   const python = sections.filter((section) => section.stacks.includes("python"));
   // The rule also loads for the desktop app (electron, its .tsx included) and for Python files.
