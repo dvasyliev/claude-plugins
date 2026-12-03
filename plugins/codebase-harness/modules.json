@@ -84,7 +84,7 @@
   },
   "modules": {
     "core": {
-      "description": "Claude Code hooks, the structure and hooks rules, and the `check` script that runs every check.",
+      "description": "Claude Code hooks, the structure, hooks and skills-and-subagents docs rules, and the `check` script that runs every check.",
       "group": "shared",
       "category": "core",
       "audit": [".claude/rules/structure.md"],

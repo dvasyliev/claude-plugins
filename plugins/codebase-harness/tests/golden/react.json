@@ -1,11 +1,12 @@
 {
-  ".claude/harness.json": "dea4b0883ec9f7286e9faa91089a47fde1a54c1c017cde2b6e6006bb99672ba1",
+  ".claude/harness.json": "bd20ce2e5cc44eb578951b227097faaf0f6770eb313c92df952cc19731271d02",
   ".claude/hooks/check-all.sh": "0e0b6c996906b78a9136c2bd2513716fe213a8f90ede61321dcef16cf017a539",
   ".claude/hooks/format-lint-file.sh": "fdc22e17fb7234b6201b4df0f97c6e4067b603cec46863f17921899bc3649ba1",
   ".claude/hooks/guard.sh": "6622261ce4d4d2fbb601bb780116900052a4cf8f6fc9f5fb76044df751455b6f",
   ".claude/hooks/node-version.sh": "2ddd41403657b3cbd6bfa4bd99d08ff602a5ed12720c8b5f3f5e3dcd0a6cb333",
   ".claude/hooks/session-start.sh": "f4f4a4797bbfe28674f6a933ec81f4d50825404a9ccc9972f9996b9da63e3f73",
   ".claude/rules/browser-check.md": "dde72e0b58267790a5e6258ed308d59bc6348fdd59792a17cd5b188cc7d6ebdc",
+  ".claude/rules/claude-config.md": "d74ed2c94ddb59305d1be91da6c5fec4437189e1623a8c9073356c3699ec2163",
   ".claude/rules/commits.md": "583c56f8598612ba4cb34c7fa2b9719c0ea572066a3f6b024dfe83e5a77c856f",
   ".claude/rules/context7.md": "3ac7d046522a8cd1953c47e6612149fdee318c2550f9ec0d6c9ba0e4610e9c09",
   ".claude/rules/data-loading.md": "32583b973702b57575500efe7caffee7f4e4552e0541335073553e6f9eb1121e",
