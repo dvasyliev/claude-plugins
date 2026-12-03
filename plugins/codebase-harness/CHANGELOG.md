@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.1 (2026-12-03)
+
+### Fixes
+
+- offer to remove a separate Context7 server instead of skipping the plugin (546d05b)
+
 ## 3.0.0 (2026-12-03)
 
 ### Breaking
