@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.0.0 (2026-12-03)
+
+### Breaking
+
+- ship feature-workflow and improve-harness in the plugin (b4b09be)
+
+### Features
+
+- add Context7 and Superpowers as user plugins (5a8663e)
+- install other authors' skills once per machine on request (a886c1a)
+- add a skills rule per stack and drop stacks from feature-workflow (2389f39)
+- keep one feature per session in feature-workflow (76788f9)
+
+### Fixes
+
+- turn chosen skills on in the project in both scopes (8878371)
+
+### Other
+
+- rename the plugin's skills to feature and self-improve (1edcc70)
+- list skills as catalog entries instead of install commands (efd7377)
+
 ## 2.6.0 (2026-12-02)
 
 ### Features
