@@ -218,11 +218,8 @@
             "@types/react",
             "@types/react-dom"
           ],
-          "install": [
-            {
-              "command": "npx -y skills@1.8.1 add vercel-labs/agent-browser --skill electron -a claude-code --copy -y",
-              "creates": [".claude/skills/electron"]
-            }
+          "skills": [
+            { "repo": "vercel-labs/agent-browser", "skill": "electron" }
           ]
         }
       }
@@ -858,11 +855,8 @@
       },
       "devDependencies": ["@playwright/test", "@playwright/cli", "@axe-core/playwright"],
       "gitignore": ["/test-results/", "/playwright-report/", "/.playwright-cli/"],
-      "install": [
-        {
-          "command": "npx -y skills@1.8.1 add microsoft/playwright-cli --skill playwright-cli -a claude-code --copy -y",
-          "creates": [".claude/skills/playwright-cli"]
-        }
+      "skills": [
+        { "repo": "microsoft/playwright-cli", "skill": "playwright-cli" }
       ]
     },
     "commitlint": {
@@ -881,11 +875,8 @@
           "devDependencies": ["@commitlint/cli", "@commitlint/config-conventional"]
         }
       },
-      "install": [
-        {
-          "command": "mkdir -p .claude/skills/committing-with-commitlint && curl -fLo .claude/skills/committing-with-commitlint/SKILL.md https://raw.githubusercontent.com/conventional-changelog/commitlint/v21.2.4/skills/committing-with-commitlint/SKILL.md",
-          "creates": [".claude/skills/committing-with-commitlint"]
-        }
+      "skills": [
+        { "repo": "conventional-changelog/commitlint@v21.2.4", "skill": "committing-with-commitlint" }
       ]
     },
     "pre-commit": {
@@ -964,28 +955,12 @@
         ".claude/skills/web-design-guidelines",
         ".claude/rules/external-requests.md"
       ],
-      "install": [
-        {
-          "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill vercel-react-best-practices -a claude-code --copy -y",
-          "creates": [".claude/skills/vercel-react-best-practices"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill vercel-composition-patterns -a claude-code --copy -y",
-          "creates": [".claude/skills/vercel-composition-patterns"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill web-design-guidelines -a claude-code --copy -y",
-          "creates": [".claude/skills/web-design-guidelines"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add anthropics/claude-plugins-official --skill frontend-design -a claude-code --copy -y",
-          "creates": [".claude/skills/frontend-design"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add shadcn/ui --skill shadcn -a claude-code --copy -y",
-          "creates": [".claude/skills/shadcn"],
-          "when": { "files": ["components.json", "desktop/components.json"], "libraries": { "components": "shadcn" } }
-        }
+      "skills": [
+        { "repo": "vercel-labs/agent-skills", "skill": "vercel-react-best-practices" },
+        { "repo": "vercel-labs/agent-skills", "skill": "vercel-composition-patterns" },
+        { "repo": "vercel-labs/agent-skills", "skill": "web-design-guidelines" },
+        { "repo": "anthropics/claude-plugins-official", "skill": "frontend-design" },
+        { "repo": "shadcn/ui", "skill": "shadcn", "when": { "files": ["components.json", "desktop/components.json"], "libraries": { "components": "shadcn" } } }
       ],
       "by": {
         "electron": {
@@ -994,28 +969,12 @@
             ".claude/skills/vercel-composition-patterns",
             ".claude/skills/web-design-guidelines"
           ],
-          "install": [
-            {
-              "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill vercel-react-best-practices -a claude-code --copy -y",
-              "creates": [".claude/skills/vercel-react-best-practices"]
-            },
-            {
-              "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill vercel-composition-patterns -a claude-code --copy -y",
-              "creates": [".claude/skills/vercel-composition-patterns"]
-            },
-            {
-              "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill web-design-guidelines -a claude-code --copy -y",
-              "creates": [".claude/skills/web-design-guidelines"]
-            },
-            {
-              "command": "npx -y skills@1.8.1 add anthropics/claude-plugins-official --skill frontend-design -a claude-code --copy -y",
-              "creates": [".claude/skills/frontend-design"]
-            },
-            {
-              "command": "npx -y skills@1.8.1 add shadcn/ui --skill shadcn -a claude-code --copy -y",
-              "creates": [".claude/skills/shadcn"],
-              "when": { "files": ["components.json", "desktop/components.json"], "libraries": { "components": "shadcn" } }
-            }
+          "skills": [
+            { "repo": "vercel-labs/agent-skills", "skill": "vercel-react-best-practices" },
+            { "repo": "vercel-labs/agent-skills", "skill": "vercel-composition-patterns" },
+            { "repo": "vercel-labs/agent-skills", "skill": "web-design-guidelines" },
+            { "repo": "anthropics/claude-plugins-official", "skill": "frontend-design" },
+            { "repo": "shadcn/ui", "skill": "shadcn", "when": { "files": ["components.json", "desktop/components.json"], "libraries": { "components": "shadcn" } } }
           ]
         }
       }
@@ -1031,19 +990,10 @@
         ".claude/skills/javascript-testing-patterns",
         ".claude/rules/external-requests.md"
       ],
-      "install": [
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill nodejs-backend-patterns -a claude-code --copy -y",
-          "creates": [".claude/skills/nodejs-backend-patterns"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill modern-javascript-patterns -a claude-code --copy -y",
-          "creates": [".claude/skills/modern-javascript-patterns"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill javascript-testing-patterns -a claude-code --copy -y",
-          "creates": [".claude/skills/javascript-testing-patterns"]
-        }
+      "skills": [
+        { "repo": "wshobson/agents", "skill": "nodejs-backend-patterns" },
+        { "repo": "wshobson/agents", "skill": "modern-javascript-patterns" },
+        { "repo": "wshobson/agents", "skill": "javascript-testing-patterns" }
       ]
     },
     "python-practices": {
@@ -1060,31 +1010,13 @@
         ".claude/skills/python-testing-patterns",
         ".claude/rules/external-requests-python.md"
       ],
-      "install": [
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill python-anti-patterns -a claude-code --copy -y",
-          "creates": [".claude/skills/python-anti-patterns"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill python-code-style -a claude-code --copy -y",
-          "creates": [".claude/skills/python-code-style"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill python-error-handling -a claude-code --copy -y",
-          "creates": [".claude/skills/python-error-handling"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill python-project-structure -a claude-code --copy -y",
-          "creates": [".claude/skills/python-project-structure"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill python-resilience -a claude-code --copy -y",
-          "creates": [".claude/skills/python-resilience"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill python-testing-patterns -a claude-code --copy -y",
-          "creates": [".claude/skills/python-testing-patterns"]
-        }
+      "skills": [
+        { "repo": "wshobson/agents", "skill": "python-anti-patterns" },
+        { "repo": "wshobson/agents", "skill": "python-code-style" },
+        { "repo": "wshobson/agents", "skill": "python-error-handling" },
+        { "repo": "wshobson/agents", "skill": "python-project-structure" },
+        { "repo": "wshobson/agents", "skill": "python-resilience" },
+        { "repo": "wshobson/agents", "skill": "python-testing-patterns" }
       ]
     },
     "context7": {

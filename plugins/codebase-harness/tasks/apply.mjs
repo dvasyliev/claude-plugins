@@ -4,6 +4,7 @@
 // An answer left out keeps its value from the last run (.claude/harness.json).
 import { execSync } from "node:child_process";
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { devPort, loadAnswers, packageManager, sourceDirs } from "./lib/answers.mjs";
 import { chooseModules } from "./lib/choose.mjs";
@@ -15,6 +16,7 @@ import { installPackages, installPython, runInstalls } from "./lib/install.mjs";
 import { merge, unmerge } from "./lib/json-merge.mjs";
 import { attempt, fail, readJson, write, writeJson } from "./lib/io.mjs";
 import { librariesRule } from "./lib/libraries.mjs";
+import { chosenSkills, skillCommand, skillDir } from "./lib/skills.mjs";
 import { checkStacks } from "./lib/stacks.mjs";
 import { checksWithCommands, ensureWorkspacePackage, packageOf, scriptsByPackage } from "./lib/workspace.mjs";
 
@@ -57,12 +59,15 @@ const files = moduleFiles(root, catalog, modules, stacksOf);
 // stacks (one file can name only package managers the project has, which per-language files cannot do for JS + Python).
 if (wanted.has("libraries")) files[".claude/rules/libraries.md"] = null;
 if (wanted.has("dependency-updates")) files[".github/dependabot.yml"] = null;
-// An install with `when` runs only when one of its `files` exists or the named `libraries` answer names its value (an
-// answer may be a library the user typed, such as "shadcn/ui").
+// An install or skill with `when` comes only when one of its `files` exists or the named `libraries` answer names its value
+// (an answer may be a library the user typed, such as "shadcn/ui").
 const named = (section, name) => String(answers.libraries[section] ?? "").toLowerCase().includes(name);
-const installs = collect("install").filter(
-  ({ when }) => !when || (when.files ?? []).some((path) => existsSync(path)) || Object.entries(when.libraries ?? {}).some(([section, name]) => named(section, name)),
-);
+const matches = (when) => (when.files ?? []).some((path) => existsSync(path)) || Object.entries(when.libraries ?? {}).some(([section, name]) => named(section, name));
+const skills = chosenSkills(collect("skills"), matches, []);
+const installs = [
+  ...collect("install").filter(({ when }) => !when || matches(when)),
+  ...skills.map((e) => ({ command: skillCommand(e, "project"), creates: [skillDir(e.skill, "project", homedir())] })),
+];
 const paths = [...new Set([...Object.keys(files), ...installs.flatMap((i) => i.creates ?? [])])];
 
 // What the previous run wrote, so what no module needs any more goes too.
@@ -152,6 +157,7 @@ writeHarnessJson({
   stacks: stackIds,
   srcDirs,
   modules: modules.map(([id]) => id),
+  skills: skills.map((e) => e.skill),
   skipChecks: [...skip],
   docsLanguage: answers.docsLanguage,
   libraries: answers.libraries,

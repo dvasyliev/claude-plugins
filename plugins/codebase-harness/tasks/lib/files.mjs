@@ -45,6 +45,11 @@ export function removeStale(previousPaths, paths, base, notes) {
   const lock = readJson("skills-lock.json", null);
   for (const path of previousPaths) {
     if (paths.includes(path)) continue;
+    // A skill folder an install made (or the user) is not the harness's to delete.
+    if (/^\.claude\/skills\/[^/]+$/.test(path) && !(path in base) && existsSync(path)) {
+      notes.push(`${path}: no module needs it here any more; setup asks whether to delete it`);
+      continue;
+    }
     if (edited(path)) notes.push(`${path}: no module needs it any more, but the project edited it, so it stays`);
     else rmSync(path, { recursive: true, force: true });
     delete base[path];

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chosenSkills, skillCommand, skillDir } from '../tasks/lib/skills.mjs';
 import { NODE_PKG, REACT_PKG, apply, makeProject } from './helpers.mjs';
 
 const plugin = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,4 +46,23 @@ test("feature-workflow names no stack and no other author's skill", () => {
   const text = read(plugin, 'skills/feature-workflow/SKILL.md').replaceAll('react-practices', '').replaceAll('electron-app', '');
   for (const word of ['react', 'next\\.?js', 'electron', 'python', 'node', 'playwright-cli', 'frontend-design', 'shadcn', 'vercel-', 'web-design-guidelines', 'agent-browser'])
     assert.doesNotMatch(text, new RegExp(`\\b${word}`, 'i'), word);
+});
+
+test('a skill entry gives its install command and folder in each scope', () => {
+  const entry = { repo: 'wshobson/agents', skill: 'python-code-style' };
+  assert.equal(skillCommand(entry, 'project'), 'npx -y skills@1.8.1 add wshobson/agents --skill python-code-style -a claude-code --copy -y');
+  assert.equal(skillCommand(entry, 'user'), 'npx -y skills@1.8.1 add wshobson/agents --skill python-code-style -a claude-code --copy -y -g');
+  assert.equal(skillDir('x', 'project', '/h'), '.claude/skills/x');
+  assert.equal(skillDir('x', 'user', '/h'), '/h/.claude/skills/x');
+});
+
+test('chosenSkills drops an unmatched when, a skipped name and a duplicate', () => {
+  const entries = [
+    { repo: 'a/b', skill: 'one' },
+    { repo: 'a/b', skill: 'two', when: { files: ['x'] } },
+    { repo: 'a/b', skill: 'three' },
+    { repo: 'a/b', skill: 'one' },
+  ];
+  assert.deepEqual(chosenSkills(entries, () => false, ['three']).map((e) => e.skill), ['one']);
+  assert.deepEqual(chosenSkills(entries, () => true, []).map((e) => e.skill), ['one', 'two', 'three']);
 });

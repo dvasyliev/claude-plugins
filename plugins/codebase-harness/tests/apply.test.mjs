@@ -190,7 +190,7 @@ test('every npx -y in the catalog and the module files names an exact version', 
       assert.match(pkg, pinned, `${file}: args -y ${pkg}`);
     }
   }
-  assert.ok(seen > 10, `only ${seen} npx calls found`);
+  assert.ok(seen > 5, `only ${seen} npx calls found`);
 });
 
 test('the old frontend-harness .gitignore header is replaced in place by the new one', () => {
@@ -256,7 +256,6 @@ test('MCP args the harness added last time are replaced whole, in the harness or
 test('every raw.githubusercontent.com download in the catalog names a tag or commit, not a branch', () => {
   const catalog = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'modules.json'), 'utf8');
   const urls = catalog.match(/https:\/\/raw\.githubusercontent\.com\/[^\s"]+/g) ?? [];
-  assert.ok(urls.length > 0);
   for (const url of urls) assert.doesNotMatch(url.split('/')[5], /^(master|main|HEAD)$/, url);
 });
 
@@ -490,4 +489,33 @@ test('an update removes the old plugin skill copies the project did not edit, an
   assert.equal(existsSync(join(dir, '.claude/skills/feature-workflow')), false);
   assert.equal(existsSync(join(dir, ih)), true);
   assert.ok(r.stdout.includes(`${ih}: no module needs it any more, but the project edited it, so it stays`), r.stdout);
+});
+
+test('no install command in the catalog installs a skill', () => {
+  const catalog = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'modules.json'), 'utf8'));
+  const commands = [];
+  const walk = (v) => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) k === 'install' ? x.forEach((i) => commands.push(i.command)) : walk(x);
+  };
+  walk(catalog.modules);
+  assert.ok(commands.length > 0);
+  for (const c of commands) assert.doesNotMatch(c, /skills@|\.claude\/skills/, c);
+});
+
+test('install-made skill folders are kept and noted', () => {
+  const dir = makeProject({ 'pyproject.toml': '[project]\nname = "app"\nversion = "0.1.0"\n' });
+  assert.equal(apply(dir, { stacks: ['python'], modules: ['core', 'ruff', 'python-practices'] }).status, 0);
+  mkdirSync(join(dir, '.claude/skills/python-code-style'), { recursive: true });
+  writeFileSync(join(dir, '.claude/skills/python-code-style/SKILL.md'), 'x');
+  const r = apply(dir, { modules: ['core', 'ruff'] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(join(dir, '.claude/skills/python-code-style/SKILL.md')), true);
+  assert.ok(r.stdout.includes('.claude/skills/python-code-style: no module needs it here any more; setup asks whether to delete it'), r.stdout);
+});
+
+test('harness.json lists the chosen skills', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  assert.equal(apply(dir, { stacks: ['react'], modules: ['core', 'oxlint', 'react-practices'] }).status, 0);
+  assert.deepEqual(harnessJson(dir).skills, ['vercel-react-best-practices', 'vercel-composition-patterns', 'web-design-guidelines', 'frontend-design']);
 });

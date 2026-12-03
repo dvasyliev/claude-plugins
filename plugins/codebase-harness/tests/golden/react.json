@@ -1,5 +1,5 @@
 {
-  ".claude/harness.json": "9b6c1c3a3d70ccdbf69a966d191c85e84ff56ce7350461e0fb4a9cfd9e60e504",
+  ".claude/harness.json": "3806962b33850a23bc83519f60bf7eed312cb752b5f917125fe05d3e56e6311f",
   ".claude/hooks/check-all.sh": "3fa8b1aa187de6e5f36a4fb025044e0281574ce2f60fee2aade5d9f2244e709d",
   ".claude/hooks/format-lint-file.sh": "fdc22e17fb7234b6201b4df0f97c6e4067b603cec46863f17921899bc3649ba1",
   ".claude/hooks/guard.sh": "6622261ce4d4d2fbb601bb780116900052a4cf8f6fc9f5fb76044df751455b6f",
