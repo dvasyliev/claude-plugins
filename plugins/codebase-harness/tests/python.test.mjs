@@ -177,10 +177,12 @@ test('python-only: pytest, vulture, deptry, jscpd through npx, and the reports',
   assert.equal(command('vulture'), 'uv run vulture app tools --min-confidence 80');
   assert.equal(command('deptry'), 'uv run deptry . --experimental-namespace-package');
   assert.equal(command('pytest'), 'uv run pytest || [ $? -eq 5 ]');
+  assert.equal(checks.find((c) => c.name === 'pytest').turnCommand, 'uv run pytest --testmon || [ $? -eq 5 ]');
   assert.equal(command('test'), undefined);
   assert.deepEqual(reports.map((x) => x.name), ['ruff-strict', 'coverage']);
   for (const f of ['pytest.ini', '.coveragerc', '.claude/rules/tests-python.md']) assert.ok(existsSync(join(dir, f)), f);
   assert.match(readFileSync(join(dir, '.gitignore'), 'utf8'), /^\/\.coverage$/m);
+  assert.match(readFileSync(join(dir, '.gitignore'), 'utf8'), /^\/\.testmondata\*$/m);
   assert.equal(existsSync(join(dir, 'package.json')), false);
 });
 

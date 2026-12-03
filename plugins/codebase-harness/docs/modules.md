@@ -28,7 +28,7 @@ Each module is one tool or one set of rules. Modules are grouped by the stacks t
 
 | Module | What it does for you | Status |
 |---|---|---|
-| `core` | Formats and checks each file Claude edits. Runs all checks before Claude finishes. Blocks risky commands. Keeps `CLAUDE.md` and the rules under 200 lines. Gives Claude a rule for where code goes (the structure rule, by stack), and on JavaScript a rule for reusing helpers, not swallowing errors and retrying in one place. At session start it names a Node version that does not match `.nvmrc` or `.node-version`. | Required |
+| `core` | Formats and checks each file Claude edits. Runs all checks before Claude finishes, and sends Claude back to fix them once for each new set of failing checks. Blocks risky commands. Keeps `CLAUDE.md` and the rules under 200 lines. Gives Claude a rule for where code goes (the structure rule, by stack), and on JavaScript a rule for reusing helpers, not swallowing errors and retrying in one place. At session start it names a Node version that does not match `.nvmrc` or `.node-version`. | Required |
 | `feature-workflow` | Claude works in steps: describe the feature, plan it, write tests first, check it in the browser. Offers a separate worktree when another agent or session works in the repo at the same time, or for an experiment. | Recommended |
 | `context-size` | Warns before every message once the chat is over 200K tokens, so you `/compact` it or start over with `/clear`. | Recommended |
 | `dupes` | Finds copied code in JavaScript, TypeScript and Python files (jscpd). | Recommended |
@@ -39,15 +39,17 @@ Each module is one tool or one set of rules. Modules are grouped by the stacks t
 | `ci` | Runs every check on GitHub (GitHub Actions) on each push to `main` and each pull request, so code pushed without the hooks is checked too. | Recommended |
 | `releases` | Makes a release from your commit messages: raises the version, writes `CHANGELOG.md`, commits and tags `vX.Y.Z`. Runs on a push of the default branch, or only when you run `npm run release` (`node .githooks/release.mjs` without a JavaScript stack). After a release the push stops; push again to send the release commit and tag. `SKIP_RELEASE=1` skips it. Without Conventional Commits every release is a patch. Needs Node, and uv 0.7 or newer for Python. Setup offers it only when the project has no release tool of its own. | Optional |
 | `dependency-updates` | Dependabot opens a pull request each week with new versions of your packages and GitHub Actions. | Optional |
-| `context7` | Lets Claude read the current docs of your libraries, not old ones from memory. | Recommended |
+| `context7` | Lets Claude read the current docs of your libraries, not old ones from memory: the Context7 plugin, installed once on your computer, and a rule for when to use it. | Recommended |
 | `libraries` | One chosen library for each job, so Claude does not add new ones. | Recommended |
 
-With the `feature-workflow` module, your project also gets:
+The plugin brings two skills of its own; the `feature-workflow` module adds the rules that use them:
 
 | Command | What it does |
 |---|---|
-| `/feature-workflow` | Builds a feature step by step: spec, plan, tests first, a check in the browser. Claude uses it on its own for new features. |
-| `/improve-harness` | Finds where the harness let Claude down in this chat (a hook that did not run, a rule it ignored) and fixes what you approve. |
+| `/codebase-harness:feature` | Builds a feature step by step: spec, plan, tests first, a check in the browser. Claude uses it on its own for new features. |
+| `/codebase-harness:self-improve` | Finds where the harness let Claude down in this chat (a hook that did not run, a rule it ignored) and fixes what you approve. |
+
+Some modules also install skills by other authors (such as `python-code-style` or `frontend-design`) and a rule that says when Claude uses each. Setup asks where they go: into the project's `.claude/skills/` (the default; teammates, cloud sessions and CI get them too), or once on this computer into `~/.claude/skills/`, turned off in `~/.claude/settings.json` and on in each project that uses them.
 
 ### JavaScript: React, Next.js and Node
 
@@ -57,7 +59,7 @@ With the `feature-workflow` module, your project also gets:
 | `prettier` | Formats each file Claude edits and checks formatting before Claude finishes. | Required |
 | `oxlint` | Finds code mistakes, bad patterns and accessibility problems. Also stops files from getting too long. Works with TypeScript 7. | Linter (React, Node) |
 | `knip` | Finds files, exports and packages nobody uses. | Recommended |
-| `vitest` | Runs unit tests (Vitest). | Recommended |
+| `vitest` | Runs unit tests (Vitest): at the end of a turn only those the uncommitted changes affect, all of them before a push. | Recommended |
 
 ### Web: React and Next.js
 
@@ -93,7 +95,7 @@ With the `feature-workflow` module, your project also gets:
 | `vulture` | Finds Python code nobody uses. | Recommended |
 | `deptry` | Finds Python packages that are unused, missing, or used but not listed. | Recommended |
 | `import-linter` | Checks the imports: the default contracts from the structure rule (shared never imports a unit, no cycles between units), plus the project's own, as written in `.importlinter` or `[tool.importlinter]` in `pyproject.toml`. Offered when the code has two or more units or packages. | Optional |
-| `pytest` | Runs unit tests (pytest), with coverage and mocked HTTP. | Recommended |
+| `pytest` | Runs unit tests (pytest), with coverage and mocked HTTP: at the end of a turn only those the changed code affects (pytest-testmon), all of them before a push. | Recommended |
 | `python-practices` | Gives Claude guides for Python: patterns to avoid, code style, errors, project structure, retries and tests. Calls to other services get time limits, and retries only inside a service's client. | Recommended |
 
 ### Electron
@@ -105,4 +107,4 @@ For a desktop app in `desktop/`, an npm workspace beside the root project. The h
 | `electron-app` | The build: electron-vite and electron-builder configs, scripts that start Electron (`app:dev`, `app:build`, `app:dist` from the root), a rule for the security settings, IPC and packaging, and the `electron` skill for driving the window. | Required |
 | `electron-tsc` | Checks the types of the desktop app with `tsc -b`, the main process and the window each with its own settings. | Required |
 | `electron-oxlint` | Runs oxlint on the desktop app, whatever the root's linter: React hooks, accessibility, no import cycles, a 400-line file limit, and a window that never imports Node or Electron. | Required |
-| `electron-vitest` | Runs the desktop app's unit tests (Vitest), the main process in Node and the window in jsdom. | Recommended |
+| `electron-vitest` | Runs the desktop app's unit tests (Vitest), the main process in Node and the window in jsdom: at the end of a turn only those the uncommitted changes affect, all of them before a push. | Recommended |

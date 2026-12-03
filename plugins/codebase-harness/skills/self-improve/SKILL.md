@@ -1,9 +1,11 @@
 ---
-name: improve-harness
+name: self-improve
 description: Use at the end of a feature, or when a hook, rule or skill did not work as expected, to find harness problems from this session and fix the ones the user approves.
 ---
 
 # Improve the harness
+
+This skill applies when `feature-workflow` is in the harness modules listed in `.claude/rules/harness.md`; otherwise say so and offer `/codebase-harness:setup`.
 
 <!-- Collect: the agent checks the session against the symptoms file, adds what the user asked to fix, and keeps only the problems that will come back. -->
 

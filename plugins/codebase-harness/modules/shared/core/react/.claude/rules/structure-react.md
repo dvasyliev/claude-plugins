@@ -1,3 +1,8 @@
+---
+paths:
+  - "src/**"
+---
+
 # Structure in React
 
 How `structure.md` applies to a React + Vite project.

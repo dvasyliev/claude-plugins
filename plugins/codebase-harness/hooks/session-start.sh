@@ -22,7 +22,7 @@ $installed && echo "- Dependencies: installed."
 
 # The hooks run their checks on the Node version the project asks for; say which, or warn when it is not installed.
 node_path=$(node --version 2>/dev/null)
-. "$(dirname "$0")/node-version.sh"
+. "$(dirname "$0")/../modules/shared/core/all/.claude/hooks/node-version.sh"
 if [ -n "$node_switched" ]; then
   echo "- Node: the hooks and checks run on $(node --version) from $node_switched; node on PATH is $node_path, so run tools in Bash as PATH=\"$node_switched:\$PATH\" <command>."
 elif [ -n "$node_wanted" ] && [ -n "$node_path" ]; then
@@ -38,6 +38,12 @@ if [ -n "$port" ]; then
   else
     echo "- Dev server: port $port is free."
   fi
+fi
+
+# In `user` scope the harness skills live in ~/.claude/skills: name the ones this machine lacks.
+if [ "$(jq -r '.skillsScope // empty' .claude/harness.json 2>/dev/null)" = user ]; then
+  missing=$(jq -r '.skills[]?' .claude/harness.json | while read -r skill; do [ -d "$HOME/.claude/skills/$skill" ] || echo "$skill"; done | paste -sd, - | sed 's/,/, /g')
+  [ -n "$missing" ] && echo "- WARNING: harness skills missing on this machine: $missing; run /codebase-harness:update."
 fi
 
 # Count uncommitted changes, so Claude does not overwrite them.

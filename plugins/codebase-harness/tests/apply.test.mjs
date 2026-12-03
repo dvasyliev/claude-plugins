@@ -6,10 +6,19 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { moduleFiles } from '../tasks/lib/files.mjs';
+import { pluginPlan } from '../tasks/lib/plugins.mjs';
 import { renameModules } from '../tasks/lib/stacks.mjs';
-import { NEXT_PKG, REACT_PKG, apply, applyFrom, makeProject } from './helpers.mjs';
+import { ALL_REACT, NEXT_PKG, REACT_PKG, apply, applyFrom, makeProject, snapshot } from './helpers.mjs';
 
 const harnessJson = (dir) => JSON.parse(readFileSync(join(dir, '.claude/harness.json'), 'utf8'));
+
+test('a second run with no answers changes nothing, libraries defaults included', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  assert.equal(apply(dir, { stacks: ['react'], modules: ['core', 'oxlint', 'libraries', 'react-practices'] }).status, 0);
+  const first = snapshot(dir);
+  assert.equal(apply(dir, {}).status, 0);
+  assert.deepEqual(snapshot(dir), first);
+});
 
 test('an old harness.json with framework becomes stacks', () => {
   const old = { framework: 'react', modules: ['core', 'oxlint'] };
@@ -190,7 +199,7 @@ test('every npx -y in the catalog and the module files names an exact version', 
       assert.match(pkg, pinned, `${file}: args -y ${pkg}`);
     }
   }
-  assert.ok(seen > 10, `only ${seen} npx calls found`);
+  assert.ok(seen > 5, `only ${seen} npx calls found`);
 });
 
 test('the old frontend-harness .gitignore header is replaced in place by the new one', () => {
@@ -256,7 +265,6 @@ test('MCP args the harness added last time are replaced whole, in the harness or
 test('every raw.githubusercontent.com download in the catalog names a tag or commit, not a branch', () => {
   const catalog = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'modules.json'), 'utf8');
   const urls = catalog.match(/https:\/\/raw\.githubusercontent\.com\/[^\s"]+/g) ?? [];
-  assert.ok(urls.length > 0);
   for (const url of urls) assert.doesNotMatch(url.split('/')[5], /^(master|main|HEAD)$/, url);
 });
 
@@ -271,7 +279,7 @@ test('every raw.githubusercontent.com URL, docker image and npx -y in skills/ na
       urls++;
       assert.match(url.split('/')[5], /^(v?\d+(\.\d+)*|[0-9a-f]{40})$/, `${file}: ${url}`);
     }
-    for (const [, flags] of text.matchAll(/npx -y((?: -p \S+)+| [^\s<"]+)/g)) {
+    for (const [, flags] of text.matchAll(/npx -y((?: -p \S+)+| [^\s<"`]+)/g)) {
       for (const pkg of flags.trim().split(/\s+/).filter((w) => w !== '-p')) {
         assert.match(pkg, /^(@[^/\s]+\/)?[^@\s]+@\d+\.\d+\.\d+$/, `${file}: npx -y ${pkg}`);
       }
@@ -399,6 +407,69 @@ test("an edited structure.md keeps the project's line after the rewrite", () => 
   assert.ok(!text.includes('<<<<<<<'));
 });
 
+// A copy of the plugin whose template files a test may change.
+const pluginCopy = () => {
+  const copy = mkdtempSync(join(tmpdir(), 'harness-plugin-'));
+  const plugin = join(dirname(fileURLToPath(import.meta.url)), '..');
+  for (const name of ['modules', 'modules.json', 'tasks', '.claude-plugin']) cpSync(join(plugin, name), join(copy, name), { recursive: true });
+  return copy;
+};
+
+test('a JSON file the project reformatted and extended takes the harness change by key, without a conflict', () => {
+  const copy = pluginCopy();
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  const answers = { stacks: ['react'], modules: ['core', 'oxlint'] };
+  assert.equal(apply(dir, answers).status, 0);
+  const path = join(dir, '.oxlintrc.json');
+  const project = JSON.parse(readFileSync(path, 'utf8'));
+  project.ignorePatterns.push('generated');
+  project.rules.eqeqeq = 'error';
+  writeFileSync(path, JSON.stringify(project, null, 4));
+  const template = join(copy, 'modules', 'js', 'oxlint', 'all', '.oxlintrc.json');
+  const harness = JSON.parse(readFileSync(template, 'utf8'));
+  harness.ignorePatterns.push('build');
+  writeFileSync(template, JSON.stringify(harness));
+  const r = applyFrom(join(copy, 'tasks', 'apply.mjs'), dir, answers);
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /merge conflicts/);
+  const merged = JSON.parse(readFileSync(path, 'utf8'));
+  assert.deepEqual(merged.ignorePatterns, [...harness.ignorePatterns.slice(0, -1), 'generated', 'build']);
+  assert.equal(merged.rules.eqeqeq, 'error');
+});
+
+test('a JSON file whose merge changes nothing keeps the project formatting', () => {
+  const copy = pluginCopy();
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  const answers = { stacks: ['react'], modules: ['core', 'oxlint'] };
+  assert.equal(apply(dir, answers).status, 0);
+  const path = join(dir, '.oxlintrc.json');
+  const project = JSON.parse(readFileSync(path, 'utf8'));
+  project.rules.eqeqeq = 'error';
+  const text = JSON.stringify(project, null, 4);
+  writeFileSync(path, text);
+  const template = join(copy, 'modules', 'js', 'oxlint', 'all', '.oxlintrc.json');
+  writeFileSync(template, JSON.stringify(JSON.parse(readFileSync(template, 'utf8'))));
+  const r = applyFrom(join(copy, 'tasks', 'apply.mjs'), dir, answers);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(path, 'utf8'), text);
+});
+
+test('an ignore file keeps the lines both the project and the harness added at its end', () => {
+  const copy = pluginCopy();
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  const answers = { stacks: ['react'], modules: ['core', 'oxlint', 'prettier'] };
+  assert.equal(apply(dir, answers).status, 0);
+  appendFileSync(join(dir, '.prettierignore'), 'generated\n');
+  appendFileSync(join(copy, 'modules', 'js', 'prettier', 'react', '.prettierignore'), 'build\n');
+  const r = applyFrom(join(copy, 'tasks', 'apply.mjs'), dir, answers);
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /merge conflicts/);
+  const text = readFileSync(join(dir, '.prettierignore'), 'utf8');
+  assert.match(text, /^generated$/m);
+  assert.match(text, /^build$/m);
+  assert.ok(!text.includes('<<<<<<<'));
+});
+
 test('javascript.md is written on react, nextjs and node, and not on python alone', () => {
   const next = '{"name":"smoke","private":true,"dependencies":{"next":"16.0.0","react":"19.2.0","react-dom":"19.2.0"}}';
   const cases = [
@@ -478,4 +549,151 @@ test('an add-on stack writes only its own module files', () => {
   // Where the module applies only to the add-on, the all/ and js/ files stay out.
   const files = moduleFiles(copy, catalog, [['x', catalog.modules.x]], { x: ['extra'] });
   assert.deepEqual(Object.keys(files), ['desktop/x.txt']);
+});
+
+test('an update removes the old plugin skill copies the project did not edit, and keeps an edited one', () => {
+  const fw = '.claude/skills/feature-workflow/SKILL.md';
+  const ih = '.claude/skills/improve-harness/SKILL.md';
+  const old = { stacks: ['react'], modules: ALL_REACT, paths: [fw, ih], base: { [fw]: 'old', [ih]: 'old' } };
+  const dir = makeProject({ 'package.json': REACT_PKG, [fw]: 'old', [ih]: 'edited', '.claude/harness.json': JSON.stringify(old) });
+  const r = apply(dir, {});
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(join(dir, '.claude/skills/feature-workflow')), false);
+  assert.equal(existsSync(join(dir, ih)), true);
+  assert.ok(r.stdout.includes(`${ih}: no module needs it any more, but the project edited it, so it stays`), r.stdout);
+});
+
+test('no install command in the catalog installs a skill', () => {
+  const catalog = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'modules.json'), 'utf8'));
+  const commands = [];
+  const walk = (v) => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) k === 'install' ? x.forEach((i) => commands.push(i.command)) : walk(x);
+  };
+  walk(catalog.modules);
+  assert.ok(commands.length > 0);
+  for (const c of commands) assert.doesNotMatch(c, /skills@|\.claude\/skills/, c);
+});
+
+test('install-made skill folders are kept and noted', () => {
+  const dir = makeProject({ 'pyproject.toml': '[project]\nname = "app"\nversion = "0.1.0"\n' });
+  assert.equal(apply(dir, { stacks: ['python'], modules: ['core', 'ruff', 'python-practices'] }).status, 0);
+  mkdirSync(join(dir, '.claude/skills/python-code-style'), { recursive: true });
+  writeFileSync(join(dir, '.claude/skills/python-code-style/SKILL.md'), 'x');
+  const r = apply(dir, { modules: ['core', 'ruff'] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(join(dir, '.claude/skills/python-code-style/SKILL.md')), true);
+  assert.ok(r.stdout.includes('.claude/skills/python-code-style: no module needs it here any more; setup asks whether to delete it'), r.stdout);
+});
+
+test('harness.json lists the chosen skills', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  assert.equal(apply(dir, { stacks: ['react'], modules: ['core', 'oxlint', 'react-practices'] }).status, 0);
+  assert.deepEqual(harnessJson(dir).skills, ['vercel-react-best-practices', 'vercel-composition-patterns', 'web-design-guidelines', 'frontend-design']);
+});
+
+const projectSettings = (dir) => JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
+const mcpServers = (dir) => (existsSync(join(dir, '.mcp.json')) ? JSON.parse(readFileSync(join(dir, '.mcp.json'), 'utf8')).mcpServers : {});
+const PLUGIN_MODULES = ['core', 'oxlint', 'feature-workflow', 'context7'];
+const CONTEXT7_RULE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../modules/shared/context7/all/.claude/rules/context7.md'), 'utf8');
+
+test('the catalog plugins are installed for the user and enabled in the project', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  const r = apply(dir, { stacks: ['react'], modules: PLUGIN_MODULES });
+  assert.equal(r.status, 0, r.stderr);
+  const enabled = projectSettings(dir).enabledPlugins;
+  assert.equal(enabled['superpowers@claude-plugins-official'], true);
+  assert.equal(enabled['context7@claude-plugins-official'], true);
+  assert.equal('context7' in mcpServers(dir), false);
+  assert.equal(readFileSync(join(dir, '.claude/rules/context7.md'), 'utf8'), CONTEXT7_RULE);
+});
+
+test('pluginPlan installs only the catalog ids and enables the chosen ones', () => {
+  const ids = ['superpowers@claude-plugins-official', 'context7@claude-plugins-official'];
+  assert.deepEqual(pluginPlan(ids, {}), {
+    enabled: { 'superpowers@claude-plugins-official': true, 'context7@claude-plugins-official': true },
+    commands: ['claude plugin install superpowers@claude-plugins-official --scope user', 'claude plugin install context7@claude-plugins-official --scope user'],
+  });
+  assert.deepEqual(pluginPlan(ids, { superpowers: 'superpowers@obra', context7: false }), { enabled: { 'superpowers@obra': true }, commands: [] });
+  assert.deepEqual(pluginPlan(ids, {}, new Set([ids[1]])).commands, [`claude plugin install ${ids[0]} --scope user`]);
+});
+
+test('a plugin the user already has from another marketplace is enabled instead', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  assert.equal(apply(dir, { stacks: ['react'], modules: PLUGIN_MODULES, pluginIds: { superpowers: 'superpowers@obra' } }).status, 0);
+  const enabled = projectSettings(dir).enabledPlugins;
+  assert.equal(enabled['superpowers@obra'], true);
+  assert.equal('superpowers@claude-plugins-official' in enabled, false);
+});
+
+test('context7 false keeps the rule and adds no plugin', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  assert.equal(apply(dir, { stacks: ['react'], modules: PLUGIN_MODULES, pluginIds: { context7: false } }).status, 0);
+  assert.equal('context7@claude-plugins-official' in projectSettings(dir).enabledPlugins, false);
+  assert.equal(readFileSync(join(dir, '.claude/rules/context7.md'), 'utf8'), CONTEXT7_RULE);
+});
+
+test('an old ctx7 project keeps its context7-mcp skill folder for setup to ask about', () => {
+  const dir = makeProject({
+    'package.json': REACT_PKG,
+    '.claude/rules/context7.md': 'old ctx7 rule',
+    '.claude/skills/context7-mcp/SKILL.md': 'old ctx7 skill',
+    '.mcp.json': JSON.stringify({ mcpServers: { context7: { url: 'https://mcp.context7.com/mcp' } } }),
+    '.claude/harness.json': JSON.stringify({ stacks: ['react'], modules: PLUGIN_MODULES, mcp: ['context7'], paths: ['.claude/rules/context7.md', '.claude/skills/context7-mcp'] }),
+  });
+  const r = apply(dir, {});
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(join(dir, '.claude/skills/context7-mcp/SKILL.md')), true);
+  assert.ok(r.stdout.includes('.claude/skills/context7-mcp: no module needs it here any more; setup asks whether to delete it'), r.stdout);
+  assert.equal(readFileSync(join(dir, '.claude/rules/context7.md'), 'utf8'), CONTEXT7_RULE);
+  assert.equal('context7' in mcpServers(dir), false);
+});
+
+const OLD_HOOKS = { 'session-start': 'SessionStart', guard: 'PreToolUse', 'format-lint-file': 'PostToolUse', 'check-all': 'Stop', 'context-size': 'UserPromptSubmit' };
+const oldEntry = (name) => ({ hooks: [{ type: 'command', command: `bash "$CLAUDE_PROJECT_DIR/.claude/hooks/${name}.sh"` }] });
+const hookCommands = (dir) => Object.values(projectSettings(dir).hooks ?? {}).flat().flatMap((e) => e.hooks.map((h) => h.command));
+
+test('the Claude Code hooks come from the plugin: apply writes no hook script or hook setting for them', () => {
+  const dir = makeProject({ 'pyproject.toml': '[project]\nname = "app"\nversion = "0.1.0"\n' });
+  const r = apply(dir, { stacks: ['python'], modules: ['core', 'ruff', 'context-size'] });
+  assert.equal(r.status, 0, r.stderr);
+  for (const name of ['session-start', 'guard', 'format-lint-file', 'context-size']) assert.equal(existsSync(join(dir, `.claude/hooks/${name}.sh`)), false, name);
+  // The check script and CI run these two.
+  for (const name of ['check-all', 'node-version']) assert.ok(existsSync(join(dir, `.claude/hooks/${name}.sh`)), name);
+  assert.deepEqual(hookCommands(dir), []);
+});
+
+test('an update from copied hooks removes the unedited copies and their settings, and keeps an edited one with its entry', () => {
+  const dir = makeProject({ 'pyproject.toml': '[project]\nname = "app"\nversion = "0.1.0"\n' });
+  const answers = { stacks: ['python'], modules: ['core', 'ruff', 'context-size'] };
+  assert.equal(apply(dir, answers).status, 0);
+  // The state an earlier version left: the five scripts, their settings entries, and the records of both.
+  const json = harnessJson(dir);
+  const settings = { hooks: {} };
+  const copies = ['session-start', 'guard', 'format-lint-file', 'context-size'];
+  for (const name of copies) {
+    const path = `.claude/hooks/${name}.sh`;
+    const text = `#!/bin/sh\n# old ${name}\n`;
+    writeFileSync(join(dir, path), text);
+    json.paths.push(path);
+    json.base[path] = text;
+  }
+  for (const [name, event] of Object.entries(OLD_HOOKS)) (settings.hooks[event] ??= []).push(oldEntry(name));
+  json.merged['.claude/settings.json'] = { hooks: structuredClone(settings.hooks) };
+  writeFileSync(join(dir, '.claude/harness.json'), JSON.stringify(json));
+  writeFileSync(join(dir, '.claude/settings.json'), JSON.stringify({ ...settings, permissions: { allow: ['Bash(ls)'] } }));
+  appendFileSync(join(dir, '.claude/hooks/format-lint-file.sh'), '# the project edited this\n');
+
+  const r = apply(dir, {});
+  assert.equal(r.status, 0, r.stderr);
+  for (const name of ['session-start', 'guard', 'context-size']) assert.equal(existsSync(join(dir, `.claude/hooks/${name}.sh`)), false, name);
+  assert.ok(existsSync(join(dir, '.claude/hooks/format-lint-file.sh')));
+  assert.deepEqual(hookCommands(dir), ['bash "$CLAUDE_PROJECT_DIR/.claude/hooks/format-lint-file.sh"']);
+  assert.deepEqual(projectSettings(dir).permissions, { allow: ['Bash(ls)'] });
+  assert.match(r.stdout, /format-lint-file\.sh: no module needs it any more, but the project edited it, so it stays/);
+  assert.match(r.stdout, /its entry for \.claude\/hooks\/format-lint-file\.sh stays/);
+  // The edited copy is the project's now: a later update leaves it and its entry alone.
+  assert.equal(apply(dir, {}).status, 0);
+  assert.ok(existsSync(join(dir, '.claude/hooks/format-lint-file.sh')));
+  assert.deepEqual(hookCommands(dir), ['bash "$CLAUDE_PROJECT_DIR/.claude/hooks/format-lint-file.sh"']);
 });

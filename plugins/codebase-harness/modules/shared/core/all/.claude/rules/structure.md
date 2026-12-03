@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,py}"
+---
+
 # Structure
 
 Where a new or moved file goes, in any stack. Each stack's `structure-<stack>.md` says what its units and shared folders are. Follow these rules for new and moved files; do not move existing files unless asked.

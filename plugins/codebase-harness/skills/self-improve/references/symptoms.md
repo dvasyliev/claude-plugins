@@ -33,19 +33,19 @@ Each entry: symptom, causes, and a check you can run yourself.
 
 ## A hook does not run
 
-- Script is not executable. Check: `ls -l .claude/hooks/`. Fix: `chmod +x`.
-- Matcher or event is wrong; matchers are case-sensitive. Check: `hooks` in `.claude/settings.json`.
-- Path is relative. Check: the command starts with `"$CLAUDE_PROJECT_DIR"`.
+- The plugin is not enabled in this project, or the project has no `.claude/harness.json` (every plugin hook does nothing then). Check: `/plugin`, `ls .claude/harness.json`.
+- The project registers its own copy in `.claude/settings.json`, so the plugin's hook skips itself. Check: `hooks` in `.claude/settings.json` and `.claude/settings.local.json`.
+- Matcher or event is wrong; matchers are case-sensitive. Check: the plugin's `hooks/hooks.json` (a project's own copy: `hooks` in `.claude/settings.json`).
 
 ## A hook runs but does not block
 
-- Script exits with 1 instead of 2. Check: `echo '<event json>' | .claude/hooks/<name>.sh; echo "exit=$?"`.
+- Script exits with 1 instead of 2. Check: `echo '<event json>' | CLAUDE_PROJECT_DIR="$PWD" bash <plugin>/hooks/run.sh <name>; echo "exit=$?"`.
 - Pattern misses one spelling of the command. Check: pipe the exact command that got through.
 
 ## Lint errors after an edit do not reach Claude
 
-- Hook does not print to stderr and exit 2. Check: `echo '{"tool_input":{"file_path":"<file>"}}' | CLAUDE_PROJECT_DIR="$PWD" .claude/hooks/format-lint-file.sh; echo "exit=$?"`.
-- Hook runs out of time. Check: its `timeout` in `.claude/settings.json`.
+- Hook does not print to stderr and exit 2. Check: `echo '{"tool_input":{"file_path":"<file>"}}' | CLAUDE_PROJECT_DIR="$PWD" bash <plugin>/hooks/run.sh format-lint-file; echo "exit=$?"`.
+- Hook runs out of time. Check: its `timeout` in the plugin's `hooks/hooks.json` (or `.claude/settings.json`).
 
 ## Work finished while checks are red
 

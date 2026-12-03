@@ -31,7 +31,7 @@
   <a href="#contributing"><b>Contributing</b></a>
 </p>
 
-A Claude Code plugin that makes Claude check its own work. After every change it formats and checks the code, and if something is broken, Claude fixes it before it says "done". It works with React, Next.js, Node, Electron and Python, and puts everything into your project's own files, so it works for everyone who clones the project.
+A Claude Code plugin that makes Claude check its own work. After every change it formats and checks the code, and if something is broken, Claude fixes it before it says "done". It works with React, Next.js, Node, Electron and Python, and puts the rules, tool configs and git hooks into your project's own files. The Claude Code hooks come with the plugin, so whoever works on the project with Claude needs it installed (`--scope project` installs it for the whole team).
 
 > [!NOTE]
 > Used **frontend-harness**? It is now codebase-harness: [how to move](docs/migration.md).
@@ -69,7 +69,7 @@ claude plugin marketplace add dvasyliev/claude-plugins
 claude plugin install codebase-harness@dvasyliev --scope local
 ```
 
-Then run `/codebase-harness:setup` in Claude Code. It asks which stacks and [modules](docs/modules.md) you want, adds the files, runs the checks and commits.
+Then run `/codebase-harness:setup` in Claude Code. It asks which stacks and [modules](docs/modules.md) you want, and whether other authors' skills go into the project or once on this computer, then adds the files, runs the checks and commits.
 
 `--scope local` turns it on only for you in this project, `--scope project` for everyone on the project, `--scope user` in all your projects.
 

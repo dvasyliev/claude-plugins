@@ -2,7 +2,9 @@ import { execSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { fail, readJson, write, writeJson } from "./io.mjs";
+import { merge3 } from "./json-merge.mjs";
 
 // Files: modules/<group>/<module>/all/, <language>/ and <stack>/ for each stack the module applies to, each written at
 // the same path in the project (an add-on stack reads only its own <stack>/); a later folder replaces the same path. Two stacks, or two modules, give one path only with the same text.
@@ -35,8 +37,9 @@ export function moduleFiles(root, catalog, modules, stacksOf) {
 // The harness version of a file the skill merges by hand; the skill deletes the folder once merged.
 const mergePath = (path) => join(".claude/harness-merge", path);
 
-// Paths no module needs any more are removed, except a file the project has edited.
+// Paths no module needs any more are removed, except a file the project has edited. Returns the edited ones that stay.
 export function removeStale(previousPaths, paths, base, notes) {
+  const stays = [];
   const edited = (path) => path in base && existsSync(path) && readFileSync(path, "utf8") !== base[path];
   // A folder a removed file leaves empty goes too.
   const prune = (dir) => {
@@ -45,14 +48,31 @@ export function removeStale(previousPaths, paths, base, notes) {
   const lock = readJson("skills-lock.json", null);
   for (const path of previousPaths) {
     if (paths.includes(path)) continue;
-    if (edited(path)) notes.push(`${path}: no module needs it any more, but the project edited it, so it stays`);
-    else rmSync(path, { recursive: true, force: true });
+    // A skill folder an install made (or the user) is not the harness's to delete.
+    if (/^\.claude\/skills\/[^/]+$/.test(path) && !(path in base) && existsSync(path)) {
+      notes.push(`${path}: no module needs it here any more; setup asks whether to delete it`);
+      continue;
+    }
+    if (edited(path)) {
+      notes.push(`${path}: no module needs it any more, but the project edited it, so it stays`);
+      stays.push(path);
+    } else rmSync(path, { recursive: true, force: true });
     delete base[path];
     prune(dirname(path));
     if (lock?.skills && path.startsWith(".claude/skills/")) delete lock.skills[path.slice(".claude/skills/".length)];
   }
   if (lock) writeJson("skills-lock.json", lock);
+  return stays;
 }
+
+// The texts as JSON, or nothing when one is not plain JSON (a config with comments).
+const parseAll = (texts) => {
+  try {
+    return texts.map((t) => JSON.parse(t));
+  } catch {
+    return null;
+  }
+};
 
 // Each file keeps the project's edits: `base` holds what the harness wrote last,
 // and the harness changes since then are merged into the project's version, as git merges branches.
@@ -88,12 +108,24 @@ export function writeFiles(files, base, previousPaths, render, notes) {
     const current = existsSync(path) ? readFileSync(path, "utf8") : next;
     if (current !== next && path in base) {
       if (current !== base[path]) {
-        write(join(tmp, "base"), base[path]);
-        write(join(tmp, "next"), next);
-        try {
-          execSync(`git merge-file -L project -L last-install -L harness "${path}" "${join(tmp, "base")}" "${join(tmp, "next")}"`, { stdio: "ignore" });
-        } catch {
-          notes.push(`${path}: merge conflicts; resolve the <<<<<<< markers`);
+        const json = path.endsWith(".json") && parseAll([base[path], current, next]);
+        if (json) {
+          // By key, so a project that reformatted the file or added its own entries gets no conflict.
+          const conflicts = [];
+          const merged = merge3(...json, conflicts);
+          // Rewritten only when its content changes, so the project's formatting stays.
+          if (!isDeepStrictEqual(merged, json[1])) writeJson(path, merged);
+          for (const key of conflicts) notes.push(`${path}: the project and the harness both changed ${key}; the project's value stays`);
+        } else {
+          write(join(tmp, "base"), base[path]);
+          write(join(tmp, "next"), next);
+          // An ignore file is a list of lines: lines both sides added at one spot all stay.
+          const union = basename(path).endsWith("ignore") ? "--union " : "";
+          try {
+            execSync(`git merge-file ${union}-L project -L last-install -L harness "${path}" "${join(tmp, "base")}" "${join(tmp, "next")}"`, { stdio: "ignore" });
+          } catch {
+            notes.push(`${path}: merge conflicts; resolve the <<<<<<< markers`);
+          }
         }
         base[path] = next;
         continue;

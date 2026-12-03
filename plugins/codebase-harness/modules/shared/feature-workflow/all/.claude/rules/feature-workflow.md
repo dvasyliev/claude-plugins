@@ -2,8 +2,8 @@
 
 ## Features
 
-- For every user-facing feature, use the `feature-workflow` skill before writing any code.
-- After a large change made without that skill (a refactor, the fixes of an audit), invoke the `improve-harness` skill.
+- For every user-facing feature, use the `codebase-harness:feature` skill before writing any code.
+- After a large change made without that skill (a refactor, the fixes of an audit), invoke the `codebase-harness:self-improve` skill.
 
 ## Setup outside the code
 
@@ -22,7 +22,8 @@ Work on `main` by default; no branches or PRs, even when a skill suggests them. 
 
 - `git status` shows changes you did not make (another agent is working on `main`);
 - the user says another session will work in this repo at the same time;
-- the work is an experiment the user may throw away.
+- the work is an experiment the user may throw away;
+- several plans touch disjoint files, to run them at the same time.
 
 Otherwise do not offer one: a small change or a plain plan stays on `main`, however long. Never offer one when the session already works in a worktree. The user may also ask for a worktree at any time.
 

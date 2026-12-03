@@ -84,7 +84,7 @@
   },
   "modules": {
     "core": {
-      "description": "Claude Code hooks, the structure and hooks rules, and the `check` script that runs every check.",
+      "description": "Claude Code hooks, the structure, hooks and skills-and-subagents docs rules, and the `check` script that runs every check.",
       "group": "shared",
       "category": "core",
       "audit": [".claude/rules/structure.md"],
@@ -115,58 +115,6 @@
         "electron": {
           "audit": [".claude/rules/structure-electron.md"],
           "gitignore": ["desktop/out/", "desktop/dist/", "desktop/*.tsbuildinfo"]
-        }
-      },
-      "settings": {
-        "hooks": {
-          "SessionStart": [
-            {
-              "matcher": "startup|resume|clear",
-              "hooks": [
-                {
-                  "type": "command",
-                  "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\""
-                }
-              ]
-            }
-          ],
-          "PreToolUse": [
-            {
-              "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Bash",
-              "hooks": [
-                {
-                  "type": "command",
-                  "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.sh\"",
-                  "statusMessage": "Checking the call"
-                }
-              ]
-            }
-          ],
-          "PostToolUse": [
-            {
-              "matcher": "Edit|Write",
-              "hooks": [
-                {
-                  "type": "command",
-                  "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-lint-file.sh\"",
-                  "timeout": 60,
-                  "statusMessage": "Formatting and linting"
-                }
-              ]
-            }
-          ],
-          "Stop": [
-            {
-              "hooks": [
-                {
-                  "type": "command",
-                  "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-all.sh\"",
-                  "timeout": 600,
-                  "statusMessage": "Running checks"
-                }
-              ]
-            }
-          ]
         }
       }
     },
@@ -218,11 +166,8 @@
             "@types/react",
             "@types/react-dom"
           ],
-          "install": [
-            {
-              "command": "npx -y skills@1.8.1 add vercel-labs/agent-browser --skill electron -a claude-code --copy -y",
-              "creates": [".claude/skills/electron"]
-            }
+          "skills": [
+            { "repo": "vercel-labs/agent-browser", "skill": "electron" }
           ]
         }
       }
@@ -339,44 +284,23 @@
       "devDependencies": ["prettier"]
     },
     "feature-workflow": {
-      "description": "The feature-workflow skill (spec, plan, tests first, browser check, end-to-end tests, improve the harness), the rule for how agents work here (on main, or in a worktree offered when the work calls for one), the rule for carrying out a plan (yourself or with subagents), the superpowers plugin, the improve-harness skill, and .worktreeinclude so a worktree gets the env files.",
+      "description": "The rules that send features through the plugin's feature skill (/codebase-harness:feature: spec, plan, tests first, browser check, end-to-end tests, improve the harness), the rule for how agents work here (on main, or in a worktree offered when the work calls for one), the rule for carrying out a plan (yourself or with subagents), the superpowers plugin, the plugin's self-improve skill (/codebase-harness:self-improve), and .worktreeinclude so a worktree gets the env files.",
       "group": "shared",
       "category": "workflow",
       "recommended": true,
       "settings": {
-        "enabledPlugins": {
-          "superpowers@claude-plugins-official": true
-        },
         "worktree": {
           "baseRef": "head"
         }
       },
       "gitignore": ["/.claude/worktrees/"],
-      "install": [
-        {
-          "command": "claude plugin install superpowers@claude-plugins-official --scope user"
-        }
-      ]
+      "plugins": ["superpowers@claude-plugins-official"]
     },
     "context-size": {
       "description": "Warns before every message once the session is over 200K tokens, so you /compact or start over with /clear.",
       "group": "shared",
       "category": "workflow",
-      "recommended": true,
-      "settings": {
-        "hooks": {
-          "UserPromptSubmit": [
-            {
-              "hooks": [
-                {
-                  "type": "command",
-                  "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-size.sh\""
-                }
-              ]
-            }
-          ]
-        }
-      }
+      "recommended": true
     },
     "eslint": {
       "description": "ESLint with type-aware typescript-eslint rules, strict accessibility rules (jsx-a11y), no import cycles, a 400-line file limit and (on Next) the folder rules from structure-nextjs.md. Needs TypeScript below 6.1.",
@@ -757,7 +681,7 @@
       "devDependencies": ["prettier-plugin-tailwindcss"]
     },
     "vitest": {
-      "description": "Vitest unit tests, run at the end of every turn.",
+      "description": "Vitest unit tests: the affected ones at the end of every turn, all of them before a push.",
       "group": "js",
       "category": "testing",
       "recommended": true,
@@ -769,12 +693,17 @@
         "test": {
           "command": "vitest run --passWithNoTests",
           "description": "all unit tests (Vitest); `npx vitest run <file>` for one"
+        },
+        "test:changed": {
+          "command": "vitest run --changed --passWithNoTests",
+          "description": "only the unit tests the uncommitted changes affect; the Stop hook runs it"
         }
       },
       "checks": [
         {
           "name": "test",
-          "script": "test"
+          "script": "test",
+          "turnScript": "test:changed"
         }
       ],
       "devDependencies": ["vitest"],
@@ -788,7 +717,7 @@
       }
     },
     "electron-vitest": {
-      "description": "Vitest unit tests of the desktop app, the main process in Node and the window in jsdom, run at the end of every turn.",
+      "description": "Vitest unit tests of the desktop app, the main process in Node and the window in jsdom: the affected ones at the end of every turn, all of them before a push.",
       "group": "electron",
       "category": "testing",
       "recommended": true,
@@ -798,12 +727,17 @@
             "test": {
               "command": "vitest run --passWithNoTests",
               "description": "desktop unit tests (Vitest); `npx vitest run <file>` in desktop/ for one"
+            },
+            "test:changed": {
+              "command": "vitest run --changed --passWithNoTests",
+              "description": "only the desktop unit tests the uncommitted changes affect; the Stop hook runs it"
             }
           },
           "checks": [
             {
               "name": "test-desktop",
-              "script": "test"
+              "script": "test",
+              "turnScript": "test:changed"
             }
           ],
           "devDependencies": ["vitest", "jsdom", "@testing-library/react", "@testing-library/dom"]
@@ -811,7 +745,7 @@
       }
     },
     "pytest": {
-      "description": "pytest with coverage and HTTP mocks (responses), run at the end of every turn.",
+      "description": "pytest with coverage and HTTP mocks (responses): the affected tests at the end of every turn, all of them before a push.",
       "group": "python",
       "category": "testing",
       "recommended": true,
@@ -819,12 +753,17 @@
         "pytest": {
           "command": "uv run pytest || [ $? -eq 5 ]",
           "description": "all Python tests (pytest); green with none yet (exit 5, no tests collected)"
+        },
+        "pytest-changed": {
+          "command": "uv run pytest --testmon || [ $? -eq 5 ]",
+          "description": "only the tests the code changed since its last run affects (pytest-testmon); the Stop hook runs it"
         }
       },
       "checks": [
         {
           "name": "pytest",
-          "script": "pytest"
+          "script": "pytest",
+          "turnScript": "pytest-changed"
         }
       ],
       "reports": [
@@ -833,8 +772,8 @@
           "command": "uv run pytest --cov=. --cov-report=term:skip-covered"
         }
       ],
-      "devDependencies": ["pytest", "pytest-cov", "responses"],
-      "gitignore": ["/.coverage"],
+      "devDependencies": ["pytest", "pytest-cov", "pytest-testmon", "responses"],
+      "gitignore": ["/.coverage", "/.testmondata*"],
       "audit": [".claude/rules/tests-python.md"]
     },
     "playwright": {
@@ -858,11 +797,8 @@
       },
       "devDependencies": ["@playwright/test", "@playwright/cli", "@axe-core/playwright"],
       "gitignore": ["/test-results/", "/playwright-report/", "/.playwright-cli/"],
-      "install": [
-        {
-          "command": "npx -y skills@1.8.1 add microsoft/playwright-cli --skill playwright-cli -a claude-code --copy -y",
-          "creates": [".claude/skills/playwright-cli"]
-        }
+      "skills": [
+        { "repo": "microsoft/playwright-cli", "skill": "playwright-cli" }
       ]
     },
     "commitlint": {
@@ -881,11 +817,8 @@
           "devDependencies": ["@commitlint/cli", "@commitlint/config-conventional"]
         }
       },
-      "install": [
-        {
-          "command": "mkdir -p .claude/skills/committing-with-commitlint && curl -fLo .claude/skills/committing-with-commitlint/SKILL.md https://raw.githubusercontent.com/conventional-changelog/commitlint/v21.2.4/skills/committing-with-commitlint/SKILL.md",
-          "creates": [".claude/skills/committing-with-commitlint"]
-        }
+      "skills": [
+        { "repo": "conventional-changelog/commitlint@v21.2.4", "skill": "committing-with-commitlint" }
       ]
     },
     "pre-commit": {
@@ -964,28 +897,12 @@
         ".claude/skills/web-design-guidelines",
         ".claude/rules/external-requests.md"
       ],
-      "install": [
-        {
-          "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill vercel-react-best-practices -a claude-code --copy -y",
-          "creates": [".claude/skills/vercel-react-best-practices"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill vercel-composition-patterns -a claude-code --copy -y",
-          "creates": [".claude/skills/vercel-composition-patterns"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill web-design-guidelines -a claude-code --copy -y",
-          "creates": [".claude/skills/web-design-guidelines"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add anthropics/claude-plugins-official --skill frontend-design -a claude-code --copy -y",
-          "creates": [".claude/skills/frontend-design"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add shadcn/ui --skill shadcn -a claude-code --copy -y",
-          "creates": [".claude/skills/shadcn"],
-          "when": { "files": ["components.json", "desktop/components.json"], "libraries": { "components": "shadcn" } }
-        }
+      "skills": [
+        { "repo": "vercel-labs/agent-skills", "skill": "vercel-react-best-practices" },
+        { "repo": "vercel-labs/agent-skills", "skill": "vercel-composition-patterns" },
+        { "repo": "vercel-labs/agent-skills", "skill": "web-design-guidelines" },
+        { "repo": "anthropics/claude-plugins-official", "skill": "frontend-design" },
+        { "repo": "shadcn/ui", "skill": "shadcn", "when": { "files": ["components.json", "desktop/components.json"], "libraries": { "components": "shadcn" } } }
       ],
       "by": {
         "electron": {
@@ -994,28 +911,12 @@
             ".claude/skills/vercel-composition-patterns",
             ".claude/skills/web-design-guidelines"
           ],
-          "install": [
-            {
-              "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill vercel-react-best-practices -a claude-code --copy -y",
-              "creates": [".claude/skills/vercel-react-best-practices"]
-            },
-            {
-              "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill vercel-composition-patterns -a claude-code --copy -y",
-              "creates": [".claude/skills/vercel-composition-patterns"]
-            },
-            {
-              "command": "npx -y skills@1.8.1 add vercel-labs/agent-skills --skill web-design-guidelines -a claude-code --copy -y",
-              "creates": [".claude/skills/web-design-guidelines"]
-            },
-            {
-              "command": "npx -y skills@1.8.1 add anthropics/claude-plugins-official --skill frontend-design -a claude-code --copy -y",
-              "creates": [".claude/skills/frontend-design"]
-            },
-            {
-              "command": "npx -y skills@1.8.1 add shadcn/ui --skill shadcn -a claude-code --copy -y",
-              "creates": [".claude/skills/shadcn"],
-              "when": { "files": ["components.json", "desktop/components.json"], "libraries": { "components": "shadcn" } }
-            }
+          "skills": [
+            { "repo": "vercel-labs/agent-skills", "skill": "vercel-react-best-practices" },
+            { "repo": "vercel-labs/agent-skills", "skill": "vercel-composition-patterns" },
+            { "repo": "vercel-labs/agent-skills", "skill": "web-design-guidelines" },
+            { "repo": "anthropics/claude-plugins-official", "skill": "frontend-design" },
+            { "repo": "shadcn/ui", "skill": "shadcn", "when": { "files": ["components.json", "desktop/components.json"], "libraries": { "components": "shadcn" } } }
           ]
         }
       }
@@ -1031,19 +932,10 @@
         ".claude/skills/javascript-testing-patterns",
         ".claude/rules/external-requests.md"
       ],
-      "install": [
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill nodejs-backend-patterns -a claude-code --copy -y",
-          "creates": [".claude/skills/nodejs-backend-patterns"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill modern-javascript-patterns -a claude-code --copy -y",
-          "creates": [".claude/skills/modern-javascript-patterns"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill javascript-testing-patterns -a claude-code --copy -y",
-          "creates": [".claude/skills/javascript-testing-patterns"]
-        }
+      "skills": [
+        { "repo": "wshobson/agents", "skill": "nodejs-backend-patterns" },
+        { "repo": "wshobson/agents", "skill": "modern-javascript-patterns" },
+        { "repo": "wshobson/agents", "skill": "javascript-testing-patterns" }
       ]
     },
     "python-practices": {
@@ -1060,45 +952,21 @@
         ".claude/skills/python-testing-patterns",
         ".claude/rules/external-requests-python.md"
       ],
-      "install": [
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill python-anti-patterns -a claude-code --copy -y",
-          "creates": [".claude/skills/python-anti-patterns"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill python-code-style -a claude-code --copy -y",
-          "creates": [".claude/skills/python-code-style"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill python-error-handling -a claude-code --copy -y",
-          "creates": [".claude/skills/python-error-handling"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill python-project-structure -a claude-code --copy -y",
-          "creates": [".claude/skills/python-project-structure"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill python-resilience -a claude-code --copy -y",
-          "creates": [".claude/skills/python-resilience"]
-        },
-        {
-          "command": "npx -y skills@1.8.1 add wshobson/agents --skill python-testing-patterns -a claude-code --copy -y",
-          "creates": [".claude/skills/python-testing-patterns"]
-        }
+      "skills": [
+        { "repo": "wshobson/agents", "skill": "python-anti-patterns" },
+        { "repo": "wshobson/agents", "skill": "python-code-style" },
+        { "repo": "wshobson/agents", "skill": "python-error-handling" },
+        { "repo": "wshobson/agents", "skill": "python-project-structure" },
+        { "repo": "wshobson/agents", "skill": "python-resilience" },
+        { "repo": "wshobson/agents", "skill": "python-testing-patterns" }
       ]
     },
     "context7": {
-      "description": "Context7 MCP server, rule and skill for current library docs.",
+      "description": "Context7 plugin (MCP server for current library docs) and a rule for when to use it.",
       "group": "shared",
       "category": "best-practices",
       "recommended": true,
-      "mcp": ["context7"],
-      "install": [
-        {
-          "command": "npx -y ctx7@0.11.0 setup --claude --project --oauth --mcp -y",
-          "creates": [".claude/rules/context7.md", ".claude/skills/context7-mcp"]
-        }
-      ]
+      "plugins": ["context7@claude-plugins-official"]
     },
     "libraries": {
       "description": "A rule on when to use the platform and when a library, with the library chosen for each job (components, forms, validation, URL state, data and more; on Node: validation, dates, HTTP, retries, HTTP mocks; on Python: HTTP, retries, HTTP mocks, command line, validation).",

@@ -15,6 +15,27 @@ export function merge(target, add, kept = [], at = "") {
   }
   return target;
 }
+// A harness JSON file the project edited: the harness change from `base` to `next` goes onto the project's value.
+// Objects by key, lists of strings by item; any other value whole, and the project's wins when both changed it
+// (its key goes to `conflicts`).
+export function merge3(base, project, next, conflicts = [], at = "") {
+  if (same(project, base)) return structuredClone(next);
+  if (same(next, base) || same(project, next)) return project;
+  if ([base, project, next].every(isObject)) {
+    const out = { ...project };
+    for (const k of new Set([...Object.keys(base), ...Object.keys(next)])) {
+      const v = merge3(base[k], project[k], next[k], conflicts, `${at}${k}.`);
+      if (v === undefined) delete out[k];
+      else out[k] = v;
+    }
+    return out;
+  }
+  const strings = (a) => Array.isArray(a) && a.every((x) => typeof x === "string");
+  if ([base, project, next].every(strings))
+    return [...project.filter((x) => !base.includes(x) || next.includes(x)), ...next.filter((x) => !project.includes(x) && !base.includes(x))];
+  conflicts.push(at.slice(0, -1));
+  return project;
+}
 // What this run adds again (`keep`) stays where it is, so an update does not reorder the file.
 export function unmerge(target, added, keep = {}) {
   for (const [k, v] of Object.entries(added)) {

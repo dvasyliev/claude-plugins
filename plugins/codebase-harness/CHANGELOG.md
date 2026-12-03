@@ -1,5 +1,69 @@
 # Changelog
 
+## 3.2.0 (2026-12-03)
+
+### Features
+
+- rules for running plans faster (7575da3)
+- run all unit tests before a push (0f6c722)
+- run only the affected unit tests on the Stop hook (3598562)
+- block the Stop hook once per set of failing checks (6627966)
+
+### Fixes
+
+- fill the libraries defaults before the skills that need them (c2fc84c)
+- leave the harness's git hooks out of Prettier on Node (fe514a1)
+
+## 3.1.0 (2026-12-03)
+
+### Features
+
+- plans run without stops between them (d4c6928)
+
+### Other
+
+- load the structure and React skills rules only for code files (0814bee)
+
+## 3.0.3 (2026-12-03)
+
+### Fixes
+
+- keep a JSON file's formatting when the merge changes nothing (04bc54c)
+
+## 3.0.2 (2026-12-03)
+
+### Fixes
+
+- merge JSON and ignore files without conflicts on update (ab8797a)
+
+## 3.0.1 (2026-12-03)
+
+### Fixes
+
+- offer to remove a separate Context7 server instead of skipping the plugin (546d05b)
+
+## 3.0.0 (2026-12-03)
+
+### Breaking
+
+- ship feature-workflow and improve-harness in the plugin (b4b09be)
+
+### Features
+
+- add Context7 and Superpowers as user plugins (5a8663e)
+- install other authors' skills once per machine on request (a886c1a)
+- add a skills rule per stack and drop stacks from feature-workflow (2389f39)
+- keep one feature per session in feature-workflow (76788f9)
+
+### Fixes
+
+- turn chosen skills on in the project in both scopes (8878371)
+
+### Other
+
+- rename the plugin's skills to feature and self-improve (1edcc70)
+- list skills as catalog entries instead of install commands (efd7377)
+
 ## 2.6.0 (2026-12-02)
 
 ### Features

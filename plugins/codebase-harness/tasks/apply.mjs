@@ -4,7 +4,8 @@
 // An answer left out keeps its value from the last run (.claude/harness.json).
 import { execSync } from "node:child_process";
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { homedir } from "node:os";
+import { basename, isAbsolute, join, relative } from "node:path";
 import { devPort, loadAnswers, packageManager, sourceDirs } from "./lib/answers.mjs";
 import { chooseModules } from "./lib/choose.mjs";
 import { dependabotConfig } from "./lib/dependabot.mjs";
@@ -14,7 +15,9 @@ import { harnessMd, writeHarnessJson } from "./lib/harness-files.mjs";
 import { installPackages, installPython, runInstalls } from "./lib/install.mjs";
 import { merge, unmerge } from "./lib/json-merge.mjs";
 import { attempt, fail, readJson, write, writeJson } from "./lib/io.mjs";
-import { librariesRule } from "./lib/libraries.mjs";
+import { fillLibraryAnswers, librariesRule } from "./lib/libraries.mjs";
+import { pluginPlan } from "./lib/plugins.mjs";
+import { chosenSkills, ownedSkills, skillCommand, skillDir, userScope } from "./lib/skills.mjs";
 import { checkStacks } from "./lib/stacks.mjs";
 import { checksWithCommands, ensureWorkspacePackage, packageOf, scriptsByPackage } from "./lib/workspace.mjs";
 
@@ -52,18 +55,35 @@ const { modules, stacksOf, perStack, wanted } = chooseModules({ catalog, answers
 const onLanguage = (language) => perStack.filter(([stackId]) => catalog.stacks[stackId].language === language).map(([, result]) => result);
 const collect = (key) => modules.flatMap(([, m]) => m[key] ?? []);
 
+const notes = [];
 const files = moduleFiles(root, catalog, modules, stacksOf);
 // Two files have no source file: the libraries rule comes from the `libraries` answers, and the Dependabot config from the
 // stacks (one file can name only package managers the project has, which per-language files cannot do for JS + Python).
-if (wanted.has("libraries")) files[".claude/rules/libraries.md"] = null;
+if (wanted.has("libraries")) {
+  files[".claude/rules/libraries.md"] = null;
+  fillLibraryAnswers(root, catalog, stackIds, answers, notes);
+}
 if (wanted.has("dependency-updates")) files[".github/dependabot.yml"] = null;
-// An install with `when` runs only when one of its `files` exists or the named `libraries` answer names its value (an
-// answer may be a library the user typed, such as "shadcn/ui").
+// An install or skill with `when` comes only when one of its `files` exists or the named `libraries` answer names its value
+// (an answer may be a library the user typed, such as "shadcn/ui").
 const named = (section, name) => String(answers.libraries[section] ?? "").toLowerCase().includes(name);
-const installs = collect("install").filter(
-  ({ when }) => !when || (when.files ?? []).some((path) => existsSync(path)) || Object.entries(when.libraries ?? {}).some(([section, name]) => named(section, name)),
-);
-const paths = [...new Set([...Object.keys(files), ...installs.flatMap((i) => i.creates ?? [])])];
+const matches = (when) => (when.files ?? []).some((path) => existsSync(path)) || Object.entries(when.libraries ?? {}).some(([section, name]) => named(section, name));
+// Other authors' skills go into the project (`project` scope) or once per machine into ~/.claude/skills (`user`).
+const scope = answers.skillsScope;
+const home = homedir();
+const skills = chosenSkills(collect("skills"), matches, answers.skipSkills);
+// Plugins: installed once for the user, enabled in the project.
+const userPlugins = readJson(join(home, ".claude/plugins/installed_plugins.json"), { plugins: {} }).plugins;
+const installedPlugins = new Set(Object.keys(userPlugins).filter((id) => userPlugins[id].some((p) => p.scope === "user")));
+const plugins = pluginPlan([...new Set(collect("plugins"))], answers.pluginIds, installedPlugins);
+const installs = [
+  ...collect("install").filter(({ when }) => !when || matches(when)),
+  ...plugins.commands.map((command) => ({ command })),
+  ...skills.map((e) => ({ command: skillCommand(e, scope), creates: [skillDir(e.skill, scope, home)] })),
+];
+const paths = [...new Set([...Object.keys(files), ...installs.flatMap((i) => i.creates ?? []).filter((path) => !isAbsolute(path))])];
+// In `user` scope a project copy of a chosen skill stays until setup asks: the personal copy wins over it.
+const projectCopies = scope === "user" ? skills.map((e) => `.claude/skills/${e.skill}`).filter((path) => existsSync(path)) : [];
 
 // What the previous run wrote, so what no module needs any more goes too.
 // A harness.json from before `merged` lists the scripts, plugins and permissions it set instead.
@@ -88,8 +108,19 @@ if (existsSync(legacyBase)) {
   }
 }
 
-const notes = [];
-removeStale(previous.paths, paths, base, notes);
+const stays = removeStale(previous.paths, [...paths, ...projectCopies], base, notes);
+// A hook script the harness no longer brings (it runs from the plugin) but the project edited stays, and so does its entry in
+// .claude/settings.json: the entry is left out of what is taken back. The plugin's hook skips itself while the project registers its own.
+const settingsHooks = previous.merged[".claude/settings.json"]?.hooks;
+for (const [event, entries] of Object.entries(settingsHooks ?? {})) {
+  const mine = (entry) => stays.some((path) => entry.hooks?.some((h) => h.command?.includes(path)));
+  settingsHooks[event] = entries.filter((entry) => !mine(entry));
+  for (const path of stays) if (entries.some((e) => e.hooks?.some((h) => h.command?.includes(path)))) notes.push(`.claude/settings.json: its entry for ${path} stays, and that hook runs from the project, not from the plugin`);
+}
+for (const path of projectCopies) notes.push(`${path}: the copy in ~/.claude/skills wins; setup asks whether to delete this one`);
+if (scope === "user") userScope({ skills: skills.map((e) => e.skill), known: old.skillsScope === "user" ? (old.skills ?? []) : [], home, notes });
+else if (old.skillsScope === "user" && ownedSkills(home).length)
+  notes.push(`machine skills the harness owns: ${ownedSkills(home).join(", ")}; setup offers to remove them`);
 writeFiles(files, base, previous.paths, (path) => (path === ".github/dependabot.yml" ? dependabotConfig(catalog, stackIds) : librariesRule(root, catalog, stackIds, answers, notes)), notes);
 
 // Scripts: one a module brings on a `js` stack goes into its package's package.json (the root's, or an add-on stack's
@@ -109,7 +140,10 @@ const merged = {
     "package.json": { scripts: commandsOf(byPackage["."]), ...(workspaces.length && { workspaces }) },
   }),
   ...Object.fromEntries(workspaces.map((dir) => [`${dir}/package.json`, { scripts: commandsOf(byPackage[dir]) }])),
-  ".claude/settings.json": modules.reduce((settings, [, m]) => merge(settings, m.settings ?? {}), {}),
+  ".claude/settings.json": merge(
+    modules.reduce((settings, [, m]) => merge(settings, m.settings ?? {}), {}),
+    { ...(Object.keys(plugins.enabled).length && { enabledPlugins: plugins.enabled }), ...(skills.length && { skillOverrides: Object.fromEntries(skills.map((e) => [e.skill, "on"])) }) },
+  ),
   ".mcp.json": { mcpServers: Object.assign({}, ...modules.map(([, m]) => m.mcpServers ?? {})) },
 };
 // A file the previous run merged into and this one does not (an add-on stack's workspace that went) is only taken back.
@@ -152,6 +186,10 @@ writeHarnessJson({
   stacks: stackIds,
   srcDirs,
   modules: modules.map(([id]) => id),
+  skills: skills.map((e) => e.skill),
+  skillsScope: scope,
+  skipSkills: answers.skipSkills,
+  pluginIds: answers.pluginIds,
   skipChecks: [...skip],
   docsLanguage: answers.docsLanguage,
   libraries: answers.libraries,
