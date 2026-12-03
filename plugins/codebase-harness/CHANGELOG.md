@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.1.0 (2026-12-03)
+
+### Features
+
+- plans run without stops between them (d4c6928)
+
+### Other
+
+- load the structure and React skills rules only for code files (0814bee)
+
 ## 3.0.3 (2026-12-03)
 
 ### Fixes
