@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.3 (2026-12-03)
+
+### Fixes
+
+- keep a JSON file's formatting when the merge changes nothing (04bc54c)
+
 ## 3.0.2 (2026-12-03)
 
 ### Fixes
