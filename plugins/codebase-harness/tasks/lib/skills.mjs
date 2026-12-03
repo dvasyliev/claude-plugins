@@ -17,8 +17,8 @@ export function chosenSkills(entries, matches, skip) {
 
 // `user` scope, before the installs: a skill missing from ~/.claude/skills becomes the harness's (listed in
 // ~/.claude/codebase-harness/skills.json) and is turned off for every project, unless the user already set its key.
-// A skill the user installed is left as it is. The user's files are written only when something changes.
-export function userScope({ skills, home, notes }) {
+// A skill the user installed is left as it is, and noted only on the run that chose it (`known`: the skills the last run chose). The user's files are written only when something changes.
+export function userScope({ skills, known = [], home, notes }) {
   const ownedPath = join(home, ".claude/codebase-harness/skills.json");
   const settingsPath = join(home, ".claude/settings.json");
   const before = readJson(ownedPath, { owned: [] }).owned;
@@ -27,7 +27,7 @@ export function userScope({ skills, home, notes }) {
   let changed = false;
   for (const skill of skills) {
     if (existsSync(join(home, ".claude/skills", skill))) {
-      if (!owned.has(skill)) notes.push(`${skill}: you installed it in ~/.claude/skills; the harness uses your copy`);
+      if (!owned.has(skill) && !known.includes(skill)) notes.push(`${skill}: you installed it in ~/.claude/skills; the harness uses your copy`);
       continue;
     }
     owned.add(skill);

@@ -69,7 +69,9 @@ const scope = answers.skillsScope;
 const home = homedir();
 const skills = chosenSkills(collect("skills"), matches, answers.skipSkills);
 // Plugins: installed once for the user, enabled in the project.
-const plugins = pluginPlan([...new Set(collect("plugins"))], answers.pluginIds);
+const userPlugins = readJson(join(home, ".claude/plugins/installed_plugins.json"), { plugins: {} }).plugins;
+const installedPlugins = new Set(Object.keys(userPlugins).filter((id) => userPlugins[id].some((p) => p.scope === "user")));
+const plugins = pluginPlan([...new Set(collect("plugins"))], answers.pluginIds, installedPlugins);
 const installs = [
   ...collect("install").filter(({ when }) => !when || matches(when)),
   ...plugins.commands.map((command) => ({ command })),
@@ -105,7 +107,7 @@ if (existsSync(legacyBase)) {
 const notes = [];
 removeStale(previous.paths, [...paths, ...projectCopies], base, notes);
 for (const path of projectCopies) notes.push(`${path}: the copy in ~/.claude/skills wins; setup asks whether to delete this one`);
-if (scope === "user") userScope({ skills: skills.map((e) => e.skill), home, notes });
+if (scope === "user") userScope({ skills: skills.map((e) => e.skill), known: old.skillsScope === "user" ? (old.skills ?? []) : [], home, notes });
 else if (old.skillsScope === "user" && ownedSkills(home).length)
   notes.push(`machine skills the harness owns: ${ownedSkills(home).join(", ")}; setup offers to remove them`);
 writeFiles(files, base, previous.paths, (path) => (path === ".github/dependabot.yml" ? dependabotConfig(catalog, stackIds) : librariesRule(root, catalog, stackIds, answers, notes)), notes);

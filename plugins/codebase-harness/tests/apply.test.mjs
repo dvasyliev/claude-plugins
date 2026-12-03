@@ -399,6 +399,52 @@ test("an edited structure.md keeps the project's line after the rewrite", () => 
   assert.ok(!text.includes('<<<<<<<'));
 });
 
+// A copy of the plugin whose template files a test may change.
+const pluginCopy = () => {
+  const copy = mkdtempSync(join(tmpdir(), 'harness-plugin-'));
+  const plugin = join(dirname(fileURLToPath(import.meta.url)), '..');
+  for (const name of ['modules', 'modules.json', 'tasks', '.claude-plugin']) cpSync(join(plugin, name), join(copy, name), { recursive: true });
+  return copy;
+};
+
+test('a JSON file the project reformatted and extended takes the harness change by key, without a conflict', () => {
+  const copy = pluginCopy();
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  const answers = { stacks: ['react'], modules: ['core', 'oxlint'] };
+  assert.equal(apply(dir, answers).status, 0);
+  const path = join(dir, '.oxlintrc.json');
+  const project = JSON.parse(readFileSync(path, 'utf8'));
+  project.ignorePatterns.push('generated');
+  project.rules.eqeqeq = 'error';
+  writeFileSync(path, JSON.stringify(project, null, 4));
+  const template = join(copy, 'modules', 'js', 'oxlint', 'all', '.oxlintrc.json');
+  const harness = JSON.parse(readFileSync(template, 'utf8'));
+  harness.ignorePatterns.push('build');
+  writeFileSync(template, JSON.stringify(harness));
+  const r = applyFrom(join(copy, 'tasks', 'apply.mjs'), dir, answers);
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /merge conflicts/);
+  const merged = JSON.parse(readFileSync(path, 'utf8'));
+  assert.deepEqual(merged.ignorePatterns, [...harness.ignorePatterns.slice(0, -1), 'generated', 'build']);
+  assert.equal(merged.rules.eqeqeq, 'error');
+});
+
+test('an ignore file keeps the lines both the project and the harness added at its end', () => {
+  const copy = pluginCopy();
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  const answers = { stacks: ['react'], modules: ['core', 'oxlint', 'prettier'] };
+  assert.equal(apply(dir, answers).status, 0);
+  appendFileSync(join(dir, '.prettierignore'), 'generated\n');
+  appendFileSync(join(copy, 'modules', 'js', 'prettier', 'react', '.prettierignore'), 'build\n');
+  const r = applyFrom(join(copy, 'tasks', 'apply.mjs'), dir, answers);
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /merge conflicts/);
+  const text = readFileSync(join(dir, '.prettierignore'), 'utf8');
+  assert.match(text, /^generated$/m);
+  assert.match(text, /^build$/m);
+  assert.ok(!text.includes('<<<<<<<'));
+});
+
 test('javascript.md is written on react, nextjs and node, and not on python alone', () => {
   const next = '{"name":"smoke","private":true,"dependencies":{"next":"16.0.0","react":"19.2.0","react-dom":"19.2.0"}}';
   const cases = [
@@ -544,6 +590,7 @@ test('pluginPlan installs only the catalog ids and enables the chosen ones', () 
     commands: ['claude plugin install superpowers@claude-plugins-official --scope user', 'claude plugin install context7@claude-plugins-official --scope user'],
   });
   assert.deepEqual(pluginPlan(ids, { superpowers: 'superpowers@obra', context7: false }), { enabled: { 'superpowers@obra': true }, commands: [] });
+  assert.deepEqual(pluginPlan(ids, {}, new Set([ids[1]])).commands, [`claude plugin install ${ids[0]} --scope user`]);
 });
 
 test('a plugin the user already has from another marketplace is enabled instead', () => {

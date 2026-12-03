@@ -115,9 +115,12 @@ test("user scope keeps the user's settings", () => {
 test('user scope is idempotent', () => {
   const home = tmpHome({ '.claude/skills/python-resilience/SKILL.md': 'mine' });
   const dir = makeProject({ 'pyproject.toml': PYPROJECT });
-  const state = (r) => [r.stdout, owned(home), readFileSync(join(home, '.claude/settings.json'), 'utf8'), readFileSync(join(dir, '.claude/settings.json'), 'utf8')];
-  const first = state(apply(dir, PY_USER, { HOME: home }));
-  assert.deepEqual(state(apply(dir, PY_USER, { HOME: home })), first);
+  const state = () => [owned(home), readFileSync(join(home, '.claude/settings.json'), 'utf8'), readFileSync(join(dir, '.claude/settings.json'), 'utf8')];
+  assert.match(apply(dir, PY_USER, { HOME: home }).stdout, /python-resilience: you installed it/);
+  const first = state();
+  const r = apply(dir, PY_USER, { HOME: home });
+  assert.deepEqual(state(), first);
+  assert.doesNotMatch(r.stdout, /you installed it/, 'the note comes once, on the run that chose the skill');
 });
 
 test('user scope skips a skill whose when does not match', () => {

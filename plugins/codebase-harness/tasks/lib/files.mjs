@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { fail, readJson, write, writeJson } from "./io.mjs";
+import { merge3 } from "./json-merge.mjs";
 
 // Files: modules/<group>/<module>/all/, <language>/ and <stack>/ for each stack the module applies to, each written at
 // the same path in the project (an add-on stack reads only its own <stack>/); a later folder replaces the same path. Two stacks, or two modules, give one path only with the same text.
@@ -59,6 +60,15 @@ export function removeStale(previousPaths, paths, base, notes) {
   if (lock) writeJson("skills-lock.json", lock);
 }
 
+// The texts as JSON, or nothing when one is not plain JSON (a config with comments).
+const parseAll = (texts) => {
+  try {
+    return texts.map((t) => JSON.parse(t));
+  } catch {
+    return null;
+  }
+};
+
 // Each file keeps the project's edits: `base` holds what the harness wrote last,
 // and the harness changes since then are merged into the project's version, as git merges branches.
 // `render(path)` gives the text of a file with no source file.
@@ -93,12 +103,22 @@ export function writeFiles(files, base, previousPaths, render, notes) {
     const current = existsSync(path) ? readFileSync(path, "utf8") : next;
     if (current !== next && path in base) {
       if (current !== base[path]) {
-        write(join(tmp, "base"), base[path]);
-        write(join(tmp, "next"), next);
-        try {
-          execSync(`git merge-file -L project -L last-install -L harness "${path}" "${join(tmp, "base")}" "${join(tmp, "next")}"`, { stdio: "ignore" });
-        } catch {
-          notes.push(`${path}: merge conflicts; resolve the <<<<<<< markers`);
+        const json = path.endsWith(".json") && parseAll([base[path], current, next]);
+        if (json) {
+          // By key, so a project that reformatted the file or added its own entries gets no conflict.
+          const conflicts = [];
+          writeJson(path, merge3(...json, conflicts));
+          for (const key of conflicts) notes.push(`${path}: the project and the harness both changed ${key}; the project's value stays`);
+        } else {
+          write(join(tmp, "base"), base[path]);
+          write(join(tmp, "next"), next);
+          // An ignore file is a list of lines: lines both sides added at one spot all stay.
+          const union = basename(path).endsWith("ignore") ? "--union " : "";
+          try {
+            execSync(`git merge-file ${union}-L project -L last-install -L harness "${path}" "${join(tmp, "base")}" "${join(tmp, "next")}"`, { stdio: "ignore" });
+          } catch {
+            notes.push(`${path}: merge conflicts; resolve the <<<<<<< markers`);
+          }
         }
         base[path] = next;
         continue;

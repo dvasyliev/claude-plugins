@@ -36,7 +36,7 @@ tasks/lib/                                 the parts apply.mjs runs, one job per
 
 | Path | Purpose |
 |---|---|
-| module files | Merged with the project's edits (`git merge-file` against `base` in `.claude/harness.json`). A file the project already had, or has under another extension, is left for the skill to merge (its harness version in `.claude/harness-merge/`). |
+| module files | Merged with the project's edits against `base` in `.claude/harness.json`: JSON by key (`merge3`), ignore files with `git merge-file --union`, the rest with `git merge-file`. A file the project already had, or has under another extension, is left for the skill to merge (its harness version in `.claude/harness-merge/`). |
 | `package.json`, `.claude/settings.json`, `.mcp.json` | The modules' keys are merged in and taken back when their module goes; a value the project set differently stays. |
 | `.gitignore` | The modules' `gitignore` lines, in one block under a harness comment (the file is created if missing). A line the project already has is not added again; only the lines the harness added go when their module goes. |
 | `.claude/harness.json` | Answers, version, the checks the hooks run, what this run wrote, and `base`: the text of each file the harness wrote last, the base for the next merge. |
