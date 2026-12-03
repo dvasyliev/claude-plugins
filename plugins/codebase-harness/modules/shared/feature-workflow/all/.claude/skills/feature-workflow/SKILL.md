@@ -9,6 +9,10 @@ Go through the steps below in order.
 
 A step or sentence marked with a module (such as "With `playwright`") applies only when that module is in the harness modules listed in `.claude/rules/harness.md`; skip it otherwise.
 
+## One feature per session
+
+Every turn re-reads the whole conversation, so a feature built after another one pays for everything the first one read. When this conversation already built another feature, ask before the spec with `AskUserQuestion`: "New session" (recommended: `/clear`, then the same request) or "Continue here". On "New session", stop and wait.
+
 ## Spec
 
 Start from the feature's spec in `docs/superpowers/specs/`, if it has one. Note what existing code is reused and what the feature replaces.
@@ -76,3 +80,7 @@ While working, run only the feature's own spec files (`npx playwright test tests
 ## Improve the harness
 
 Invoke the `improve-harness` skill.
+
+## Finish
+
+End your last message with one line: start the next feature or task in a new session (`/clear`). The spec and plan stay in `docs/superpowers/`, so nothing is lost.
