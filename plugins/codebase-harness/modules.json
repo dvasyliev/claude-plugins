@@ -339,7 +339,7 @@
       "devDependencies": ["prettier"]
     },
     "feature-workflow": {
-      "description": "The feature-workflow skill (spec, plan, tests first, browser check, end-to-end tests, improve the harness), the rule for how agents work here (on main, or in a worktree offered when the work calls for one), the rule for carrying out a plan (yourself or with subagents), the superpowers plugin, the improve-harness skill, and .worktreeinclude so a worktree gets the env files.",
+      "description": "The rules that send features through the plugin's feature-workflow skill (/codebase-harness:feature-workflow: spec, plan, tests first, browser check, end-to-end tests, improve the harness), the rule for how agents work here (on main, or in a worktree offered when the work calls for one), the rule for carrying out a plan (yourself or with subagents), the superpowers plugin, the plugin's improve-harness skill (/codebase-harness:improve-harness), and .worktreeinclude so a worktree gets the env files.",
       "group": "shared",
       "category": "workflow",
       "recommended": true,

@@ -7,7 +7,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { moduleFiles } from '../tasks/lib/files.mjs';
 import { renameModules } from '../tasks/lib/stacks.mjs';
-import { NEXT_PKG, REACT_PKG, apply, applyFrom, makeProject } from './helpers.mjs';
+import { ALL_REACT, NEXT_PKG, REACT_PKG, apply, applyFrom, makeProject } from './helpers.mjs';
 
 const harnessJson = (dir) => JSON.parse(readFileSync(join(dir, '.claude/harness.json'), 'utf8'));
 
@@ -271,7 +271,7 @@ test('every raw.githubusercontent.com URL, docker image and npx -y in skills/ na
       urls++;
       assert.match(url.split('/')[5], /^(v?\d+(\.\d+)*|[0-9a-f]{40})$/, `${file}: ${url}`);
     }
-    for (const [, flags] of text.matchAll(/npx -y((?: -p \S+)+| [^\s<"]+)/g)) {
+    for (const [, flags] of text.matchAll(/npx -y((?: -p \S+)+| [^\s<"`]+)/g)) {
       for (const pkg of flags.trim().split(/\s+/).filter((w) => w !== '-p')) {
         assert.match(pkg, /^(@[^/\s]+\/)?[^@\s]+@\d+\.\d+\.\d+$/, `${file}: npx -y ${pkg}`);
       }
@@ -478,4 +478,16 @@ test('an add-on stack writes only its own module files', () => {
   // Where the module applies only to the add-on, the all/ and js/ files stay out.
   const files = moduleFiles(copy, catalog, [['x', catalog.modules.x]], { x: ['extra'] });
   assert.deepEqual(Object.keys(files), ['desktop/x.txt']);
+});
+
+test('an update removes the old plugin skill copies the project did not edit, and keeps an edited one', () => {
+  const fw = '.claude/skills/feature-workflow/SKILL.md';
+  const ih = '.claude/skills/improve-harness/SKILL.md';
+  const old = { stacks: ['react'], modules: ALL_REACT, paths: [fw, ih], base: { [fw]: 'old', [ih]: 'old' } };
+  const dir = makeProject({ 'package.json': REACT_PKG, [fw]: 'old', [ih]: 'edited', '.claude/harness.json': JSON.stringify(old) });
+  const r = apply(dir, {});
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(join(dir, '.claude/skills/feature-workflow')), false);
+  assert.equal(existsSync(join(dir, ih)), true);
+  assert.ok(r.stdout.includes(`${ih}: no module needs it any more, but the project edited it, so it stays`), r.stdout);
 });

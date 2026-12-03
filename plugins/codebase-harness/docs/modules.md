@@ -42,12 +42,12 @@ Each module is one tool or one set of rules. Modules are grouped by the stacks t
 | `context7` | Lets Claude read the current docs of your libraries, not old ones from memory. | Recommended |
 | `libraries` | One chosen library for each job, so Claude does not add new ones. | Recommended |
 
-With the `feature-workflow` module, your project also gets:
+The plugin brings two skills of its own; the `feature-workflow` module adds the rules that use them:
 
 | Command | What it does |
 |---|---|
-| `/feature-workflow` | Builds a feature step by step: spec, plan, tests first, a check in the browser. Claude uses it on its own for new features. |
-| `/improve-harness` | Finds where the harness let Claude down in this chat (a hook that did not run, a rule it ignored) and fixes what you approve. |
+| `/codebase-harness:feature-workflow` | Builds a feature step by step: spec, plan, tests first, a check in the browser. Claude uses it on its own for new features. |
+| `/codebase-harness:improve-harness` | Finds where the harness let Claude down in this chat (a hook that did not run, a rule it ignored) and fixes what you approve. |
 
 ### JavaScript: React, Next.js and Node
 

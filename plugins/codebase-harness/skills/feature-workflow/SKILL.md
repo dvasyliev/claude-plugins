@@ -5,6 +5,8 @@ description: Use when building any user-facing feature, from the request to the 
 
 # Building a feature
 
+This skill applies when `feature-workflow` is in the harness modules listed in `.claude/rules/harness.md`; otherwise say so and offer `/codebase-harness:setup`.
+
 Go through the steps below in order.
 
 A step or sentence marked with a module (such as "With `playwright`") applies only when that module is in the harness modules listed in `.claude/rules/harness.md`; skip it otherwise.
@@ -79,7 +81,7 @@ While working, run only the feature's own spec files (`npx playwright test tests
 
 ## Improve the harness
 
-Invoke the `improve-harness` skill.
+Invoke the `codebase-harness:improve-harness` skill.
 
 ## Finish
 
