@@ -227,3 +227,13 @@ test('guard.sh blocks force push, skipped git hooks and secret env files, and le
     { command: 'cat src/.envrc foo.env' },
   ]) assert.equal(guard(allowed), 0, JSON.stringify(allowed));
 });
+
+test('session-start.sh names harness skills missing on this machine in user scope only', () => {
+  const home = mkdtempSync(join(tmpdir(), 'harness-home-'));
+  mkdirSync(join(home, '.claude/skills/a'), { recursive: true });
+  let r = run(project({ skillsScope: 'user', skills: ['a', 'b', 'c'] }), 'session-start.sh', [], '', { HOME: home });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /- WARNING: harness skills missing on this machine: b, c; run \/codebase-harness:update\./);
+  r = run(project({ skillsScope: 'project', skills: ['a', 'b'] }), 'session-start.sh', [], '', { HOME: home });
+  assert.doesNotMatch(r.stdout, /missing on this machine/);
+});

@@ -1,7 +1,8 @@
 // Other authors' skills: the skills rule each stack gets, and feature-workflow naming none of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chosenSkills, skillCommand, skillDir } from '../tasks/lib/skills.mjs';
@@ -65,4 +66,109 @@ test('chosenSkills drops an unmatched when, a skipped name and a duplicate', () 
   ];
   assert.deepEqual(chosenSkills(entries, () => false, ['three']).map((e) => e.skill), ['one']);
   assert.deepEqual(chosenSkills(entries, () => true, []).map((e) => e.skill), ['one', 'two', 'three']);
+});
+
+const PY_SKILLS = ['python-anti-patterns', 'python-code-style', 'python-error-handling', 'python-project-structure', 'python-resilience', 'python-testing-patterns'];
+const PY_USER = { stacks: ['python'], modules: ['core', 'ruff', 'python-practices'], skillsScope: 'user' };
+const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
+const tmpHome = (files = {}) => {
+  const home = mkdtempSync(join(tmpdir(), 'harness-home-'));
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(home, path)), { recursive: true });
+    writeFileSync(join(home, path), text);
+  }
+  return home;
+};
+const owned = (home) => json(join(home, '.claude/codebase-harness/skills.json')).owned;
+const overrides = (path) => (existsSync(path) ? json(path).skillOverrides : undefined);
+
+test('user scope owns new skills and turns them off for the user, on for the project', () => {
+  const home = tmpHome();
+  const dir = makeProject({ 'pyproject.toml': PYPROJECT });
+  const r = apply(dir, PY_USER, { HOME: home });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(owned(home), [...PY_SKILLS].sort());
+  assert.deepEqual(overrides(join(home, '.claude/settings.json')), Object.fromEntries(PY_SKILLS.map((s) => [s, 'off'])));
+  assert.deepEqual(overrides(join(dir, '.claude/settings.json')), Object.fromEntries(PY_SKILLS.map((s) => [s, 'on'])));
+  assert.equal(existsSync(join(dir, '.claude/skills')), false);
+  const harness = json(join(dir, '.claude/harness.json'));
+  assert.equal(harness.skillsScope, 'user');
+  assert.ok(!harness.paths.some((p) => p.includes('.claude/skills/') || p.startsWith(home)), harness.paths.join('\n'));
+});
+
+test("user scope keeps the user's settings", () => {
+  const home = tmpHome({
+    '.claude/settings.json': JSON.stringify({ model: 'opus', skillOverrides: { 'python-code-style': 'name-only' } }),
+    '.claude/skills/python-resilience/SKILL.md': 'mine',
+  });
+  const dir = makeProject({ 'pyproject.toml': PYPROJECT });
+  const r = apply(dir, PY_USER, { HOME: home });
+  assert.equal(r.status, 0, r.stderr);
+  const settings = json(join(home, '.claude/settings.json'));
+  assert.equal(settings.model, 'opus');
+  assert.equal(settings.skillOverrides['python-code-style'], 'name-only');
+  assert.equal('python-resilience' in settings.skillOverrides, false);
+  assert.equal(owned(home).includes('python-resilience'), false);
+  assert.ok(r.stdout.includes('python-resilience: you installed it in ~/.claude/skills; the harness uses your copy'), r.stdout);
+});
+
+test('user scope is idempotent', () => {
+  const home = tmpHome({ '.claude/skills/python-resilience/SKILL.md': 'mine' });
+  const dir = makeProject({ 'pyproject.toml': PYPROJECT });
+  const state = (r) => [r.stdout, owned(home), readFileSync(join(home, '.claude/settings.json'), 'utf8'), readFileSync(join(dir, '.claude/settings.json'), 'utf8')];
+  const first = state(apply(dir, PY_USER, { HOME: home }));
+  assert.deepEqual(state(apply(dir, PY_USER, { HOME: home })), first);
+});
+
+test('user scope skips a skill whose when does not match', () => {
+  const home = tmpHome();
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  const r = apply(dir, { stacks: ['react'], modules: ['core', 'oxlint', 'react-practices'], skillsScope: 'user' }, { HOME: home });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(owned(home).includes('shadcn'), false);
+  assert.equal('shadcn' in overrides(join(home, '.claude/settings.json')), false);
+  assert.equal('shadcn' in overrides(join(dir, '.claude/settings.json')), false);
+  assert.ok(owned(home).includes('frontend-design'));
+});
+
+test("switching back to project scope takes the on lines back and keeps the project's own", () => {
+  const home = tmpHome();
+  const dir = makeProject({ 'pyproject.toml': PYPROJECT, '.claude/settings.json': JSON.stringify({ skillOverrides: { mine: 'off' } }) });
+  assert.equal(apply(dir, PY_USER, { HOME: home }).status, 0);
+  const homeSettings = readFileSync(join(home, '.claude/settings.json'), 'utf8');
+  const r = apply(dir, { skillsScope: 'project' }, { HOME: home });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(overrides(join(dir, '.claude/settings.json')), { mine: 'off' });
+  assert.equal(readFileSync(join(home, '.claude/settings.json'), 'utf8'), homeSettings);
+  assert.deepEqual(owned(home), [...PY_SKILLS].sort());
+  assert.ok(r.stdout.includes(`machine skills the harness owns: ${[...PY_SKILLS].sort().join(', ')}; setup offers to remove them`), r.stdout);
+});
+
+test('a project copy of a chosen skill is noted once in user scope', () => {
+  const home = tmpHome();
+  const dir = makeProject({ 'pyproject.toml': PYPROJECT });
+  assert.equal(apply(dir, { stacks: ['python'], modules: ['core', 'ruff', 'python-practices'] }, { HOME: home }).status, 0);
+  mkdirSync(join(dir, '.claude/skills/python-code-style'), { recursive: true });
+  writeFileSync(join(dir, '.claude/skills/python-code-style/SKILL.md'), 'x');
+  const r = apply(dir, { skillsScope: 'user' }, { HOME: home });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes('.claude/skills/python-code-style: the copy in ~/.claude/skills wins; setup asks whether to delete this one'), r.stdout);
+  assert.doesNotMatch(r.stdout, /python-code-style: no module needs it/);
+  assert.equal(existsSync(join(dir, '.claude/skills/python-code-style/SKILL.md')), true);
+});
+
+test('skipSkills leaves a skill out in both scopes', () => {
+  for (const skillsScope of ['project', 'user']) {
+    const home = tmpHome();
+    const dir = makeProject({ 'pyproject.toml': PYPROJECT });
+    const r = apply(dir, { ...PY_USER, skillsScope, skipSkills: ['python-resilience'] }, { HOME: home });
+    assert.equal(r.status, 0, r.stderr);
+    const harness = json(join(dir, '.claude/harness.json'));
+    assert.equal(harness.skills.includes('python-resilience'), false, skillsScope);
+    assert.deepEqual(harness.skipSkills, ['python-resilience']);
+    if (skillsScope === 'user') {
+      assert.equal(owned(home).includes('python-resilience'), false);
+      assert.equal('python-resilience' in overrides(join(dir, '.claude/settings.json')), false);
+    }
+  }
 });

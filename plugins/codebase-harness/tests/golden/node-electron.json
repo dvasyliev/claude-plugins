@@ -1,10 +1,10 @@
 {
-  ".claude/harness.json": "636b03011392d96b7c099682346816fe3287d292bb4998bcde0c20c08a10f87f",
+  ".claude/harness.json": "81acf47b48557016151d0fe67ae18fbd38e2d78a4b562e8c81f053409dd93bb1",
   ".claude/hooks/check-all.sh": "3fa8b1aa187de6e5f36a4fb025044e0281574ce2f60fee2aade5d9f2244e709d",
   ".claude/hooks/format-lint-file.sh": "fdc22e17fb7234b6201b4df0f97c6e4067b603cec46863f17921899bc3649ba1",
   ".claude/hooks/guard.sh": "6622261ce4d4d2fbb601bb780116900052a4cf8f6fc9f5fb76044df751455b6f",
   ".claude/hooks/node-version.sh": "2ddd41403657b3cbd6bfa4bd99d08ff602a5ed12720c8b5f3f5e3dcd0a6cb333",
-  ".claude/hooks/session-start.sh": "c0d27c57131baaca8fbb64b8cc66e4f31979f9a408bb1e63d7848e5b881604c2",
+  ".claude/hooks/session-start.sh": "f4f4a4797bbfe28674f6a933ec81f4d50825404a9ccc9972f9996b9da63e3f73",
   ".claude/rules/commits.md": "583c56f8598612ba4cb34c7fa2b9719c0ea572066a3f6b024dfe83e5a77c856f",
   ".claude/rules/electron.md": "423778d1890610cd282f5846d7fabb3519772afdaed7f48e7722c4647372ee5c",
   ".claude/rules/feature-workflow.md": "c5a7b14dc793b37fd9c37f9c453c12fd579fad59c28e9e3c3b678f8e72d1b53e",

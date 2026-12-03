@@ -107,6 +107,15 @@ Then run `npm run i18n:check`. A group of keys that code uses where eloqnt canno
 
 Ask about `skipChecks` only when the user asks to turn a check off, or in step 4.
 
+### Where skills go
+
+Other authors' skills (the modules' `skills` in the catalog, such as `python-code-style` or `frontend-design`) go into one of two places. Ask on an install, and on an update when `.claude/harness.json` has no `skillsScope`, with `AskUserQuestion` in the user's language, header "Skills":
+
+- "In this project (recommended)": skill folders in `.claude/skills/`, in git; works for teammates, cloud sessions, CI and Codex. Answer `"skillsScope": "project"`.
+- "Once on this computer": one copy in `~/.claude/skills/`, off everywhere, on here; no skill folders in the project; writes to `~/.claude/settings.json`. Answer `"skillsScope": "user"`.
+
+Then list the skills an enabled plugin already brings under the same name: `claude plugin list --json`, and the `skills/` folder of each enabled plugin. Ask per skill: "Install the harness one too" or "Use the plugin's"; the second goes into `skipSkills`. Never turn the user's plugin off.
+
 ### Libraries
 
 With the `libraries` module, settle which library each job uses. The jobs are the `sections` in `<template>/modules/shared/libraries/sections.json` whose `stacks` include a chosen stack or its language; ask nothing about the others. On an update, handle only sections with no answer in `.claude/harness.json` `libraries`; a section that has one keeps it. Do not look for use cases in the code: the rule is about code to come, and a chosen library is not installed, as a project adds it when its first code needs it.
@@ -137,12 +146,12 @@ With a `js` stack, run this after the modules are chosen and before step 3 ("Run
 ## 3. Run the template
 
 ```bash
-node <template>/tasks/apply.mjs '{"stacks": ["<stack>", ...], "srcDirs": {"<stack>": ["<folder>", ...]}, "modules": [...], "skipChecks": [...], "docsLanguage": "<language>", "releaseOn": "<push or manual>", "libraries": {"<section id>": "<answer>"}}'
+node <template>/tasks/apply.mjs '{"stacks": ["<stack>", ...], "srcDirs": {"<stack>": ["<folder>", ...]}, "modules": [...], "skipChecks": [...], "docsLanguage": "<language>", "releaseOn": "<push or manual>", "libraries": {"<section id>": "<answer>"}, "skillsScope": "<project or user>", "skipSkills": [...]}'
 ```
 
 On an update, leave out the answers that do not change; they keep their values from `.claude/harness.json`. `docsLanguage` is the language of specs and plans (default English); ask if the project's docs do not show it. The dev server port, which the hooks and the end-to-end tests use, is the one the project's `dev` script sets (`--port` or `-p`), else one `apply.mjs` derives from the folder name (3000–3999) and adds to the `dev` script, so projects on one machine rarely share it. To change it, change the `dev` script.
 
-The script writes each module's files, merges its `scripts` into `package.json`, its `settings` into `.claude/settings.json` (the project's own keys stay), its `gitignore` lines into `.gitignore` (lines the project has are not added again), takes back what a removed module added, writes `.claude/harness.json` and `.claude/rules/harness.md`, installs missing npm packages and Python dev dependencies (`uv add --dev`), and runs each `install` command whose `creates` paths are not all there (one without `creates` runs every time).
+The script writes each module's files, merges its `scripts` into `package.json`, its `settings` into `.claude/settings.json` (the project's own keys stay), its `gitignore` lines into `.gitignore` (lines the project has are not added again), takes back what a removed module added, writes `.claude/harness.json` and `.claude/rules/harness.md`, installs missing npm packages and Python dev dependencies (`uv add --dev`), and runs each `install` command whose `creates` paths are not all there (one without `creates` runs every time). Each skill is installed with `npx skills add` into `.claude/skills/`, or with `-g` into `~/.claude/skills/` in `user` scope; there a skill the harness installs is listed in `~/.claude/codebase-harness/skills.json` and set to `"off"` in `~/.claude/settings.json` (unless that key is already there), and every chosen skill is set to `"on"` in the project's `.claude/settings.json`. A skill the user installed in `~/.claude/skills/` is left as it is.
 
 Then read the `harness:` lines it printed, `git status` and `git diff`:
 
@@ -163,7 +172,11 @@ Then read the `harness:` lines it printed, `git status` and `git diff`:
 3. **Checks:** run the package install (`npm install`, or `pnpm install` when the project has `pnpm-lock.yaml`; `uv sync` for Python), then the `check` script (`bash .claude/hooks/check-all.sh --force` in a project with no `package.json`). When a check fails on code the harness did not touch (for example `dupes` in an old project), ask: fix it now, or turn the check off (rerun step 3 with the check's name added to `skipChecks`).
 4. **`CLAUDE.md`:** if "What this is" or "Architecture" still hold the `<...>` placeholders, read the project (`package.json`, README, folders, main modules) and write them, then show the user what you wrote.
 5. **Commit** only the files the harness wrote or you merged (including the removal of `.claude/harness-base/` in a project from before 0.28), with the message `chore(harness): install harness <version>` or `chore(harness): update harness to <version>`.
-6. **Old plugin skill copies:** for each note `.claude/skills/feature-workflow/...` or `.claude/skills/improve-harness/...` (the project edited its old copy), ask per folder with `AskUserQuestion`: "Delete" or "Keep". Say the plugin's version (`/codebase-harness:feature-workflow`, `/codebase-harness:improve-harness`) is the one that runs now. On "Delete", remove the folder and commit the removal with the harness files.
+6. **Old skill copies:**
+   - For each note `.claude/skills/feature-workflow/...` or `.claude/skills/improve-harness/...` (the project edited its old copy), ask per folder with `AskUserQuestion`: "Delete" or "Keep". Say the plugin's version (`/codebase-harness:feature-workflow`, `/codebase-harness:improve-harness`) is the one that runs now.
+   - For each note `.claude/skills/<skill>: the copy in ~/.claude/skills wins` or `.claude/skills/<skill>: no module needs it here any more`, ask per folder: "Delete" or "Keep".
+   - On "Delete", remove the folder and its entry in `skills-lock.json`, and commit the removal with the harness files.
+   - For the note `machine skills the harness owns: <names>`, ask per skill: "Remove from this computer" or "Keep", saying that other projects in `user` scope use the same copy. On "Remove", delete `~/.claude/skills/<skill>`, its `skillOverrides` key in `~/.claude/settings.json` and its name in `~/.claude/codebase-harness/skills.json`.
 7. Tell the user, in short: modules installed or removed, version, what still needs them (`/mcp` sign-in, a conflict you could not merge).
 8. **Audit offer (an install into a project that already has code):** when git tracks source files in the chosen stacks' `srcDirs` (`git ls-files -- <srcDirs>` lists any), ask with `AskUserQuestion`, as `../../references/questions.md` says: run `/codebase-harness:audit` now, to check the existing code against the new rules? One question, `multiSelect: false`, header "Audit", options "Audit now" (recommended; runs the audit skill) and "Later" (its description names the command: "run `/codebase-harness:audit` when you want it"). Skip this on an update (the update skill makes its own offer) and in a project with no code yet.
 

@@ -8,7 +8,7 @@ argument-hint: "[module ...]"
 
 The harness rules are for new code; code written before the harness stays as it was until someone asks. This skill is that ask: it checks the existing code against the modules the user picks, reports what breaks their rules, asks what to fix, and fixes it.
 
-**Template:** `$HARNESS_TEMPLATE` if set, else this plugin's folder: two folders up from this skill's base directory. `<template>/modules.json` gives each module's `audit`: the rule files and skill folders, at their paths in the project, it checks code against. Each path is one **area** (such as `structure.md`); in `.claude/rules/libraries.md` each job section is an area of its own (the `title`s in `<template>/modules/shared/libraries/sections.json`, such as "Forms"), and its other sections are read as context.
+**Template:** `$HARNESS_TEMPLATE` if set, else this plugin's folder: two folders up from this skill's base directory. `<template>/modules.json` gives each module's `audit`: the rule files and skill folders, at their paths in the project, it checks code against. When `.claude/harness.json` has `"skillsScope": "user"`, a `.claude/skills/<skill>` path is read from `~/.claude/skills/<skill>`. Each path is one **area** (such as `structure.md`); in `.claude/rules/libraries.md` each job section is an area of its own (the `title`s in `<template>/modules/shared/libraries/sections.json`, such as "Forms"), and its other sections are read as context.
 
 ## Questions
 

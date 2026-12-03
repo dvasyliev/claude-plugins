@@ -5,7 +5,7 @@
 import { execSync } from "node:child_process";
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join, relative } from "node:path";
+import { basename, isAbsolute, join, relative } from "node:path";
 import { devPort, loadAnswers, packageManager, sourceDirs } from "./lib/answers.mjs";
 import { chooseModules } from "./lib/choose.mjs";
 import { dependabotConfig } from "./lib/dependabot.mjs";
@@ -16,7 +16,7 @@ import { installPackages, installPython, runInstalls } from "./lib/install.mjs";
 import { merge, unmerge } from "./lib/json-merge.mjs";
 import { attempt, fail, readJson, write, writeJson } from "./lib/io.mjs";
 import { librariesRule } from "./lib/libraries.mjs";
-import { chosenSkills, skillCommand, skillDir } from "./lib/skills.mjs";
+import { chosenSkills, ownedSkills, skillCommand, skillDir, userScope } from "./lib/skills.mjs";
 import { checkStacks } from "./lib/stacks.mjs";
 import { checksWithCommands, ensureWorkspacePackage, packageOf, scriptsByPackage } from "./lib/workspace.mjs";
 
@@ -63,12 +63,17 @@ if (wanted.has("dependency-updates")) files[".github/dependabot.yml"] = null;
 // (an answer may be a library the user typed, such as "shadcn/ui").
 const named = (section, name) => String(answers.libraries[section] ?? "").toLowerCase().includes(name);
 const matches = (when) => (when.files ?? []).some((path) => existsSync(path)) || Object.entries(when.libraries ?? {}).some(([section, name]) => named(section, name));
-const skills = chosenSkills(collect("skills"), matches, []);
+// Other authors' skills go into the project (`project` scope) or once per machine into ~/.claude/skills (`user`).
+const scope = answers.skillsScope;
+const home = homedir();
+const skills = chosenSkills(collect("skills"), matches, answers.skipSkills);
 const installs = [
   ...collect("install").filter(({ when }) => !when || matches(when)),
-  ...skills.map((e) => ({ command: skillCommand(e, "project"), creates: [skillDir(e.skill, "project", homedir())] })),
+  ...skills.map((e) => ({ command: skillCommand(e, scope), creates: [skillDir(e.skill, scope, home)] })),
 ];
-const paths = [...new Set([...Object.keys(files), ...installs.flatMap((i) => i.creates ?? [])])];
+const paths = [...new Set([...Object.keys(files), ...installs.flatMap((i) => i.creates ?? []).filter((path) => !isAbsolute(path))])];
+// In `user` scope a project copy of a chosen skill stays until setup asks: the personal copy wins over it.
+const projectCopies = scope === "user" ? skills.map((e) => `.claude/skills/${e.skill}`).filter((path) => existsSync(path)) : [];
 
 // What the previous run wrote, so what no module needs any more goes too.
 // A harness.json from before `merged` lists the scripts, plugins and permissions it set instead.
@@ -94,7 +99,11 @@ if (existsSync(legacyBase)) {
 }
 
 const notes = [];
-removeStale(previous.paths, paths, base, notes);
+removeStale(previous.paths, [...paths, ...projectCopies], base, notes);
+for (const path of projectCopies) notes.push(`${path}: the copy in ~/.claude/skills wins; setup asks whether to delete this one`);
+if (scope === "user") userScope({ skills: skills.map((e) => e.skill), home, notes });
+else if (old.skillsScope === "user" && ownedSkills(home).length)
+  notes.push(`machine skills the harness owns: ${ownedSkills(home).join(", ")}; setup offers to remove them`);
 writeFiles(files, base, previous.paths, (path) => (path === ".github/dependabot.yml" ? dependabotConfig(catalog, stackIds) : librariesRule(root, catalog, stackIds, answers, notes)), notes);
 
 // Scripts: one a module brings on a `js` stack goes into its package's package.json (the root's, or an add-on stack's
@@ -114,7 +123,10 @@ const merged = {
     "package.json": { scripts: commandsOf(byPackage["."]), ...(workspaces.length && { workspaces }) },
   }),
   ...Object.fromEntries(workspaces.map((dir) => [`${dir}/package.json`, { scripts: commandsOf(byPackage[dir]) }])),
-  ".claude/settings.json": modules.reduce((settings, [, m]) => merge(settings, m.settings ?? {}), {}),
+  ".claude/settings.json": merge(
+    modules.reduce((settings, [, m]) => merge(settings, m.settings ?? {}), {}),
+    scope === "user" ? { skillOverrides: Object.fromEntries(skills.map((e) => [e.skill, "on"])) } : {},
+  ),
   ".mcp.json": { mcpServers: Object.assign({}, ...modules.map(([, m]) => m.mcpServers ?? {})) },
 };
 // A file the previous run merged into and this one does not (an add-on stack's workspace that went) is only taken back.
@@ -158,6 +170,8 @@ writeHarnessJson({
   srcDirs,
   modules: modules.map(([id]) => id),
   skills: skills.map((e) => e.skill),
+  skillsScope: scope,
+  skipSkills: answers.skipSkills,
   skipChecks: [...skip],
   docsLanguage: answers.docsLanguage,
   libraries: answers.libraries,
