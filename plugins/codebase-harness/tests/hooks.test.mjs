@@ -135,6 +135,31 @@ test('check-all.sh stays in the project when Claude is in a folder outside it', 
   assert.match(r.stderr, new RegExp(dir));
 });
 
+test('check-all.sh blocks once per set of failing checks, and blocks again when the set changes', () => {
+  const harness = (checks) => JSON.stringify({ checks, fileChecks: [] });
+  const dir = project({ checks: [{ name: 'a', command: 'false' }], fileChecks: [] });
+  const turn = (text) => {
+    writeFileSync(join(dir, 'a.ts'), text);
+    return run(dir, 'check-all.sh', [], '{}');
+  };
+  assert.equal(turn('1').status, 2);
+  const again = turn('2');
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(JSON.parse(again.stdout).systemMessage, /still red \(a\)/);
+  writeFileSync(join(dir, '.claude/harness.json'), harness([{ name: 'a', command: 'false' }, { name: 'b', command: 'false' }]));
+  assert.equal(turn('3').status, 2);
+  writeFileSync(join(dir, '.claude/harness.json'), harness([{ name: 'a', command: 'true' }]));
+  assert.equal(turn('4').status, 0);
+  writeFileSync(join(dir, '.claude/harness.json'), harness([{ name: 'a', command: 'false' }]));
+  assert.equal(turn('5').status, 2, 'green clears the last red set');
+});
+
+test('check-all.sh --force always reports red', () => {
+  const dir = project({ checks: [{ name: 'a', command: 'false' }], fileChecks: [] });
+  assert.equal(run(dir, 'check-all.sh', ['--force']).status, 2);
+  assert.equal(run(dir, 'check-all.sh', ['--force']).status, 2);
+});
+
 test('format-lint-file.sh runs the file checks from the worktree the edited file is in', () => {
   const { dir, wt } = worktree({ checks: [], fileChecks: [{ name: 'lint', command: 'pwd >&2; false', extensions: ['ts'], blocking: true }] });
   const input = { cwd: wt, tool_input: { file_path: join(wt, 'a.ts') } };

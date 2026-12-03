@@ -45,11 +45,13 @@ fi
 
 # Run each check below and collect the errors.
 failed=""
+names=""
 run() {
   local name=$1 out
   shift
   $force && echo "== $name"
   if ! out=$("$@" 2>&1); then
+    names+="${names:+, }$name"
     failed+="== $name failed ==
 $(tail -15 <<<"$out")
 
@@ -65,13 +67,24 @@ while IFS= read -r check; do
   run "$name" bash -c "$command" </dev/null
 done < <(jq -c '.checks[]' .claude/harness.json)
 
-# Red: send Claude back to fix. Green: remember it, so the same code is not checked again.
+# Red: send Claude back to fix, once per set of failing checks; the same set on the next run only
+# warns, so a failure Claude cannot fix (another agent's files) does not block every turn.
+# Green: remember it, so the same code is not checked again.
+red="$(git rev-parse --git-dir)/checks-last-red"
 if [ -n "$failed" ]; then
+  if ! $force; then
+    if [ "$(cat "$red" 2>/dev/null)" = "$names" ]; then
+      jq -n --arg m "Checks still red ($names), as on the last run; not blocking again." '{systemMessage: $m}'
+      exit 0
+    fi
+    echo "$names" >"$red"
+  fi
   echo "Checks are red. Fix them before finishing:" >&2
   echo "$failed" >&2
   exit 2
 fi
 
+rm -f "$red"
 echo "$state" >"$stamp"
 $force && echo "All checks green."
 exit 0

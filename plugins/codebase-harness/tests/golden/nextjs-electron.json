@@ -1,6 +1,6 @@
 {
   ".claude/harness.json": "049dc10d3e3da98398825afab42292d9ccd0919d83fc24c01b71510908e11fab",
-  ".claude/hooks/check-all.sh": "3fa8b1aa187de6e5f36a4fb025044e0281574ce2f60fee2aade5d9f2244e709d",
+  ".claude/hooks/check-all.sh": "95699161a93b115bf51f56a543afd7dbab40d8f8045646b199b99284ce5b725a",
   ".claude/hooks/format-lint-file.sh": "fdc22e17fb7234b6201b4df0f97c6e4067b603cec46863f17921899bc3649ba1",
   ".claude/hooks/guard.sh": "6622261ce4d4d2fbb601bb780116900052a4cf8f6fc9f5fb76044df751455b6f",
   ".claude/hooks/node-version.sh": "2ddd41403657b3cbd6bfa4bd99d08ff602a5ed12720c8b5f3f5e3dcd0a6cb333",
