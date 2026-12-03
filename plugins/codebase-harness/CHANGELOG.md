@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.2 (2026-12-03)
+
+### Fixes
+
+- merge JSON and ignore files without conflicts on update (ab8797a)
+
 ## 3.0.1 (2026-12-03)
 
 ### Fixes
