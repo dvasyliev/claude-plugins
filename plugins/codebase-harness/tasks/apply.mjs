@@ -16,6 +16,7 @@ import { installPackages, installPython, runInstalls } from "./lib/install.mjs";
 import { merge, unmerge } from "./lib/json-merge.mjs";
 import { attempt, fail, readJson, write, writeJson } from "./lib/io.mjs";
 import { librariesRule } from "./lib/libraries.mjs";
+import { pluginPlan } from "./lib/plugins.mjs";
 import { chosenSkills, ownedSkills, skillCommand, skillDir, userScope } from "./lib/skills.mjs";
 import { checkStacks } from "./lib/stacks.mjs";
 import { checksWithCommands, ensureWorkspacePackage, packageOf, scriptsByPackage } from "./lib/workspace.mjs";
@@ -67,8 +68,11 @@ const matches = (when) => (when.files ?? []).some((path) => existsSync(path)) ||
 const scope = answers.skillsScope;
 const home = homedir();
 const skills = chosenSkills(collect("skills"), matches, answers.skipSkills);
+// Plugins: installed once for the user, enabled in the project.
+const plugins = pluginPlan([...new Set(collect("plugins"))], answers.pluginIds);
 const installs = [
   ...collect("install").filter(({ when }) => !when || matches(when)),
+  ...plugins.commands.map((command) => ({ command })),
   ...skills.map((e) => ({ command: skillCommand(e, scope), creates: [skillDir(e.skill, scope, home)] })),
 ];
 const paths = [...new Set([...Object.keys(files), ...installs.flatMap((i) => i.creates ?? []).filter((path) => !isAbsolute(path))])];
@@ -125,7 +129,7 @@ const merged = {
   ...Object.fromEntries(workspaces.map((dir) => [`${dir}/package.json`, { scripts: commandsOf(byPackage[dir]) }])),
   ".claude/settings.json": merge(
     modules.reduce((settings, [, m]) => merge(settings, m.settings ?? {}), {}),
-    scope === "user" ? { skillOverrides: Object.fromEntries(skills.map((e) => [e.skill, "on"])) } : {},
+    { ...(Object.keys(plugins.enabled).length && { enabledPlugins: plugins.enabled }), ...(scope === "user" && { skillOverrides: Object.fromEntries(skills.map((e) => [e.skill, "on"])) }) },
   ),
   ".mcp.json": { mcpServers: Object.assign({}, ...modules.map(([, m]) => m.mcpServers ?? {})) },
 };
@@ -172,6 +176,7 @@ writeHarnessJson({
   skills: skills.map((e) => e.skill),
   skillsScope: scope,
   skipSkills: answers.skipSkills,
+  pluginIds: answers.pluginIds,
   skipChecks: [...skip],
   docsLanguage: answers.docsLanguage,
   libraries: answers.libraries,

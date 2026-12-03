@@ -341,19 +341,12 @@
       "category": "workflow",
       "recommended": true,
       "settings": {
-        "enabledPlugins": {
-          "superpowers@claude-plugins-official": true
-        },
         "worktree": {
           "baseRef": "head"
         }
       },
       "gitignore": ["/.claude/worktrees/"],
-      "install": [
-        {
-          "command": "claude plugin install superpowers@claude-plugins-official --scope user"
-        }
-      ]
+      "plugins": ["superpowers@claude-plugins-official"]
     },
     "context-size": {
       "description": "Warns before every message once the session is over 200K tokens, so you /compact or start over with /clear.",
@@ -1020,17 +1013,11 @@
       ]
     },
     "context7": {
-      "description": "Context7 MCP server, rule and skill for current library docs.",
+      "description": "Context7 plugin (MCP server for current library docs) and a rule for when to use it.",
       "group": "shared",
       "category": "best-practices",
       "recommended": true,
-      "mcp": ["context7"],
-      "install": [
-        {
-          "command": "npx -y ctx7@0.11.0 setup --claude --project --oauth --mcp -y",
-          "creates": [".claude/rules/context7.md", ".claude/skills/context7-mcp"]
-        }
-      ]
+      "plugins": ["context7@claude-plugins-official"]
     },
     "libraries": {
       "description": "A rule on when to use the platform and when a library, with the library chosen for each job (components, forms, validation, URL state, data and more; on Node: validation, dates, HTTP, retries, HTTP mocks; on Python: HTTP, retries, HTTP mocks, command line, validation).",

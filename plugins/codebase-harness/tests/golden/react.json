@@ -1,5 +1,5 @@
 {
-  ".claude/harness.json": "c9c113d1ef0c4d335f42f6d7f8c66ea20bacb61aed8c3b91a53cb7fa90bb89f0",
+  ".claude/harness.json": "ed3a8d99e2c40d65d7a179843e7c8dd9e78d90ef82229d8e00429f10ee817be1",
   ".claude/hooks/check-all.sh": "3fa8b1aa187de6e5f36a4fb025044e0281574ce2f60fee2aade5d9f2244e709d",
   ".claude/hooks/format-lint-file.sh": "fdc22e17fb7234b6201b4df0f97c6e4067b603cec46863f17921899bc3649ba1",
   ".claude/hooks/guard.sh": "6622261ce4d4d2fbb601bb780116900052a4cf8f6fc9f5fb76044df751455b6f",
@@ -7,6 +7,7 @@
   ".claude/hooks/session-start.sh": "f4f4a4797bbfe28674f6a933ec81f4d50825404a9ccc9972f9996b9da63e3f73",
   ".claude/rules/browser-check.md": "dde72e0b58267790a5e6258ed308d59bc6348fdd59792a17cd5b188cc7d6ebdc",
   ".claude/rules/commits.md": "583c56f8598612ba4cb34c7fa2b9719c0ea572066a3f6b024dfe83e5a77c856f",
+  ".claude/rules/context7.md": "3ac7d046522a8cd1953c47e6612149fdee318c2550f9ec0d6c9ba0e4610e9c09",
   ".claude/rules/data-loading.md": "32583b973702b57575500efe7caffee7f4e4552e0541335073553e6f9eb1121e",
   ".claude/rules/external-requests.md": "5448005e314cfacb1092b0e4c0060a51eeff8e5da574720a058c106077fb44c0",
   ".claude/rules/feature-workflow.md": "c5a7b14dc793b37fd9c37f9c453c12fd579fad59c28e9e3c3b678f8e72d1b53e",
@@ -21,7 +22,7 @@
   ".claude/rules/structure.md": "10021f80a63ae97b17383cbb00e0cf3f6c1e6d2914ecceece22871bb7180815f",
   ".claude/rules/tests-e2e.md": "0ba919d1963dc5cc5b9f52ff3fec7b50e1e8f3c829fe875802d55a6dc9569c38",
   ".claude/rules/tests-unit.md": "fae54891c8698951a1349d6ad66e6e54cce0d4895aa1d75770696c1b5120b501",
-  ".claude/settings.json": "39b3ba8904eefbfb5bb306cf1380b2573cd20ce4e55fbb4a812b1073070d189a",
+  ".claude/settings.json": "ef7189c7ca72f52a21305f7b361848cc8e61f10bd87e18d8c25cf5bf8bc8248c",
   ".githooks/commit-msg": "27d8d387296754108346288ccf029c6eb96096153b45dc09e0d135b0b4cfcb12",
   ".githooks/post-checkout": "09378704f0f0dc9b6f4d39b124ea886aebec604ccfd0f6e52ae253b6f15f94c0",
   ".githooks/post-merge": "89f116ed006bb133555af93523d9b5ec73c1f3905e92824492ed10b2097d116c",

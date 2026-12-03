@@ -39,7 +39,7 @@ Each module is one tool or one set of rules. Modules are grouped by the stacks t
 | `ci` | Runs every check on GitHub (GitHub Actions) on each push to `main` and each pull request, so code pushed without the hooks is checked too. | Recommended |
 | `releases` | Makes a release from your commit messages: raises the version, writes `CHANGELOG.md`, commits and tags `vX.Y.Z`. Runs on a push of the default branch, or only when you run `npm run release` (`node .githooks/release.mjs` without a JavaScript stack). After a release the push stops; push again to send the release commit and tag. `SKIP_RELEASE=1` skips it. Without Conventional Commits every release is a patch. Needs Node, and uv 0.7 or newer for Python. Setup offers it only when the project has no release tool of its own. | Optional |
 | `dependency-updates` | Dependabot opens a pull request each week with new versions of your packages and GitHub Actions. | Optional |
-| `context7` | Lets Claude read the current docs of your libraries, not old ones from memory. | Recommended |
+| `context7` | Lets Claude read the current docs of your libraries, not old ones from memory: the Context7 plugin, installed once on your computer, and a rule for when to use it. | Recommended |
 | `libraries` | One chosen library for each job, so Claude does not add new ones. | Recommended |
 
 The plugin brings two skills of its own; the `feature-workflow` module adds the rules that use them:

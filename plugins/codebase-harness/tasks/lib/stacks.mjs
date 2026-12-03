@@ -5,7 +5,7 @@ const NAMED = ["checks", "fileChecks", "reports"];
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 // What a module brings to a stack; an add-on stack gets these only from the module's `by.<stack>`.
-export const BROUGHT = ["scripts", "checks", "fileChecks", "reports", "settings", "mcpServers", "gitignore", "devDependencies", "install", "skills", "mcp", "audit"];
+export const BROUGHT = ["scripts", "checks", "fileChecks", "reports", "settings", "mcpServers", "gitignore", "devDependencies", "install", "skills", "plugins", "mcp", "audit"];
 
 export function checkStacks(catalog, stackIds) {
   if (!stackIds.length) throw new Error("no stack chosen");

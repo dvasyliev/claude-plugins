@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { moduleFiles } from '../tasks/lib/files.mjs';
+import { pluginPlan } from '../tasks/lib/plugins.mjs';
 import { renameModules } from '../tasks/lib/stacks.mjs';
 import { ALL_REACT, NEXT_PKG, REACT_PKG, apply, applyFrom, makeProject } from './helpers.mjs';
 
@@ -518,4 +519,60 @@ test('harness.json lists the chosen skills', () => {
   const dir = makeProject({ 'package.json': REACT_PKG });
   assert.equal(apply(dir, { stacks: ['react'], modules: ['core', 'oxlint', 'react-practices'] }).status, 0);
   assert.deepEqual(harnessJson(dir).skills, ['vercel-react-best-practices', 'vercel-composition-patterns', 'web-design-guidelines', 'frontend-design']);
+});
+
+const projectSettings = (dir) => JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
+const mcpServers = (dir) => (existsSync(join(dir, '.mcp.json')) ? JSON.parse(readFileSync(join(dir, '.mcp.json'), 'utf8')).mcpServers : {});
+const PLUGIN_MODULES = ['core', 'oxlint', 'feature-workflow', 'context7'];
+const CONTEXT7_RULE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../modules/shared/context7/all/.claude/rules/context7.md'), 'utf8');
+
+test('the catalog plugins are installed for the user and enabled in the project', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  const r = apply(dir, { stacks: ['react'], modules: PLUGIN_MODULES });
+  assert.equal(r.status, 0, r.stderr);
+  const enabled = projectSettings(dir).enabledPlugins;
+  assert.equal(enabled['superpowers@claude-plugins-official'], true);
+  assert.equal(enabled['context7@claude-plugins-official'], true);
+  assert.equal('context7' in mcpServers(dir), false);
+  assert.equal(readFileSync(join(dir, '.claude/rules/context7.md'), 'utf8'), CONTEXT7_RULE);
+});
+
+test('pluginPlan installs only the catalog ids and enables the chosen ones', () => {
+  const ids = ['superpowers@claude-plugins-official', 'context7@claude-plugins-official'];
+  assert.deepEqual(pluginPlan(ids, {}), {
+    enabled: { 'superpowers@claude-plugins-official': true, 'context7@claude-plugins-official': true },
+    commands: ['claude plugin install superpowers@claude-plugins-official --scope user', 'claude plugin install context7@claude-plugins-official --scope user'],
+  });
+  assert.deepEqual(pluginPlan(ids, { superpowers: 'superpowers@obra', context7: false }), { enabled: { 'superpowers@obra': true }, commands: [] });
+});
+
+test('a plugin the user already has from another marketplace is enabled instead', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  assert.equal(apply(dir, { stacks: ['react'], modules: PLUGIN_MODULES, pluginIds: { superpowers: 'superpowers@obra' } }).status, 0);
+  const enabled = projectSettings(dir).enabledPlugins;
+  assert.equal(enabled['superpowers@obra'], true);
+  assert.equal('superpowers@claude-plugins-official' in enabled, false);
+});
+
+test('context7 false keeps the rule and adds no plugin', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  assert.equal(apply(dir, { stacks: ['react'], modules: PLUGIN_MODULES, pluginIds: { context7: false } }).status, 0);
+  assert.equal('context7@claude-plugins-official' in projectSettings(dir).enabledPlugins, false);
+  assert.equal(readFileSync(join(dir, '.claude/rules/context7.md'), 'utf8'), CONTEXT7_RULE);
+});
+
+test('an old ctx7 project keeps its context7-mcp skill folder for setup to ask about', () => {
+  const dir = makeProject({
+    'package.json': REACT_PKG,
+    '.claude/rules/context7.md': 'old ctx7 rule',
+    '.claude/skills/context7-mcp/SKILL.md': 'old ctx7 skill',
+    '.mcp.json': JSON.stringify({ mcpServers: { context7: { url: 'https://mcp.context7.com/mcp' } } }),
+    '.claude/harness.json': JSON.stringify({ stacks: ['react'], modules: PLUGIN_MODULES, mcp: ['context7'], paths: ['.claude/rules/context7.md', '.claude/skills/context7-mcp'] }),
+  });
+  const r = apply(dir, {});
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(join(dir, '.claude/skills/context7-mcp/SKILL.md')), true);
+  assert.ok(r.stdout.includes('.claude/skills/context7-mcp: no module needs it here any more; setup asks whether to delete it'), r.stdout);
+  assert.equal(readFileSync(join(dir, '.claude/rules/context7.md'), 'utf8'), CONTEXT7_RULE);
+  assert.equal('context7' in mcpServers(dir), false);
 });
