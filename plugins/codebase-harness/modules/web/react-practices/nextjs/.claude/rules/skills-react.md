@@ -1,3 +1,12 @@
+---
+paths:
+  - "app/**"
+  - "components/**"
+  - "lib/**"
+  - "src/**"
+  - "desktop/**"
+---
+
 # Skills (React)
 
 Invoke each skill before writing the code it covers:

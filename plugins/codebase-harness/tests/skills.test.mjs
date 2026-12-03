@@ -22,7 +22,7 @@ test('each practices module writes its skills rule on its stacks', () => {
   const web = makeProject({ 'package.json': REACT_PKG });
   r = apply(web, { stacks: ['react'], modules: ['core', 'oxlint', 'react-practices'] });
   assert.equal(r.status, 0, r.stderr);
-  assert.doesNotMatch(read(web, '.claude/rules/skills-react.md'), /^paths:/m);
+  assert.match(read(web, '.claude/rules/skills-react.md'), /^---\npaths:\n(?: {2}- ".+"\n)*? {2}- "src\/\*\*"\n(?: {2}- ".+"\n)*---\n/);
   assert.match(read(web, '.claude/rules/skills-react.md'), /`frontend-design`/);
   assert.equal(existsSync(join(web, '.claude/rules/browser-check.md')), false);
 

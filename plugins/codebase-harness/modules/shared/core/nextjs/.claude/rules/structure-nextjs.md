@@ -1,3 +1,11 @@
+---
+paths:
+  - "app/**"
+  - "components/**"
+  - "lib/**"
+  - "src/**"
+---
+
 # Structure in Next.js
 
 How `structure.md` applies to a Next.js App Router project: its units are routes.
