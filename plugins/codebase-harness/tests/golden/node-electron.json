@@ -1,5 +1,5 @@
 {
-  ".claude/harness.json": "1210133d2d22838b68bd179f6eca3036c11301e0d9a8f2eb0bca2885b32c8c26",
+  ".claude/harness.json": "f3352c29268d15baa4f50dfb8d039e7a39aee588bd79178339c07ba9baae61c8",
   ".claude/hooks/check-all.sh": "3fa8b1aa187de6e5f36a4fb025044e0281574ce2f60fee2aade5d9f2244e709d",
   ".claude/hooks/format-lint-file.sh": "fdc22e17fb7234b6201b4df0f97c6e4067b603cec46863f17921899bc3649ba1",
   ".claude/hooks/guard.sh": "6622261ce4d4d2fbb601bb780116900052a4cf8f6fc9f5fb76044df751455b6f",
@@ -13,6 +13,8 @@
   ".claude/rules/javascript.md": "cb892abc1c06e7731059f0722906a14ed162a7f0d01b855bb17a8fd7daa741de",
   ".claude/rules/libraries.md": "fb18f0d39f6f3d91d4b375781a730c08fe52f839b9f24f3676cdcb39eb8eacfe",
   ".claude/rules/plan-execution.md": "61b5ad1e85073513cf4f25d1cbf66a02abfb8f6f823f80077914a92caff12116",
+  ".claude/rules/skills-electron.md": "44d3719bc8b7119ebd802fc2c47f8e30ceac70f77b1c2859032fd5cd6c403211",
+  ".claude/rules/skills-react.md": "38f9e48881eae7736280c5222888b981bc6e2a0747f97ddb06f6914384904ec1",
   ".claude/rules/structure-electron.md": "232db7bb69aaf6b99db857197e457c39e273a3ff4d86a2e5a0f0dda9ad9432cb",
   ".claude/rules/structure-node.md": "d6e645b2ce58a96e989961e85a2d25f03a9e698d8ded7fd75258597cedac23ab",
   ".claude/rules/structure.md": "10021f80a63ae97b17383cbb00e0cf3f6c1e6d2914ecceece22871bb7180815f",

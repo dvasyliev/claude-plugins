@@ -39,39 +39,17 @@ With `playwright`: make the end-to-end tests the plan's last task, so the final 
 
 Ask the user only about what the spec leaves open, not about how to execute.
 
+## Skills
+
+Before the first task's code, read the skills rule of each stack the feature touches (`.claude/rules/skills-*.md`) and follow it.
+
 ## Unit tests first (with `vitest` or `pytest`)
 
 Use `superpowers:test-driven-development`: write the tests, watch them fail in the unit tests (`npm test` or `uv run pytest`), then implement.
 
-## Screens (with `react-practices`)
+## Browser check
 
-For a task that builds or changes a screen, before writing its components:
-
-- Invoke the `frontend-design` skill with a one-line brief: the product, its audience and the look to aim for (a reference app or site).
-- Invoke the `shadcn` skill when `.claude/skills/shadcn` exists.
-- Follow the `vercel-react-best-practices` and `vercel-composition-patterns` skills.
-
-After, review the screen with the `web-design-guidelines` skill, then do the browser check.
-
-## Browser check (with `playwright` or `electron-app`)
-
-With `playwright`: drive the feature on the running dev server with the `playwright-cli` skill and confirm the `- expect:` outcomes.
-
-`@playwright/cli` is a devDependency of the project: run every command as `npx playwright-cli <command>`, where the skill writes `playwright-cli <command>`. Never install it globally, even when the skill says to.
-
-Open a browser of your own, named after the feature (`npx playwright-cli -s=<feature> open`), and pass the same `-s` to every command; the default session is shared with every other agent and with the user. Close it when done (`npx playwright-cli -s=<feature> close`).
-
-With `electron-app`: start the app with `npm run app:dev` in the background and drive its window with the `electron` skill, connecting with `npx -y agent-browser@0.43.0 connect 9333`; run every `agent-browser` command through `npx -y agent-browser@0.43.0`.
-
-### Screenshots
-
-Every screenshot stays in the conversation and is re-read on every later turn, so take few and small ones.
-
-- Check behaviour with `npx playwright-cli snapshot` (text), not screenshots. Search it instead of reading it whole when you look for one thing.
-- Take a screenshot only to judge how something looks: layout, colours, spacing.
-- Screenshot the element in question (`npx playwright-cli screenshot e5`), not the whole page. Never use `--hires`.
-- Fix the window size before screenshots: `npx playwright-cli resize 1280 800` for desktop, `npx playwright-cli open --mobile` for phone.
-- One screenshot per state you need to judge. Do not re-take one to confirm a change a snapshot already shows.
+Drive the feature as the project's browser or app rule says (`browser-check.md`, or the app's skills rule) and confirm the `- expect:` outcomes. Without such a rule, skip this step.
 
 ## End-to-end tests (with `playwright`)
 
