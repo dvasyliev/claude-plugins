@@ -1,5 +1,5 @@
 ---
-name: improve-harness
+name: self-improve
 description: Use at the end of a feature, or when a hook, rule or skill did not work as expected, to find harness problems from this session and fix the ones the user approves.
 ---
 

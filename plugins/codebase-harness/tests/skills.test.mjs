@@ -1,4 +1,4 @@
-// Other authors' skills: the skills rule each stack gets, and feature-workflow naming none of them.
+// Other authors' skills: the skills rule each stack gets, and the feature skill naming none of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -43,8 +43,8 @@ test('playwright writes the browser-check rule with the screenshot steps', () =>
   assert.match(read(web, '.claude/rules/browser-check.md'), /## Screenshots/);
 });
 
-test("feature-workflow names no stack and no other author's skill", () => {
-  const text = read(plugin, 'skills/feature-workflow/SKILL.md').replaceAll('react-practices', '').replaceAll('electron-app', '');
+test("the feature skill names no stack and no other author's skill", () => {
+  const text = read(plugin, 'skills/feature/SKILL.md').replaceAll('react-practices', '').replaceAll('electron-app', '');
   for (const word of ['react', 'next\\.?js', 'electron', 'python', 'node', 'playwright-cli', 'frontend-design', 'shadcn', 'vercel-', 'web-design-guidelines', 'agent-browser'])
     assert.doesNotMatch(text, new RegExp(`\\b${word}`, 'i'), word);
 });

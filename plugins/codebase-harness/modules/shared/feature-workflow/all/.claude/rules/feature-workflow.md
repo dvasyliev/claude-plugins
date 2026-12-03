@@ -2,8 +2,8 @@
 
 ## Features
 
-- For every user-facing feature, use the `codebase-harness:feature-workflow` skill before writing any code.
-- After a large change made without that skill (a refactor, the fixes of an audit), invoke the `codebase-harness:improve-harness` skill.
+- For every user-facing feature, use the `codebase-harness:feature` skill before writing any code.
+- After a large change made without that skill (a refactor, the fixes of an audit), invoke the `codebase-harness:self-improve` skill.
 
 ## Setup outside the code
 

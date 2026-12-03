@@ -1,5 +1,5 @@
 ---
-name: feature-workflow
+name: feature
 description: Use when building any user-facing feature, from the request to the last commit - spec, plan, tests first, browser check, end-to-end tests and improving the harness.
 ---
 
@@ -59,7 +59,7 @@ While working, run only the feature's own spec files (`npx playwright test tests
 
 ## Improve the harness
 
-Invoke the `codebase-harness:improve-harness` skill.
+Invoke the `codebase-harness:self-improve` skill.
 
 ## Finish
 

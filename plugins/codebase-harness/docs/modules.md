@@ -46,8 +46,8 @@ The plugin brings two skills of its own; the `feature-workflow` module adds the 
 
 | Command | What it does |
 |---|---|
-| `/codebase-harness:feature-workflow` | Builds a feature step by step: spec, plan, tests first, a check in the browser. Claude uses it on its own for new features. |
-| `/codebase-harness:improve-harness` | Finds where the harness let Claude down in this chat (a hook that did not run, a rule it ignored) and fixes what you approve. |
+| `/codebase-harness:feature` | Builds a feature step by step: spec, plan, tests first, a check in the browser. Claude uses it on its own for new features. |
+| `/codebase-harness:self-improve` | Finds where the harness let Claude down in this chat (a hook that did not run, a rule it ignored) and fixes what you approve. |
 
 Some modules also install skills by other authors (such as `python-code-style` or `frontend-design`) and a rule that says when Claude uses each. Setup asks where they go: into the project's `.claude/skills/` (the default; teammates, cloud sessions and CI get them too), or once on this computer into `~/.claude/skills/`, turned off in `~/.claude/settings.json` and on in each project that uses them.
 
