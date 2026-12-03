@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.2.0 (2026-12-03)
+
+### Features
+
+- rules for running plans faster (7575da3)
+- run all unit tests before a push (0f6c722)
+- run only the affected unit tests on the Stop hook (3598562)
+- block the Stop hook once per set of failing checks (6627966)
+
+### Fixes
+
+- fill the libraries defaults before the skills that need them (c2fc84c)
+- leave the harness's git hooks out of Prettier on Node (fe514a1)
+
 ## 3.1.0 (2026-12-03)
 
 ### Features
