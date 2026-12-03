@@ -21,6 +21,8 @@ test('node with Python creates package.json and keeps its stacks', () => {
   assert.match(read(dir, '.prettierignore'), /\*\.mjs/);
   // Skills copied from other repos ship their own JS; Claude Code's folder is never formatted.
   assert.match(read(dir, '.prettierignore'), /^\.claude$/m);
+  // The git hooks the harness writes are not the project's code, and are not in the project's Prettier style.
+  assert.match(read(dir, '.prettierignore'), /^\.githooks$/m);
   assert.match(read(dir, '.oxlintrc.json'), /import\/no-cycle/);
 });
 
