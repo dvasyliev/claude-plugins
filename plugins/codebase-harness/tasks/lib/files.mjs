@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { fail, readJson, write, writeJson } from "./io.mjs";
 import { merge3 } from "./json-merge.mjs";
 
@@ -107,7 +108,9 @@ export function writeFiles(files, base, previousPaths, render, notes) {
         if (json) {
           // By key, so a project that reformatted the file or added its own entries gets no conflict.
           const conflicts = [];
-          writeJson(path, merge3(...json, conflicts));
+          const merged = merge3(...json, conflicts);
+          // Rewritten only when its content changes, so the project's formatting stays.
+          if (!isDeepStrictEqual(merged, json[1])) writeJson(path, merged);
           for (const key of conflicts) notes.push(`${path}: the project and the harness both changed ${key}; the project's value stays`);
         } else {
           write(join(tmp, "base"), base[path]);

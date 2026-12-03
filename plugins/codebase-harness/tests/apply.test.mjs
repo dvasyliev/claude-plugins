@@ -429,6 +429,23 @@ test('a JSON file the project reformatted and extended takes the harness change 
   assert.equal(merged.rules.eqeqeq, 'error');
 });
 
+test('a JSON file whose merge changes nothing keeps the project formatting', () => {
+  const copy = pluginCopy();
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  const answers = { stacks: ['react'], modules: ['core', 'oxlint'] };
+  assert.equal(apply(dir, answers).status, 0);
+  const path = join(dir, '.oxlintrc.json');
+  const project = JSON.parse(readFileSync(path, 'utf8'));
+  project.rules.eqeqeq = 'error';
+  const text = JSON.stringify(project, null, 4);
+  writeFileSync(path, text);
+  const template = join(copy, 'modules', 'js', 'oxlint', 'all', '.oxlintrc.json');
+  writeFileSync(template, JSON.stringify(JSON.parse(readFileSync(template, 'utf8'))));
+  const r = applyFrom(join(copy, 'tasks', 'apply.mjs'), dir, answers);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(path, 'utf8'), text);
+});
+
 test('an ignore file keeps the lines both the project and the harness added at its end', () => {
   const copy = pluginCopy();
   const dir = makeProject({ 'package.json': REACT_PKG });
