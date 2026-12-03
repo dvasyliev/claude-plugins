@@ -747,7 +747,7 @@
       "devDependencies": ["prettier-plugin-tailwindcss"]
     },
     "vitest": {
-      "description": "Vitest unit tests, run at the end of every turn.",
+      "description": "Vitest unit tests: the affected ones at the end of every turn, all of them before a push.",
       "group": "js",
       "category": "testing",
       "recommended": true,
@@ -783,7 +783,7 @@
       }
     },
     "electron-vitest": {
-      "description": "Vitest unit tests of the desktop app, the main process in Node and the window in jsdom, run at the end of every turn.",
+      "description": "Vitest unit tests of the desktop app, the main process in Node and the window in jsdom: the affected ones at the end of every turn, all of them before a push.",
       "group": "electron",
       "category": "testing",
       "recommended": true,
@@ -811,7 +811,7 @@
       }
     },
     "pytest": {
-      "description": "pytest with coverage and HTTP mocks (responses), run at the end of every turn.",
+      "description": "pytest with coverage and HTTP mocks (responses): the affected tests at the end of every turn, all of them before a push.",
       "group": "python",
       "category": "testing",
       "recommended": true,

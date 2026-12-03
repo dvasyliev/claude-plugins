@@ -150,3 +150,21 @@ test('a release commit on top of the code that passed skips the tests; other cha
   assert.equal(pushSha(commit('chore(app): release v1.1.1')), true, 'its parent is not the code that passed');
   assert.equal(pushSha(commit('fix: other')), true);
 });
+
+test('full-tests runs in full each check the Stop hook runs in part, and a failure stops the push', () => {
+  const dir = makeProject({ 'pyproject.toml': '[project]\nname = "smoke"\nversion = "0.1.0"\n' });
+  const r = apply(dir, { stacks: ['python'], modules: ['core', 'ruff', 'pytest'] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(existsSync(join(dir, '.githooks/pre-push.d/full-tests')));
+  const harness = (checks) => writeFileSync(join(dir, '.claude/harness.json'), JSON.stringify({ checks }));
+  harness([
+    { name: 'lint', command: 'echo lint >> steps.log' },
+    { name: 'pytest', command: 'echo full >> steps.log', turnCommand: 'echo changed >> steps.log' },
+  ]);
+  const ok = push(dir);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.deepEqual(ok.log, ['full']);
+  harness([{ name: 'pytest', command: 'false', turnCommand: 'true' }]);
+  assert.notEqual(push(dir).status, 0);
+  assert.equal(push(dir, { SKIP_VERIFY: '1' }).status, 0);
+});

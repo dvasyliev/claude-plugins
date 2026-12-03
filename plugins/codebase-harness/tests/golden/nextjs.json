@@ -1,5 +1,5 @@
 {
-  ".claude/harness.json": "9168b77916a3663474612c6e11082d459fc03bba398648384f7e411f94fee50c",
+  ".claude/harness.json": "78642546d2c40f65798d51e794fcb892dc96b00cadebdc6d5d1ac63bce9f650e",
   ".claude/hooks/check-all.sh": "0e0b6c996906b78a9136c2bd2513716fe213a8f90ede61321dcef16cf017a539",
   ".claude/hooks/format-lint-file.sh": "fdc22e17fb7234b6201b4df0f97c6e4067b603cec46863f17921899bc3649ba1",
   ".claude/hooks/guard.sh": "6622261ce4d4d2fbb601bb780116900052a4cf8f6fc9f5fb76044df751455b6f",
@@ -12,7 +12,7 @@
   ".claude/rules/external-requests.md": "333d70a1bb0e423647478adc65d0642b1c2bc30afc480123c0f3761854644bed",
   ".claude/rules/feature-workflow.md": "64ec98ea5e9f862c008543b6897f58e3746b58a1ec0d8242b20fa9c9d2d459ff",
   ".claude/rules/harness.md": "8a6106e2b83cab6deb3be49ba1af576424c8c2c509c8948ed97540c0b27bce2c",
-  ".claude/rules/hooks.md": "2486f0de523f017bb2b01ea0cb898464ba8ac232aecfc4fcc2050e3fa26f8d3d",
+  ".claude/rules/hooks.md": "9043d9b0ff096e677e758f4f4494abf8640bd84d9c3719fcac92956cea78010e",
   ".claude/rules/javascript.md": "cb892abc1c06e7731059f0722906a14ed162a7f0d01b855bb17a8fd7daa741de",
   ".claude/rules/libraries.md": "70f3d565a75c9019010286ca7d47e50fdf06f5b0d3e2429291690ee11103a025",
   ".claude/rules/page-loading.md": "72b574a3c631885b5e00df0152c71db561b7b71c76f645674e15a57199575381",
@@ -29,6 +29,7 @@
   ".githooks/post-merge": "89f116ed006bb133555af93523d9b5ec73c1f3905e92824492ed10b2097d116c",
   ".githooks/pre-commit": "4e4160d58693458dad27ed18dee1d8e21bfcb1cb5e6ede51f6ea3a9bd8a29309",
   ".githooks/pre-push": "2624d8fcd8f122bc2377222120826ce76531fde7330447a0af4f649ad8ce50db",
+  ".githooks/pre-push.d/full-tests": "560479168523a3eabaa862075da053462bec54fac2b89df4184d4bf0bee817dd",
   ".githooks/pre-push.d/playwright": "052bdc8079fbd2128d7f251e5c470c162777caf90348125c54ed62c6a655a6de",
   ".githooks/pre-push.d/releases": "5b808091cca555ee6eff6c1a7f8b7aa70d09fe4e6fd1d02d815ec7ca643fb454",
   ".githooks/release.mjs": "be490a281ac5ec42417d80e15c9c6b5e300d0c05da83878e943a778555b68be2",
