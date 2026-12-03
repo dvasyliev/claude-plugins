@@ -1,8 +1,9 @@
 # Runs on GitHub what the local git hooks run: commitlint on the commit messages of a pull
-# request, and `claude plugin validate` on the marketplace and the plugin. The smoke job installs
-# the harness with every module into a new Next.js, React, Python, React + Python, Node and
-# Python + Node project, then runs it again and expects no change, so a broken apply.mjs or module
-# never reaches a release.
+# request, and `claude plugin validate` on the marketplace and the plugin. The smoke job makes a new
+# Next.js, React, Python, React + Python, Node, Python + Node, React + Electron and Next.js + Electron
+# project (.github/smoke/scaffold.sh), installs the harness with every module and its packages,
+# expects the project's own `check` script to be green, then runs the harness again and expects no
+# change, so a broken apply.mjs or module never reaches a release.
 name: CI
 
 on:
@@ -51,55 +52,66 @@ jobs:
   smoke:
     name: smoke (${{ matrix.framework }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
         include:
           - framework: nextjs
             stacks: '"nextjs"'
-            package: '{"name":"smoke","private":true,"scripts":{"dev":"next dev"},"dependencies":{"next":"16.0.0","react":"19.2.0","react-dom":"19.2.0"}}'
+            scaffold: nextjs
+            package: '{"name":"smoke","private":true,"scripts":{"dev":"next dev"},"dependencies":{"next":"16.0.0","react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"@types/react":"19.2.0","@types/react-dom":"19.2.0","@types/node":"^24.0.0"}}'
             modules: '"core","tsc","prettier","feature-workflow","eslint","knip","dupes","tailwind","vitest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","react-practices","context7","libraries","next-docs","page-speed"'
           - framework: react
             stacks: '"react"'
-            package: '{"name":"smoke","private":true,"scripts":{"dev":"vite"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"vite":"7.0.0"}}'
+            scaffold: react
+            package: '{"name":"smoke","private":true,"scripts":{"dev":"vite"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"vite":"^8.0.0","@types/react":"19.2.0","@types/react-dom":"19.2.0"}}'
             modules: '"core","tsc","prettier","feature-workflow","oxlint","knip","dupes","tailwind","vitest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","react-practices","context7","libraries","next-docs","page-speed"'
           - framework: python
             stacks: '"python"'
+            scaffold: python
             srcDirs: '"python":["app"]'
             modules: '"core","basedpyright","feature-workflow","context-size","ruff","file-size","vulture","deptry","dupes","import-linter","pytest","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","python-practices","context7","libraries"'
           - framework: node
             stacks: '"node"'
-            package: '{"name":"smoke","private":true,"scripts":{"start":"node index.js"},"dependencies":{"express":"5.1.0"}}'
+            scaffold: node
+            package: '{"name":"smoke","private":true,"type":"module","scripts":{"start":"node dist/index.js"},"dependencies":{"express":"5.1.0"},"devDependencies":{"@types/express":"5.0.0","@types/node":"^24.0.0"}}'
             modules: '"core","tsc","prettier","feature-workflow","context-size","oxlint","knip","dupes","vitest","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","node-practices","context7","libraries"'
           - framework: python+node
             stacks: '"python","node"'
+            scaffold: python,node
             srcDirs: '"python":["app"],"node":["scripts"]'
+            package: '{"name":"smoke","private":true,"type":"module","devDependencies":{"@types/node":"^24.0.0"}}'
             modules: '"core","tsc","basedpyright","prettier","feature-workflow","context-size","oxlint","ruff","file-size","knip","vulture","deptry","dupes","import-linter","vitest","pytest","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","node-practices","python-practices","context7","libraries"'
           - framework: react+python
             stacks: '"react","python"'
-            package: '{"name":"smoke","private":true,"scripts":{"dev":"vite"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"vite":"7.0.0"}}'
+            scaffold: react,python
             srcDirs: '"python":["app"]'
+            package: '{"name":"smoke","private":true,"scripts":{"dev":"vite"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"vite":"^8.0.0","@types/react":"19.2.0","@types/react-dom":"19.2.0"}}'
             modules: '"core","tsc","basedpyright","prettier","feature-workflow","context-size","oxlint","ruff","file-size","knip","vulture","deptry","dupes","import-linter","tailwind","vitest","pytest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","react-practices","python-practices","context7","libraries","page-speed"'
-    env:
-      HARNESS_NO_INSTALL: "1"
+          - framework: react+electron
+            stacks: '"react","electron"'
+            scaffold: react,electron
+            package: '{"name":"smoke","private":true,"scripts":{"dev":"vite"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"vite":"^8.0.0","@types/react":"19.2.0","@types/react-dom":"19.2.0"}}'
+            modules: '"core","tsc","prettier","feature-workflow","oxlint","knip","dupes","tailwind","vitest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","react-practices","context7","libraries","next-docs","page-speed","electron-vitest"'
+          - framework: nextjs+electron
+            stacks: '"nextjs","electron"'
+            scaffold: nextjs,electron
+            package: '{"name":"smoke","private":true,"scripts":{"dev":"next dev"},"dependencies":{"next":"16.0.0","react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"@types/react":"19.2.0","@types/react-dom":"19.2.0","@types/node":"^24.0.0"}}'
+            modules: '"core","tsc","prettier","feature-workflow","eslint","knip","dupes","tailwind","vitest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","react-practices","context7","libraries","next-docs","page-speed","electron-vitest"'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Install the harness with every module
-        run: |
-          mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
-          git init -q
-          if [ -n '${{ matrix.package }}' ]; then echo '${{ matrix.package }}' > package.json; fi
-          case '${{ matrix.stacks }}' in *python*) printf '[project]\nname = "smoke"\nversion = "0.1.0"\n' > pyproject.toml ;; esac
-          node "$GITHUB_WORKSPACE/plugins/codebase-harness/tasks/apply.mjs" '{"stacks":[${{ matrix.stacks }}],"srcDirs":{${{ matrix.srcDirs }}},"modules":[${{ matrix.modules }}]}'
-          case '${{ matrix.stacks }}' in *node*) test -f package.json || { echo "missing package.json"; exit 1; } ;; esac
-          for f in CLAUDE.md .claude/harness.json .claude/settings.json .claude/hooks/check-all.sh .githooks/pre-commit; do
-            test -f "$f" || { echo "missing $f"; exit 1; }
-          done
-      - name: Run it again and expect no change
-        run: |
-          cd "$RUNNER_TEMP/app"
-          git add -A
-          node "$GITHUB_WORKSPACE/plugins/codebase-harness/tasks/apply.mjs" '{}'
-          git diff --exit-code
+      - uses: astral-sh/setup-uv@v7
+        if: contains(matrix.stacks, 'python')
+      - name: New project, harness with its packages, the project's check script, harness again
+        env:
+          APP: ${{ runner.temp }}/app
+          STACKS: ${{ matrix.stacks }}
+          SRC_DIRS: ${{ matrix.srcDirs }}
+          MODULES: ${{ matrix.modules }}
+          PACKAGE: ${{ matrix.package }}
+          SCAFFOLD: ${{ matrix.scaffold }}
+        run: .github/smoke/run.sh
