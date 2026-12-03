@@ -131,14 +131,14 @@ test('user scope skips a skill whose when does not match', () => {
   assert.ok(owned(home).includes('frontend-design'));
 });
 
-test("switching back to project scope takes the on lines back and keeps the project's own", () => {
+test("switching back to project scope keeps the on lines and the project's own", () => {
   const home = tmpHome();
   const dir = makeProject({ 'pyproject.toml': PYPROJECT, '.claude/settings.json': JSON.stringify({ skillOverrides: { mine: 'off' } }) });
   assert.equal(apply(dir, PY_USER, { HOME: home }).status, 0);
   const homeSettings = readFileSync(join(home, '.claude/settings.json'), 'utf8');
   const r = apply(dir, { skillsScope: 'project' }, { HOME: home });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(overrides(join(dir, '.claude/settings.json')), { mine: 'off' });
+  assert.deepEqual(overrides(join(dir, '.claude/settings.json')), { mine: 'off', ...Object.fromEntries(PY_SKILLS.map((s) => [s, 'on'])) });
   assert.equal(readFileSync(join(home, '.claude/settings.json'), 'utf8'), homeSettings);
   assert.deepEqual(owned(home), [...PY_SKILLS].sort());
   assert.ok(r.stdout.includes(`machine skills the harness owns: ${[...PY_SKILLS].sort().join(', ')}; setup offers to remove them`), r.stdout);
@@ -171,4 +171,11 @@ test('skipSkills leaves a skill out in both scopes', () => {
       assert.equal('python-resilience' in overrides(join(dir, '.claude/settings.json')), false);
     }
   }
+});
+
+test('project scope turns its chosen skills on, so an off for the whole machine does not hide them', () => {
+  const dir = makeProject({ 'pyproject.toml': PYPROJECT });
+  const r = apply(dir, { stacks: ['python'], modules: ['core', 'ruff', 'python-practices'] }, { HOME: tmpHome() });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(overrides(join(dir, '.claude/settings.json')), Object.fromEntries(PY_SKILLS.map((s) => [s, 'on'])));
 });

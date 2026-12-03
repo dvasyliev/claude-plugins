@@ -129,7 +129,7 @@ const merged = {
   ...Object.fromEntries(workspaces.map((dir) => [`${dir}/package.json`, { scripts: commandsOf(byPackage[dir]) }])),
   ".claude/settings.json": merge(
     modules.reduce((settings, [, m]) => merge(settings, m.settings ?? {}), {}),
-    { ...(Object.keys(plugins.enabled).length && { enabledPlugins: plugins.enabled }), ...(scope === "user" && { skillOverrides: Object.fromEntries(skills.map((e) => [e.skill, "on"])) }) },
+    { ...(Object.keys(plugins.enabled).length && { enabledPlugins: plugins.enabled }), ...(skills.length && { skillOverrides: Object.fromEntries(skills.map((e) => [e.skill, "on"])) }) },
   ),
   ".mcp.json": { mcpServers: Object.assign({}, ...modules.map(([, m]) => m.mcpServers ?? {})) },
 };
