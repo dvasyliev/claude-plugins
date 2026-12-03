@@ -108,7 +108,15 @@ if (existsSync(legacyBase)) {
   }
 }
 
-removeStale(previous.paths, [...paths, ...projectCopies], base, notes);
+const stays = removeStale(previous.paths, [...paths, ...projectCopies], base, notes);
+// A hook script the harness no longer brings (it runs from the plugin) but the project edited stays, and so does its entry in
+// .claude/settings.json: the entry is left out of what is taken back. The plugin's hook skips itself while the project registers its own.
+const settingsHooks = previous.merged[".claude/settings.json"]?.hooks;
+for (const [event, entries] of Object.entries(settingsHooks ?? {})) {
+  const mine = (entry) => stays.some((path) => entry.hooks?.some((h) => h.command?.includes(path)));
+  settingsHooks[event] = entries.filter((entry) => !mine(entry));
+  for (const path of stays) if (entries.some((e) => e.hooks?.some((h) => h.command?.includes(path)))) notes.push(`.claude/settings.json: its entry for ${path} stays, and that hook runs from the project, not from the plugin`);
+}
 for (const path of projectCopies) notes.push(`${path}: the copy in ~/.claude/skills wins; setup asks whether to delete this one`);
 if (scope === "user") userScope({ skills: skills.map((e) => e.skill), known: old.skillsScope === "user" ? (old.skills ?? []) : [], home, notes });
 else if (old.skillsScope === "user" && ownedSkills(home).length)

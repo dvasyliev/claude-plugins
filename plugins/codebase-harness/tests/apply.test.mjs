@@ -648,3 +648,52 @@ test('an old ctx7 project keeps its context7-mcp skill folder for setup to ask a
   assert.equal(readFileSync(join(dir, '.claude/rules/context7.md'), 'utf8'), CONTEXT7_RULE);
   assert.equal('context7' in mcpServers(dir), false);
 });
+
+const OLD_HOOKS = { 'session-start': 'SessionStart', guard: 'PreToolUse', 'format-lint-file': 'PostToolUse', 'check-all': 'Stop', 'context-size': 'UserPromptSubmit' };
+const oldEntry = (name) => ({ hooks: [{ type: 'command', command: `bash "$CLAUDE_PROJECT_DIR/.claude/hooks/${name}.sh"` }] });
+const hookCommands = (dir) => Object.values(projectSettings(dir).hooks ?? {}).flat().flatMap((e) => e.hooks.map((h) => h.command));
+
+test('the Claude Code hooks come from the plugin: apply writes no hook script or hook setting for them', () => {
+  const dir = makeProject({ 'pyproject.toml': '[project]\nname = "app"\nversion = "0.1.0"\n' });
+  const r = apply(dir, { stacks: ['python'], modules: ['core', 'ruff', 'context-size'] });
+  assert.equal(r.status, 0, r.stderr);
+  for (const name of ['session-start', 'guard', 'format-lint-file', 'context-size']) assert.equal(existsSync(join(dir, `.claude/hooks/${name}.sh`)), false, name);
+  // The check script and CI run these two.
+  for (const name of ['check-all', 'node-version']) assert.ok(existsSync(join(dir, `.claude/hooks/${name}.sh`)), name);
+  assert.deepEqual(hookCommands(dir), []);
+});
+
+test('an update from copied hooks removes the unedited copies and their settings, and keeps an edited one with its entry', () => {
+  const dir = makeProject({ 'pyproject.toml': '[project]\nname = "app"\nversion = "0.1.0"\n' });
+  const answers = { stacks: ['python'], modules: ['core', 'ruff', 'context-size'] };
+  assert.equal(apply(dir, answers).status, 0);
+  // The state an earlier version left: the five scripts, their settings entries, and the records of both.
+  const json = harnessJson(dir);
+  const settings = { hooks: {} };
+  const copies = ['session-start', 'guard', 'format-lint-file', 'context-size'];
+  for (const name of copies) {
+    const path = `.claude/hooks/${name}.sh`;
+    const text = `#!/bin/sh\n# old ${name}\n`;
+    writeFileSync(join(dir, path), text);
+    json.paths.push(path);
+    json.base[path] = text;
+  }
+  for (const [name, event] of Object.entries(OLD_HOOKS)) (settings.hooks[event] ??= []).push(oldEntry(name));
+  json.merged['.claude/settings.json'] = { hooks: structuredClone(settings.hooks) };
+  writeFileSync(join(dir, '.claude/harness.json'), JSON.stringify(json));
+  writeFileSync(join(dir, '.claude/settings.json'), JSON.stringify({ ...settings, permissions: { allow: ['Bash(ls)'] } }));
+  appendFileSync(join(dir, '.claude/hooks/format-lint-file.sh'), '# the project edited this\n');
+
+  const r = apply(dir, {});
+  assert.equal(r.status, 0, r.stderr);
+  for (const name of ['session-start', 'guard', 'context-size']) assert.equal(existsSync(join(dir, `.claude/hooks/${name}.sh`)), false, name);
+  assert.ok(existsSync(join(dir, '.claude/hooks/format-lint-file.sh')));
+  assert.deepEqual(hookCommands(dir), ['bash "$CLAUDE_PROJECT_DIR/.claude/hooks/format-lint-file.sh"']);
+  assert.deepEqual(projectSettings(dir).permissions, { allow: ['Bash(ls)'] });
+  assert.match(r.stdout, /format-lint-file\.sh: no module needs it any more, but the project edited it, so it stays/);
+  assert.match(r.stdout, /its entry for \.claude\/hooks\/format-lint-file\.sh stays/);
+  // The edited copy is the project's now: a later update leaves it and its entry alone.
+  assert.equal(apply(dir, {}).status, 0);
+  assert.ok(existsSync(join(dir, '.claude/hooks/format-lint-file.sh')));
+  assert.deepEqual(hookCommands(dir), ['bash "$CLAUDE_PROJECT_DIR/.claude/hooks/format-lint-file.sh"']);
+});

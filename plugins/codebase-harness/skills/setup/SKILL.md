@@ -49,7 +49,7 @@ Say in one line which required, auto and linter modules go in. Ask about the sug
 - None: no question.
 - Up to 4 questions per call; a second call for the rest.
 
-On an update, the installed modules are the starting point; say what removing one does (its files, scripts, hooks, plugins and MCP servers go; npm packages stay).
+On an update, the installed modules are the starting point; say what removing one does (its files, scripts, settings, plugins and MCP servers go; npm packages stay). The Claude Code hooks are not a module's: they come from this plugin. On an update from a version that copied them into the project, apply.mjs removes the copies (and their entries in `.claude/settings.json`) that the project did not edit, and keeps an edited copy with its entry, which it says in its output; mention those to the user.
 
 Exactly one `linter` module is installed per stack: choose the one the project already uses (its `detect`), else the stack's `linter`. Only a stack where two linter modules apply has a choice (React and Next.js: `eslint` from the web group, `oxlint` from the JavaScript group); ask it, as its own question, only when the project has both or the user wants the other. `apply.mjs` fails with `choose one linter for <stack> of <...>` when a stack has none or several; ask then and run it again.
 
@@ -191,7 +191,7 @@ Then read the `harness:` lines it printed, `git status` and `git diff`:
 
 ## Improving the harness itself
 
-A fix to a harness-owned file (anything the template writes, or the hooks, rules and skills it installs) goes into the template, not only into the project, or the next update overwrites it.
+A fix to a harness-owned file (anything the template writes, or the rules and skills it installs, or the plugin's own hooks in `hooks/`) goes into the template, not only into the project, or the next update overwrites it.
 
 1. Make the change in a checkout of the plugin (`$HARNESS_TEMPLATE`), not in the plugin cache, as its `CLAUDE.md` says: the layout, the conventions, how to try a change and how to release it.
 2. Update the project: step 3 with `HARNESS_TEMPLATE` set to that checkout, or once the plugin itself is updated.

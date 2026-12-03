@@ -2,20 +2,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv, makeProject } from './helpers.mjs';
 
-const hooks = join(dirname(fileURLToPath(import.meta.url)), '..', 'modules/shared/core/all/.claude/hooks');
+const runner = join(dirname(fileURLToPath(import.meta.url)), '..', 'hooks/run.sh');
 
 function project(harness, files = {}) {
   return makeProject({ '.claude/harness.json': JSON.stringify(harness), ...files });
 }
 
 function run(dir, hook, args, input = '', env = {}) {
-  const r = spawnSync('bash', [join(hooks, hook), ...args], {
+  // Through the plugin's dispatcher, as the hooks run.
+  const r = spawnSync('bash', [runner, hook.replace(/\.sh$/, ''), ...args], {
     cwd: dir,
     input,
     encoding: 'utf8',
@@ -268,4 +269,55 @@ test('session-start.sh names harness skills missing on this machine in user scop
   assert.match(r.stdout, /- WARNING: harness skills missing on this machine: b, c; run \/codebase-harness:update\./);
   r = run(project({ skillsScope: 'project', skills: ['a', 'b'] }), 'session-start.sh', [], '', { HOME: home });
   assert.doesNotMatch(r.stdout, /missing on this machine/);
+});
+
+// The plugin's hooks.json and its dispatcher, hooks/run.sh.
+const forcePush = JSON.stringify({ tool_input: { command: 'git push --force' } });
+const own = (name) => ({
+  [`.claude/hooks/${name}.sh`]: '#!/bin/sh\nexit 0\n',
+  '.claude/settings.json': JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: `bash "$CLAUDE_PROJECT_DIR/.claude/hooks/${name}.sh"` }] }] } }),
+});
+
+test('every hook does nothing in a project without .claude/harness.json', () => {
+  const dir = makeProject({});
+  for (const [name, input] of [['guard', forcePush], ['session-start', ''], ['format-lint-file', JSON.stringify({ tool_input: { file_path: join(dir, 'a.ts') } })], ['check-all', '{}'], ['context-size', '{}']]) {
+    const r = run(dir, name, [], input);
+    assert.deepEqual([name, r.status, r.stdout, r.stderr], [name, 0, '', '']);
+  }
+});
+
+test('every hook does nothing when CLAUDE_PROJECT_DIR is not set', () => {
+  const dir = project({ checks: [{ name: 'bad', command: 'false' }], fileChecks: [] });
+  const r = spawnSync('bash', [runner, 'guard'], { cwd: dir, input: forcePush, encoding: 'utf8', env: cleanEnv() });
+  assert.equal(r.status, 0);
+});
+
+test('guard blocks a force push in a project with harness.json', () => {
+  assert.equal(run(project({ checks: [], fileChecks: [] }), 'guard', [], forcePush).status, 2);
+});
+
+test('context-size runs only when harness.json lists the context-size module', () => {
+  const transcript = join(mkdtempSync(join(tmpdir(), 'harness-transcript-')), 't.jsonl');
+  writeFileSync(transcript, JSON.stringify({ message: { usage: { input_tokens: 300000 } } }) + '\n');
+  const input = JSON.stringify({ transcript_path: transcript });
+  assert.match(run(project({ modules: ['core', 'context-size'] }), 'context-size', [], input).stdout, /Session at 300K tokens/);
+  assert.equal(run(project({ modules: ['core'] }), 'context-size', [], input).stdout, '');
+});
+
+test('the plugin hook stays off while the project registers its own copy, and runs when that copy is gone', () => {
+  const dir = project({ checks: [], fileChecks: [] }, own('guard'));
+  assert.equal(run(dir, 'guard', [], forcePush).status, 0);
+  // Registered in the settings but the script is missing: nothing else would run, so the plugin's does.
+  assert.equal(run(project({ checks: [], fileChecks: [] }, { '.claude/settings.json': own('guard')['.claude/settings.json'] }), 'guard', [], forcePush).status, 2);
+  // A copy of another hook does not switch this one off.
+  assert.equal(run(project({ checks: [], fileChecks: [] }, own('format-lint-file')), 'guard', [], forcePush).status, 2);
+});
+
+test('hooks.json registers each hook through run.sh, and every name it passes is a script', () => {
+  const root = join(dirname(runner), '..');
+  const { hooks } = JSON.parse(readFileSync(join(root, 'hooks/hooks.json'), 'utf8'));
+  assert.deepEqual(Object.keys(hooks).sort(), ['PostToolUse', 'PreToolUse', 'SessionStart', 'Stop', 'UserPromptSubmit']);
+  const names = Object.values(hooks).flat().flatMap((e) => e.hooks.map((h) => h.command.match(/\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/run\.sh" (\S+)/)?.[1]));
+  assert.deepEqual(names.sort(), ['check-all', 'context-size', 'format-lint-file', 'guard', 'session-start']);
+  for (const name of names) assert.ok(existsSync(join(root, 'hooks', `${name}.sh`)) || existsSync(join(root, 'modules/shared/core/all/.claude/hooks', `${name}.sh`)), name);
 });

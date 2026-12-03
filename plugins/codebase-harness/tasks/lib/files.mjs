@@ -37,8 +37,9 @@ export function moduleFiles(root, catalog, modules, stacksOf) {
 // The harness version of a file the skill merges by hand; the skill deletes the folder once merged.
 const mergePath = (path) => join(".claude/harness-merge", path);
 
-// Paths no module needs any more are removed, except a file the project has edited.
+// Paths no module needs any more are removed, except a file the project has edited. Returns the edited ones that stay.
 export function removeStale(previousPaths, paths, base, notes) {
+  const stays = [];
   const edited = (path) => path in base && existsSync(path) && readFileSync(path, "utf8") !== base[path];
   // A folder a removed file leaves empty goes too.
   const prune = (dir) => {
@@ -52,13 +53,16 @@ export function removeStale(previousPaths, paths, base, notes) {
       notes.push(`${path}: no module needs it here any more; setup asks whether to delete it`);
       continue;
     }
-    if (edited(path)) notes.push(`${path}: no module needs it any more, but the project edited it, so it stays`);
-    else rmSync(path, { recursive: true, force: true });
+    if (edited(path)) {
+      notes.push(`${path}: no module needs it any more, but the project edited it, so it stays`);
+      stays.push(path);
+    } else rmSync(path, { recursive: true, force: true });
     delete base[path];
     prune(dirname(path));
     if (lock?.skills && path.startsWith(".claude/skills/")) delete lock.skills[path.slice(".claude/skills/".length)];
   }
   if (lock) writeJson("skills-lock.json", lock);
+  return stays;
 }
 
 // The texts as JSON, or nothing when one is not plain JSON (a config with comments).

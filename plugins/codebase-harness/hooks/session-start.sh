@@ -22,7 +22,7 @@ $installed && echo "- Dependencies: installed."
 
 # The hooks run their checks on the Node version the project asks for; say which, or warn when it is not installed.
 node_path=$(node --version 2>/dev/null)
-. "$(dirname "$0")/node-version.sh"
+. "$(dirname "$0")/../modules/shared/core/all/.claude/hooks/node-version.sh"
 if [ -n "$node_switched" ]; then
   echo "- Node: the hooks and checks run on $(node --version) from $node_switched; node on PATH is $node_path, so run tools in Bash as PATH=\"$node_switched:\$PATH\" <command>."
 elif [ -n "$node_wanted" ] && [ -n "$node_path" ]; then

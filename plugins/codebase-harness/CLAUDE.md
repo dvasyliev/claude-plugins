@@ -12,6 +12,7 @@ skills/libraries/                          /codebase-harness:libraries: chooses 
 skills/audit/                              /codebase-harness:audit: checks existing code against the modules' rules, asks what to fix, fixes it
 skills/open-source/                        /codebase-harness:open-source: checks history and files for secrets, adds the public-repository files, sets up GitHub
 references/questions.md                    how the skills ask questions (AskUserQuestion)
+hooks/                                     the Claude Code hooks (hooks.json, run.sh and the scripts), run from the plugin, not copied into projects
 modules.json                               every stack and module
 modules/<group>/<module>/all/              a module's files for every stack it applies to, at their paths in the project
 modules/<group>/<module>/<language>/       its files for one language (js, python), after all/
@@ -43,7 +44,10 @@ tasks/lib/                                 the parts apply.mjs runs, one job per
 | `.claude/rules/harness.md` | Installed modules and commands; always loaded, as a rule with no `paths`. |
 | `.claude/rules/libraries.md` | With the `libraries` module: `modules/shared/libraries/libraries.md` (`libraries-node.md` on `node`, `libraries-python.md` when no `js` stack is chosen; with both, the Python sections follow under `libraries-python-after-js.md` and `paths` adds `**/*.py`; with `electron`, `paths` adds `desktop/**`) with one section per `sections.json` entry of the chosen stacks, written from the `libraries` answers, and merged with the project's edits like a module file. |
 | `.github/dependabot.yml` | With the `dependency-updates` module: a weekly grouped update for GitHub Actions, npm (a `js` stack) and uv (`python`), merged with the project's edits like a module file. |
+| `.claude/hooks/check-all.sh`, `node-version.sh` | From the `core` module. Not registered as hooks: the `check` script and CI run `check-all.sh --force`, and CI has no plugin. The Stop hook runs this same file from the plugin's `modules/` folder. |
 | `core.hooksPath` | `.githooks` when a module brings git hooks, unless the project runs its hooks from elsewhere (husky). |
+
+The Claude Code hooks are not written into projects. `hooks/hooks.json` registers them (session state, guard, format and lint after an edit, the Stop checks, `context-size`), each through `hooks/run.sh <name>`, which does nothing without `$CLAUDE_PROJECT_DIR/.claude/harness.json`, nothing for `context-size` unless harness.json lists that module, and nothing while the project still registers its own `.claude/hooks/<name>.sh` in its settings (a project not updated yet, or with an edited copy). Project paths come from `CLAUDE_PROJECT_DIR` (the session's start folder, also in a worktree; the worktree is the hook input's `cwd`), the plugin's from the script's own folder. Earlier versions copied the scripts and their settings in; on an update `apply.mjs` takes them back like a removed module's files, and keeps an edited script with its settings entry.
 
 A module that goes takes its files (unless the project edited them), scripts, settings, MCP servers and `.gitignore` lines with it; npm packages stay.
 
