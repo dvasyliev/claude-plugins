@@ -47,8 +47,8 @@ test('node + electron writes the desktop configs', () => {
     'desktop/tsconfig.web.json',
     'desktop/.oxlintrc.json',
     'desktop/vitest.config.mts',
-    '.claude/rules/electron.md',
-    '.claude/rules/structure-electron.md',
+    '.claude/rules/harness/electron.md',
+    '.claude/rules/harness/structure-electron.md',
   ])
     assert.ok(existsSync(join(dir, path)), path);
   const oxlint = json(dir, 'desktop/.oxlintrc.json');
@@ -98,7 +98,7 @@ test('node + electron checks', () => {
 test('harness.md lists desktop scripts with -w desktop', () => {
   const dir = makeProject(PROJECT);
   assert.equal(apply(dir, ANSWERS).status, 0);
-  const md = readFileSync(join(dir, '.claude/rules/harness.md'), 'utf8');
+  const md = readFileSync(join(dir, '.claude/rules/harness/harness.md'), 'utf8');
   assert.match(md, /^npm run test +# all unit tests/m);
   assert.match(md, /^npm run app:dev +# the desktop app in dev mode/m);
   assert.match(md, /^npm run -w desktop test +# desktop unit tests/m);
@@ -173,7 +173,7 @@ test('react-practices on node + electron installs its skills once, shadcn only i
   assert.match(npx, /--skill electron /);
   assert.match(bin.log('npm'), /^install --save-dev --save-exact -w desktop .*\belectron\b/m);
   // The rule for outside calls is written for the web stacks' folders, not desktop/.
-  assert.ok(!existsSync(join(dir, '.claude/rules/external-requests.md')));
+  assert.ok(!existsSync(join(dir, '.claude/rules/harness/external-requests.md')));
 });
 
 test('react-practices installs the shadcn skill with a components.json or a shadcn components answer', () => {
@@ -205,7 +205,7 @@ test('libraries on python + node + electron: the React sections too, loaded for 
   const dir = makeProject(BOT);
   const r = apply(dir, { stacks: ['python', 'node', 'electron'], modules: [...BOT_MODULES, 'electron-vitest'] });
   assert.equal(r.status, 0, r.stderr);
-  const rule = readFileSync(join(dir, '.claude/rules/libraries.md'), 'utf8');
+  const rule = readFileSync(join(dir, '.claude/rules/harness/libraries.md'), 'utf8');
   assert.equal(rule.startsWith('---\npaths:\n  - "**/*.{js,mjs,cjs,ts,mts,cts}"\n  - "desktop/**"\n  - "**/*.py"\n---\n'), true);
   for (const heading of ['Components', 'Forms', 'Validation', 'URL state', 'Data', 'Client state', 'Notifications', 'Dates and numbers', 'HTTP', 'Command line'])
     assert.match(rule, new RegExp(`^## ${heading}$`, 'm'), heading);

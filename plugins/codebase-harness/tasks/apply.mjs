@@ -3,9 +3,9 @@
 // Usage: node apply.mjs '{"stacks": ["nextjs"], "modules": [...], "skipChecks": [...], "docsLanguage": "English", "releaseOn": "push"}'
 // An answer left out keeps its value from the last run (.claude/harness.json).
 import { execSync } from "node:child_process";
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { devPort, loadAnswers, packageManager, sourceDirs } from "./lib/answers.mjs";
 import { chooseModules } from "./lib/choose.mjs";
 import { dependabotConfig } from "./lib/dependabot.mjs";
@@ -60,7 +60,7 @@ const files = moduleFiles(root, catalog, modules, stacksOf);
 // Two files have no source file: the libraries rule comes from the `libraries` answers, and the Dependabot config from the
 // stacks (one file can name only package managers the project has, which per-language files cannot do for JS + Python).
 if (wanted.has("libraries")) {
-  files[".claude/rules/libraries.md"] = null;
+  files[".claude/rules/harness/libraries.md"] = null;
   fillLibraryAnswers(root, catalog, stackIds, answers, notes);
 }
 if (wanted.has("dependency-updates")) files[".github/dependabot.yml"] = null;
@@ -107,6 +107,29 @@ if (existsSync(legacyBase)) {
     base[relative(legacyBase, join(d.parentPath, d.name))] ??= readFileSync(join(d.parentPath, d.name), "utf8");
   }
 }
+
+// Earlier versions wrote the rules to .claude/rules/<name>.md; now they go to .claude/rules/harness/. Each one moves with the
+// project's edits (its base moves too, so the next merge runs at the new path). When both exist the new one wins and the old stays.
+for (const path of paths) {
+  const old = path.replace(/^\.claude\/rules\/harness\//, ".claude/rules/");
+  if (old === path || !previous.paths.includes(old)) continue;
+  // The new path counts as the harness's from now on, as the old one did.
+  previous.paths = previous.paths.filter((p) => p !== old);
+  if (!existsSync(old)) continue;
+  if (existsSync(path)) {
+    notes.push(`${old}: the harness rule is now ${path}, which exists too; the old file stays, merge it into the new one and delete it`);
+    delete base[old];
+    continue;
+  }
+  mkdirSync(dirname(path), { recursive: true });
+  renameSync(old, path);
+  previous.paths.push(path);
+  if (old in base) base[path] = base[old];
+  delete base[old];
+  notes.push(`${old}: moved to ${path}`);
+}
+// The old generated summary .claude/rules/harness.md is rewritten as .claude/rules/harness/harness.md.
+if (existsSync(".claude/rules/harness.md") && readFileSync(".claude/rules/harness.md", "utf8").includes("codebase-harness plugin")) rmSync(".claude/rules/harness.md");
 
 const stays = removeStale(previous.paths, [...paths, ...projectCopies], base, notes);
 // A hook script the harness no longer brings (it runs from the plugin) but the project edited stays, and so does its entry in
@@ -210,7 +233,7 @@ rmSync(legacyBase, { recursive: true, force: true });
 // Before 0.29 the always-loaded summary was .claude/harness.md.
 rmSync(".claude/harness.md", { force: true });
 write(
-  ".claude/rules/harness.md",
+  ".claude/rules/harness/harness.md",
   harnessMd({
     modules,
     docsLanguage: answers.docsLanguage,

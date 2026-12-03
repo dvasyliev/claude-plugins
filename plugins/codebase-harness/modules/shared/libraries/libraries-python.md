@@ -3,6 +3,8 @@ paths:
   - "**/*.py"
 ---
 
+<!-- Written by the codebase-harness plugin. Change it with /codebase-harness:setup; edits here are merged on update. -->
+
 # Libraries
 
 When to use what the platform gives and when to reach for a library. The platform here means Python and its standard library. One library per job.

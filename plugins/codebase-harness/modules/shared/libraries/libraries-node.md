@@ -3,6 +3,8 @@ paths:
   - "**/*.{js,mjs,cjs,ts,mts,cts}"
 ---
 
+<!-- Written by the codebase-harness plugin. Change it with /codebase-harness:setup; edits here are merged on update. -->
+
 # Libraries
 
 When to use what the platform gives and when to reach for a library. The platform here means Node.js and its built-in modules (`node:fs`, `node:util`, `fetch` and the rest). One library per job.

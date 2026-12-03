@@ -87,11 +87,11 @@
       "description": "Claude Code hooks, the structure, hooks and skills-and-subagents docs rules, and the `check` script that runs every check.",
       "group": "shared",
       "category": "core",
-      "audit": [".claude/rules/structure.md"],
+      "audit": [".claude/rules/harness/structure.md"],
       "required": true,
       "by": {
         "js": {
-          "audit": [".claude/rules/javascript.md"],
+          "audit": [".claude/rules/harness/javascript.md"],
           "scripts": {
             "check": {
               "command": ".claude/hooks/check-all.sh --force",
@@ -100,20 +100,20 @@
           }
         },
         "react": {
-          "audit": [".claude/rules/structure-react.md"]
+          "audit": [".claude/rules/harness/structure-react.md"]
         },
         "nextjs": {
-          "audit": [".claude/rules/structure-nextjs.md"]
+          "audit": [".claude/rules/harness/structure-nextjs.md"]
         },
         "node": {
-          "audit": [".claude/rules/structure-node.md"],
+          "audit": [".claude/rules/harness/structure-node.md"],
           "gitignore": ["node_modules/"]
         },
         "python": {
-          "audit": [".claude/rules/structure-python.md"]
+          "audit": [".claude/rules/harness/structure-python.md"]
         },
         "electron": {
-          "audit": [".claude/rules/structure-electron.md"],
+          "audit": [".claude/rules/harness/structure-electron.md"],
           "gitignore": ["desktop/out/", "desktop/dist/", "desktop/*.tsbuildinfo"]
         }
       }
@@ -125,7 +125,7 @@
       "required": true,
       "by": {
         "electron": {
-          "audit": [".claude/rules/electron.md", ".claude/skills/electron"],
+          "audit": [".claude/rules/harness/electron.md", ".claude/skills/electron"],
           "scripts": {
             "dev": {
               "command": "install-electron && env -u ELECTRON_RUN_AS_NODE electron-vite dev --remoteDebuggingPort 9333",
@@ -540,7 +540,7 @@
           "creates": [".dependency-cruiser-known-violations.json"]
         }
       ],
-      "audit": [".claude/rules/structure-node.md"]
+      "audit": [".claude/rules/harness/structure-node.md"]
     },
     "vulture": {
       "description": "vulture: unused Python code in the source folders, checked at the end of every turn.",
@@ -667,7 +667,7 @@
           "devDependencies": ["@eloqnt/format-i18next-json"]
         }
       },
-      "audit": [".claude/rules/i18n.md"]
+      "audit": [".claude/rules/harness/i18n.md"]
     },
     "tailwind": {
       "description": "Prettier plugin that sorts Tailwind classes, with its .prettierrc.json.",
@@ -688,7 +688,7 @@
       "detect": {
         "devDependencies": ["vitest"]
       },
-      "audit": [".claude/rules/tests-unit.md"],
+      "audit": [".claude/rules/harness/tests-unit.md"],
       "scripts": {
         "test": {
           "command": "vitest run --passWithNoTests",
@@ -774,13 +774,13 @@
       ],
       "devDependencies": ["pytest", "pytest-cov", "pytest-testmon", "responses"],
       "gitignore": ["/.coverage", "/.testmondata*"],
-      "audit": [".claude/rules/tests-python.md"]
+      "audit": [".claude/rules/harness/tests-python.md"]
     },
     "playwright": {
       "description": "Playwright end-to-end tests with axe accessibility checks, the playwright-cli skill for browser checks, and a pre-push hook that runs them.",
       "group": "web",
       "category": "testing",
-      "audit": [".claude/rules/tests-e2e.md"],
+      "audit": [".claude/rules/harness/tests-e2e.md"],
       "recommended": true,
       "detect": {
         "devDependencies": ["@playwright/test"]
@@ -895,7 +895,7 @@
         ".claude/skills/vercel-react-best-practices",
         ".claude/skills/vercel-composition-patterns",
         ".claude/skills/web-design-guidelines",
-        ".claude/rules/external-requests.md"
+        ".claude/rules/harness/external-requests.md"
       ],
       "skills": [
         { "repo": "vercel-labs/agent-skills", "skill": "vercel-react-best-practices" },
@@ -930,7 +930,7 @@
         ".claude/skills/nodejs-backend-patterns",
         ".claude/skills/modern-javascript-patterns",
         ".claude/skills/javascript-testing-patterns",
-        ".claude/rules/external-requests.md"
+        ".claude/rules/harness/external-requests.md"
       ],
       "skills": [
         { "repo": "wshobson/agents", "skill": "nodejs-backend-patterns" },
@@ -950,7 +950,7 @@
         ".claude/skills/python-project-structure",
         ".claude/skills/python-resilience",
         ".claude/skills/python-testing-patterns",
-        ".claude/rules/external-requests-python.md"
+        ".claude/rules/harness/external-requests-python.md"
       ],
       "skills": [
         { "repo": "wshobson/agents", "skill": "python-anti-patterns" },
@@ -972,7 +972,7 @@
       "description": "A rule on when to use the platform and when a library, with the library chosen for each job (components, forms, validation, URL state, data and more; on Node: validation, dates, HTTP, retries, HTTP mocks; on Python: HTTP, retries, HTTP mocks, command line, validation).",
       "group": "shared",
       "category": "best-practices",
-      "audit": [".claude/rules/libraries.md"],
+      "audit": [".claude/rules/harness/libraries.md"],
       "recommended": true
     },
     "next-docs": {
@@ -994,7 +994,7 @@
       "description": "Rules for fast pages and lists, how to measure them with the Chrome DevTools MCP server, and (on React) a bundle size check.",
       "group": "web",
       "category": "performance",
-      "audit": [".claude/rules/data-loading.md", ".claude/rules/page-loading.md"],
+      "audit": [".claude/rules/harness/data-loading.md", ".claude/rules/harness/page-loading.md"],
       "recommended": true,
       "by": {
         "react": {

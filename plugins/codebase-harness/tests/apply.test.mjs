@@ -1,7 +1,7 @@
 // apply.mjs answers: stacks in place of one framework, and the checks on them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -395,10 +395,10 @@ test("an edited structure.md keeps the project's line after the rewrite", () => 
   const dir = makeProject({ 'package.json': REACT_PKG });
   const answers = { stacks: ['react'], modules: ['core', 'oxlint'] };
   assert.equal(apply(dir, answers).status, 0);
-  const rule = join(dir, '.claude', 'rules', 'structure.md');
+  const rule = join(dir, '.claude', 'rules', 'harness', 'structure.md');
   // Not at the end: two edits at the same spot would conflict.
   writeFileSync(rule, readFileSync(rule, 'utf8').replace('# Structure\n', '# Structure\n\n- Project line.\n'));
-  appendFileSync(join(copy, 'modules', 'shared', 'core', 'all', '.claude', 'rules', 'structure.md'), '\n## Growing\n');
+  appendFileSync(join(copy, 'modules', 'shared', 'core', 'all', '.claude', 'rules', 'harness', 'structure.md'), '\n## Growing\n');
   const r = applyFrom(join(copy, 'tasks', 'apply.mjs'), dir, answers);
   assert.equal(r.status, 0, r.stderr);
   const text = readFileSync(rule, 'utf8');
@@ -482,7 +482,7 @@ test('javascript.md is written on react, nextjs and node, and not on python alon
     const dir = makeProject(files);
     const r = apply(dir, answers);
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(existsSync(join(dir, '.claude/rules/javascript.md')), expected, answers.stacks[0]);
+    assert.equal(existsSync(join(dir, '.claude/rules/harness/javascript.md')), expected, answers.stacks[0]);
   }
 });
 
@@ -519,7 +519,7 @@ test('i18n comes with next-intl: its rule, its check and the eslint block, and s
   const json = harnessJson(dir);
   assert.ok(json.modules.includes('i18n'));
   assert.ok(json.checks.some((c) => c.name === 'i18n'));
-  assert.match(readFileSync(join(dir, '.claude/rules/i18n.md'), 'utf8'), /createNavigation/);
+  assert.match(readFileSync(join(dir, '.claude/rules/harness/i18n.md'), 'utf8'), /createNavigation/);
   assert.match(readFileSync(join(dir, '.eloqnt/config.ts'), 'utf8'), /srcPath/);
   assert.match(readFileSync(join(dir, 'eslint.config.mjs'), 'utf8'), /i18next\/no-literal-string/);
   const plain = makeProject({ 'package.json': NEXT_PKG, 'app/page.tsx': '' });
@@ -595,7 +595,7 @@ test('harness.json lists the chosen skills', () => {
 const projectSettings = (dir) => JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
 const mcpServers = (dir) => (existsSync(join(dir, '.mcp.json')) ? JSON.parse(readFileSync(join(dir, '.mcp.json'), 'utf8')).mcpServers : {});
 const PLUGIN_MODULES = ['core', 'oxlint', 'feature-workflow', 'context7'];
-const CONTEXT7_RULE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../modules/shared/context7/all/.claude/rules/context7.md'), 'utf8');
+const CONTEXT7_RULE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../modules/shared/context7/all/.claude/rules/harness/context7.md'), 'utf8');
 
 test('the catalog plugins are installed for the user and enabled in the project', () => {
   const dir = makeProject({ 'package.json': REACT_PKG });
@@ -605,7 +605,7 @@ test('the catalog plugins are installed for the user and enabled in the project'
   assert.equal(enabled['superpowers@claude-plugins-official'], true);
   assert.equal(enabled['context7@claude-plugins-official'], true);
   assert.equal('context7' in mcpServers(dir), false);
-  assert.equal(readFileSync(join(dir, '.claude/rules/context7.md'), 'utf8'), CONTEXT7_RULE);
+  assert.equal(readFileSync(join(dir, '.claude/rules/harness/context7.md'), 'utf8'), CONTEXT7_RULE);
 });
 
 test('pluginPlan installs only the catalog ids and enables the chosen ones', () => {
@@ -630,7 +630,7 @@ test('context7 false keeps the rule and adds no plugin', () => {
   const dir = makeProject({ 'package.json': REACT_PKG });
   assert.equal(apply(dir, { stacks: ['react'], modules: PLUGIN_MODULES, pluginIds: { context7: false } }).status, 0);
   assert.equal('context7@claude-plugins-official' in projectSettings(dir).enabledPlugins, false);
-  assert.equal(readFileSync(join(dir, '.claude/rules/context7.md'), 'utf8'), CONTEXT7_RULE);
+  assert.equal(readFileSync(join(dir, '.claude/rules/harness/context7.md'), 'utf8'), CONTEXT7_RULE);
 });
 
 test('an old ctx7 project keeps its context7-mcp skill folder for setup to ask about', () => {
@@ -645,7 +645,7 @@ test('an old ctx7 project keeps its context7-mcp skill folder for setup to ask a
   assert.equal(r.status, 0, r.stderr);
   assert.equal(existsSync(join(dir, '.claude/skills/context7-mcp/SKILL.md')), true);
   assert.ok(r.stdout.includes('.claude/skills/context7-mcp: no module needs it here any more; setup asks whether to delete it'), r.stdout);
-  assert.equal(readFileSync(join(dir, '.claude/rules/context7.md'), 'utf8'), CONTEXT7_RULE);
+  assert.equal(readFileSync(join(dir, '.claude/rules/harness/context7.md'), 'utf8'), CONTEXT7_RULE);
   assert.equal('context7' in mcpServers(dir), false);
 });
 
@@ -696,4 +696,82 @@ test('an update from copied hooks removes the unedited copies and their settings
   assert.equal(apply(dir, {}).status, 0);
   assert.ok(existsSync(join(dir, '.claude/hooks/format-lint-file.sh')));
   assert.deepEqual(hookCommands(dir), ['bash "$CLAUDE_PROJECT_DIR/.claude/hooks/format-lint-file.sh"']);
+});
+
+const RULES_COMMENT = /^<!-- Written by the codebase-harness plugin/m;
+const ruleFiles = (dir, sub = '') => readdirSync(join(dir, '.claude/rules', sub), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name);
+
+// The earlier layout: the rules in .claude/rules/ (no comment line), their bases keyed there, and the old harness.md.
+function toOldRulesLayout(dir) {
+  const json = harnessJson(dir);
+  const strip = (text) => text.replace(/^<!-- Written by the codebase-harness plugin\..*-->\n\n?/m, '');
+  for (const path of json.paths.filter((p) => p.startsWith('.claude/rules/harness/'))) {
+    const old = path.replace('rules/harness/', 'rules/');
+    writeFileSync(join(dir, old), strip(readFileSync(join(dir, path), 'utf8')));
+    rmSync(join(dir, path));
+    json.base[old] = strip(json.base[path]);
+    delete json.base[path];
+    json.paths[json.paths.indexOf(path)] = old;
+  }
+  writeFileSync(join(dir, '.claude/rules/harness.md'), '# Harness\n\nWritten by the codebase-harness plugin from `.claude/harness.json`; do not edit by hand.\n');
+  rmSync(join(dir, '.claude/rules/harness/harness.md'));
+  writeFileSync(join(dir, '.claude/harness.json'), JSON.stringify(json));
+}
+
+test('a fresh install writes every harness rule into .claude/rules/harness/ with the plugin comment', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  assert.equal(apply(dir, { stacks: ['react'], modules: ['core', 'oxlint', 'libraries'] }).status, 0);
+  assert.deepEqual(ruleFiles(dir), []);
+  assert.ok(ruleFiles(dir, 'harness').includes('harness.md'));
+  assert.ok(ruleFiles(dir, 'harness').includes('libraries.md'));
+  for (const name of ruleFiles(dir, 'harness')) assert.match(readFileSync(join(dir, '.claude/rules/harness', name), 'utf8'), RULES_COMMENT, name);
+  assert.match(readFileSync(join(dir, '.claude/rules/harness/libraries.md'), 'utf8'), /^---\npaths:\n(?: {2}- ".+"\n)+---\n\n<!-- Written/);
+});
+
+test('an update moves the old .claude/rules/<name>.md files into harness/ and drops the old harness.md', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  const answers = { stacks: ['react'], modules: ['core', 'oxlint'] };
+  assert.equal(apply(dir, answers).status, 0);
+  const fresh = readFileSync(join(dir, '.claude/rules/harness/structure.md'), 'utf8');
+  toOldRulesLayout(dir);
+  const r = apply(dir, answers);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(join(dir, '.claude/rules/harness/structure.md'), 'utf8'), fresh);
+  assert.deepEqual(ruleFiles(dir), []);
+  assert.match(readFileSync(join(dir, '.claude/rules/harness/harness.md'), 'utf8'), RULES_COMMENT);
+  assert.ok(r.stdout.includes('.claude/rules/structure.md: moved to .claude/rules/harness/structure.md'), r.stdout);
+  const json = harnessJson(dir);
+  assert.ok(json.paths.includes('.claude/rules/harness/structure.md') && !json.paths.includes('.claude/rules/structure.md'));
+  assert.ok('.claude/rules/harness/structure.md' in json.base && !('.claude/rules/structure.md' in json.base));
+});
+
+test("an update keeps the project's edit of a rule it moves and merges the plugin's new text into it", () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  const answers = { stacks: ['react'], modules: ['core', 'oxlint'] };
+  assert.equal(apply(dir, answers).status, 0);
+  toOldRulesLayout(dir);
+  const old = join(dir, '.claude/rules/structure.md');
+  writeFileSync(old, readFileSync(old, 'utf8').replace('# Structure\n', '# Structure\n\n- Project line.\n'));
+  const r = apply(dir, answers);
+  assert.equal(r.status, 0, r.stderr);
+  const text = readFileSync(join(dir, '.claude/rules/harness/structure.md'), 'utf8');
+  assert.ok(text.includes('- Project line.'));
+  assert.match(text, RULES_COMMENT);
+  assert.ok(!text.includes('<<<<<<<'));
+  assert.equal(existsSync(old), false);
+});
+
+test('an update with both the old and the new rule file keeps both and says so', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  const answers = { stacks: ['react'], modules: ['core', 'oxlint'] };
+  assert.equal(apply(dir, answers).status, 0);
+  const fresh = readFileSync(join(dir, '.claude/rules/harness/structure.md'), 'utf8');
+  toOldRulesLayout(dir);
+  writeFileSync(join(dir, '.claude/rules/harness/structure.md'), fresh);
+  writeFileSync(join(dir, '.claude/rules/structure.md'), 'old copy\n');
+  const r = apply(dir, answers);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(join(dir, '.claude/rules/structure.md'), 'utf8'), 'old copy\n');
+  assert.equal(readFileSync(join(dir, '.claude/rules/harness/structure.md'), 'utf8'), fresh);
+  assert.ok(r.stdout.includes('.claude/rules/structure.md: the harness rule is now .claude/rules/harness/structure.md, which exists too'), r.stdout);
 });

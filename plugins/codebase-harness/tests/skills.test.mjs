@@ -16,31 +16,31 @@ test('each practices module writes its skills rule on its stacks', () => {
   const py = makeProject({ 'pyproject.toml': PYPROJECT });
   let r = apply(py, { stacks: ['python'], modules: ['core', 'ruff', 'python-practices'] });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(read(py, '.claude/rules/skills-python.md'), /^---\npaths:\n {2}- "\*\*\/\*\.py"\n---\n/);
-  assert.match(read(py, '.claude/rules/skills-python.md'), /`python-error-handling`/);
+  assert.match(read(py, '.claude/rules/harness/skills-python.md'), /^---\npaths:\n {2}- "\*\*\/\*\.py"\n---\n/);
+  assert.match(read(py, '.claude/rules/harness/skills-python.md'), /`python-error-handling`/);
 
   const web = makeProject({ 'package.json': REACT_PKG });
   r = apply(web, { stacks: ['react'], modules: ['core', 'oxlint', 'react-practices'] });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(read(web, '.claude/rules/skills-react.md'), /^---\npaths:\n(?: {2}- ".+"\n)*? {2}- "src\/\*\*"\n(?: {2}- ".+"\n)*---\n/);
-  assert.match(read(web, '.claude/rules/skills-react.md'), /`frontend-design`/);
-  assert.equal(existsSync(join(web, '.claude/rules/browser-check.md')), false);
+  assert.match(read(web, '.claude/rules/harness/skills-react.md'), /^---\npaths:\n(?: {2}- ".+"\n)*? {2}- "src\/\*\*"\n(?: {2}- ".+"\n)*---\n/);
+  assert.match(read(web, '.claude/rules/harness/skills-react.md'), /`frontend-design`/);
+  assert.equal(existsSync(join(web, '.claude/rules/harness/browser-check.md')), false);
 
   const desk = makeProject({ 'package.json': NODE_PKG, 'tsconfig.json': '{"include":["src"]}' });
   r = apply(desk, { stacks: ['node', 'electron'], modules: ['core', 'tsc', 'prettier', 'oxlint', 'node-practices', 'react-practices'] });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(read(desk, '.claude/rules/skills-node.md'), /^---\npaths:\n {2}- "\*\*\/\*\.\{js,mjs,cjs,ts,mts,cts\}"\n---\n/);
-  assert.match(read(desk, '.claude/rules/skills-electron.md'), /^---\npaths:\n {2}- "desktop\/\*\*"\n---\n/);
-  assert.match(read(desk, '.claude/rules/skills-electron.md'), /agent-browser@0\.43\.0/);
-  assert.equal(read(desk, '.claude/rules/skills-react.md'), read(web, '.claude/rules/skills-react.md'));
+  assert.match(read(desk, '.claude/rules/harness/skills-node.md'), /^---\npaths:\n {2}- "\*\*\/\*\.\{js,mjs,cjs,ts,mts,cts\}"\n---\n/);
+  assert.match(read(desk, '.claude/rules/harness/skills-electron.md'), /^---\npaths:\n {2}- "desktop\/\*\*"\n---\n/);
+  assert.match(read(desk, '.claude/rules/harness/skills-electron.md'), /agent-browser@0\.43\.0/);
+  assert.equal(read(desk, '.claude/rules/harness/skills-react.md'), read(web, '.claude/rules/harness/skills-react.md'));
 });
 
 test('playwright writes the browser-check rule with the screenshot steps', () => {
   const web = makeProject({ 'package.json': REACT_PKG });
   const r = apply(web, { stacks: ['react'], modules: ['core', 'oxlint', 'playwright'] });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(read(web, '.claude/rules/browser-check.md'), /npx playwright-cli -s=<feature> open/);
-  assert.match(read(web, '.claude/rules/browser-check.md'), /## Screenshots/);
+  assert.match(read(web, '.claude/rules/harness/browser-check.md'), /npx playwright-cli -s=<feature> open/);
+  assert.match(read(web, '.claude/rules/harness/browser-check.md'), /## Screenshots/);
 });
 
 test("the feature skill names no stack and no other author's skill", () => {

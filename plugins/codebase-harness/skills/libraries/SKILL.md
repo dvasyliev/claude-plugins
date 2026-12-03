@@ -12,6 +12,6 @@ Sets the `libraries` answers of a project that already has the harness, and adds
 3. Stop if the `version` in `.claude/harness.json` is older than the template's: running it here would also update every module. Offer `/codebase-harness:update` first.
 4. Follow setup's **Libraries** step for every section of the project's `stacks`, not only those with no answer: a current answer is the recommended library, and the user can change any of them.
 5. Run setup's step 3 with only the answers that change: `libraries`, and `modules` with `libraries` added when it is not listed.
-6. Follow setup's merge steps for the `harness:` lines it printed. A `.claude/rules/libraries.md` the project wrote by hand comes up as a file the project already had.
-7. Run the `check` script, then commit only `.claude/harness.json`, `.claude/rules/libraries.md` and `.claude/rules/harness.md`, with the message `chore(harness): set the libraries`.
+6. Follow setup's merge steps for the `harness:` lines it printed. A `.claude/rules/harness/libraries.md` the project wrote by hand comes up as a file the project already had.
+7. Run the `check` script, then commit only `.claude/harness.json`, `.claude/rules/harness/libraries.md` and `.claude/rules/harness/harness.md`, with the message `chore(harness): set the libraries`.
 8. Tell the user what changed, section by section.
