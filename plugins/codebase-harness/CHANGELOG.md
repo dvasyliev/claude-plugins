@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.2 (2026-12-04)
+
+### Fixes
+
+- nest next.js and test configs and hide their build folders (110fcdb)
+
 ## 3.4.1 (2026-12-04)
 
 ### Fixes
