@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.3.0 (2026-12-04)
+
+### Features
+
+- write every harness rule into .claude/rules/harness/ (cc7e6e0)
+- run the Claude Code hooks from the plugin (0525a36)
+- add a rule to fetch the Claude Code docs for skills and subagents (eab538b)
+
+### Fixes
+
+- wait for busy end-to-end ports before the pre-push tests (be5240c)
+
 ## 3.2.0 (2026-12-03)
 
 ### Features
