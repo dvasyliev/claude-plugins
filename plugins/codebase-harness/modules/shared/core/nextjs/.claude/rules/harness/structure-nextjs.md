@@ -50,6 +50,10 @@ Before adding a component, search the shared folder for one that already does it
 - Route segments (`app/<route>/[id]`) and `src/` do not count towards the nesting limit, since the URL sets them.
 - Next.js still reads special file names in a folder inside `app/` without the `_` prefix (an older `app/components/`): never name a file there after a convention in "Routing Files" or "Metadata file conventions" (`page.tsx`, `error.tsx`, `icon.tsx`).
 
+## New routes
+
+After adding a `page`, `layout` or `route` file, run the `typecheck` script before going on: it regenerates the route types (`PageProps<"/path">`, `LayoutProps`, `RouteContext`). Until then they do not exist for the new route, and the edit hook's lint reports each use as an unsafe `error` type.
+
 ## Tests and imports
 
 - A test sits next to its file and moves with it.
