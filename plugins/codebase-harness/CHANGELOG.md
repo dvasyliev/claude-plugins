@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.0 (2026-12-04)
+
+### Features
+
+- add the editor module for VS Code file nesting and hidden caches (d9e17da)
+
 ## 3.3.0 (2026-12-04)
 
 ### Features
