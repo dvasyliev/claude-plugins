@@ -47,7 +47,7 @@ test('a python-only project needs no package.json and no port', () => {
   const json = harnessJson(dir);
   assert.deepEqual(json.stacks, ['python']);
   assert.equal('port' in json, false);
-  assert.doesNotMatch(readFileSync(join(dir, '.claude/rules/harness.md'), 'utf8'), /run dev/);
+  assert.doesNotMatch(readFileSync(join(dir, '.claude/rules/harness/harness.md'), 'utf8'), /run dev/);
 });
 
 test('a pnpm React and Python project runs js checks through pnpm and Python ones through uv', () => {
@@ -81,7 +81,7 @@ test('python checks: ruff and basedpyright, in catalog order, and a second run c
     ['ruff', 'uv run ruff check --fix --force-exclude', true, ['py']],
     ['ruff-format', 'uv run ruff format', false, ['py']],
   ]);
-  for (const f of ['ruff.toml', 'pyrightconfig.json', '.claude/rules/python.md', '.claude/checks/file-size.sh']) assert.ok(existsSync(join(dir, f)), f);
+  for (const f of ['ruff.toml', 'pyrightconfig.json', '.claude/rules/harness/python.md', '.claude/checks/file-size.sh']) assert.ok(existsSync(join(dir, f)), f);
   const before = snapshot(dir);
   assert.equal(apply(dir, {}).status, 0);
   assert.deepEqual(snapshot(dir), before);
@@ -90,7 +90,7 @@ test('python checks: ruff and basedpyright, in catalog order, and a second run c
 test('harness.md lists the direct ruff script', () => {
   const dir = makeProject({ 'pyproject.toml': PYPROJECT });
   assert.equal(apply(dir, PY_ANSWERS).status, 0);
-  assert.match(readFileSync(join(dir, '.claude/rules/harness.md'), 'utf8'), /^uv run ruff check \.  # Ruff lint$/m);
+  assert.match(readFileSync(join(dir, '.claude/rules/harness/harness.md'), 'utf8'), /^uv run ruff check \.  # Ruff lint$/m);
 });
 
 test('settings in pyproject.toml that a harness file now overrides are reported', () => {
@@ -180,7 +180,7 @@ test('python-only: pytest, vulture, deptry, jscpd through npx, and the reports',
   assert.equal(checks.find((c) => c.name === 'pytest').turnCommand, 'uv run pytest --testmon || [ $? -eq 5 ]');
   assert.equal(command('test'), undefined);
   assert.deepEqual(reports.map((x) => x.name), ['ruff-strict', 'coverage']);
-  for (const f of ['pytest.ini', '.coveragerc', '.claude/rules/tests-python.md']) assert.ok(existsSync(join(dir, f)), f);
+  for (const f of ['pytest.ini', '.coveragerc', '.claude/rules/harness/tests-python.md']) assert.ok(existsSync(join(dir, f)), f);
   assert.match(readFileSync(join(dir, '.gitignore'), 'utf8'), /^\/\.coverage$/m);
   assert.match(readFileSync(join(dir, '.gitignore'), 'utf8'), /^\/\.testmondata\*$/m);
   assert.equal(existsSync(join(dir, 'package.json')), false);
@@ -211,7 +211,7 @@ test('React and Python: dupes is a package.json script covering both stacks, tes
 });
 
 test('libraries: python-only gets the Python sections only, React and Python get both', () => {
-  const rule = (dir) => readFileSync(join(dir, '.claude/rules/libraries.md'), 'utf8');
+  const rule = (dir) => readFileSync(join(dir, '.claude/rules/harness/libraries.md'), 'utf8');
   const dir = makeProject({ 'pyproject.toml': PYPROJECT });
   const r = apply(dir, { stacks: ['python'], modules: ['core', 'ruff', 'libraries'], srcDirs: { python: ['app'] } });
   assert.equal(r.status, 0, r.stderr);
@@ -278,7 +278,7 @@ test('a python-only project with a dev script in package.json gets no port', () 
 test('structure-python.md names the test import mode and the script entry', () => {
   const dir = makeProject({ 'pyproject.toml': PYPROJECT });
   assert.equal(apply(dir, PY_ANSWERS).status, 0);
-  const rule = readFileSync(join(dir, '.claude/rules/structure-python.md'), 'utf8');
+  const rule = readFileSync(join(dir, '.claude/rules/harness/structure-python.md'), 'utf8');
   assert.ok(rule.includes('--import-mode=importlib'));
   assert.ok(rule.includes('[project.scripts]'));
 });

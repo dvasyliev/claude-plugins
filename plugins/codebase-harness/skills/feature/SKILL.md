@@ -5,11 +5,11 @@ description: Use when building any user-facing feature, from the request to the 
 
 # Building a feature
 
-This skill applies when `feature-workflow` is in the harness modules listed in `.claude/rules/harness.md`; otherwise say so and offer `/codebase-harness:setup`.
+This skill applies when `feature-workflow` is in the harness modules listed in `.claude/rules/harness/harness.md`; otherwise say so and offer `/codebase-harness:setup`.
 
 Go through the steps below in order.
 
-A step or sentence marked with a module (such as "With `playwright`") applies only when that module is in the harness modules listed in `.claude/rules/harness.md`; skip it otherwise.
+A step or sentence marked with a module (such as "With `playwright`") applies only when that module is in the harness modules listed in `.claude/rules/harness/harness.md`; skip it otherwise.
 
 ## One feature per session
 
@@ -19,7 +19,7 @@ Every turn re-reads the whole conversation, so a feature built after another one
 
 Start from the feature's spec in `docs/superpowers/specs/`, if it has one. Note what existing code is reused and what the feature replaces.
 
-Specs and plans go where superpowers puts them, in the docs language given in `.claude/rules/harness.md`: a spec (from `superpowers:brainstorming` or written by hand) in `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, a plan in `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md` with the `writing-plans` header and a `**Spec:**` line pointing to its spec.
+Specs and plans go where superpowers puts them, in the docs language given in `.claude/rules/harness/harness.md`: a spec (from `superpowers:brainstorming` or written by hand) in `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, a plan in `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md` with the `writing-plans` header and a `**Spec:**` line pointing to its spec.
 
 Then decide what the request needs:
 
@@ -33,7 +33,7 @@ Use `superpowers:writing-plans`. List each scenario's user steps with the expect
 
 Show the plan and wait for the user's approval when `superpowers:brainstorming` produced a written spec, or when the plan does something hard to undo: a database schema change or migration, a change to a public API, deleting data, or removing something users have. Otherwise start at once.
 
-Before the first task, decide where to work (`main` or a worktree) as the `feature-workflow` rule says; when it calls for offering a worktree, ask in the same `AskUserQuestion` call as the plan approval, if there is one. Then carry out the plan as `.claude/rules/plan-execution.md` says.
+Before the first task, decide where to work (`main` or a worktree) as the `feature-workflow` rule says; when it calls for offering a worktree, ask in the same `AskUserQuestion` call as the plan approval, if there is one. Then carry out the plan as `.claude/rules/harness/plan-execution.md` says.
 
 With `playwright`: make the end-to-end tests the plan's last task, so the final review that both ways of carrying it out end with covers them; that review is the feature's review. The browser check stays with you, not the subagents.
 
@@ -41,7 +41,7 @@ Ask the user only about what the spec leaves open, not about how to execute.
 
 ## Skills
 
-Before the first task's code, read the skills rule of each stack the feature touches (`.claude/rules/skills-*.md`) and follow it.
+Before the first task's code, read the skills rule of each stack the feature touches (`.claude/rules/harness/skills-*.md`) and follow it.
 
 ## Unit tests first (with `vitest` or `pytest`)
 

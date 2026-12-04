@@ -14,7 +14,7 @@ function check(files) {
   return { status: r.status, out: r.stdout + r.stderr };
 }
 
-const code = 'const { STRIPE_KEY } = process.env;\nfetch(process.env.APP_URL);\nprocess.env.NODE_ENV;\n';
+const code = 'const { STRIPE_KEY } = process.env;\nfetch(process.env.APP_URL);\nprocess.env.NODE_ENV;\nprocess.env.VITEST;\n';
 
 test('env-sync is green when the three agree, with any names and comments', () => {
   const r = check({

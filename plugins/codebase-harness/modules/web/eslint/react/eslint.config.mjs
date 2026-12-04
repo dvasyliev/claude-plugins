@@ -8,7 +8,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
-// Text written in JSX instead of a translated message (.claude/rules/i18n.md).
+// Text written in JSX instead of a translated message (.claude/rules/harness/i18n.md).
 // The i18n module installs eslint-plugin-i18next; without it there is nothing
 // to translate and the block is left out.
 const i18next = await import("eslint-plugin-i18next").then(

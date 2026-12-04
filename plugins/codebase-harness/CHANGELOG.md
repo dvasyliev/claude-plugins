@@ -1,5 +1,41 @@
 # Changelog
 
+## 3.4.3 (2026-12-04)
+
+### Fixes
+
+- keep uv extras in git hooks and treat VITEST as builtin (a617168)
+
+## 3.4.2 (2026-12-04)
+
+### Fixes
+
+- nest next.js and test configs and hide their build folders (110fcdb)
+
+## 3.4.1 (2026-12-04)
+
+### Fixes
+
+- nest config files by exact name, not glob (47b0171)
+
+## 3.4.0 (2026-12-04)
+
+### Features
+
+- add the editor module for VS Code file nesting and hidden caches (d9e17da)
+
+## 3.3.0 (2026-12-04)
+
+### Features
+
+- write every harness rule into .claude/rules/harness/ (cc7e6e0)
+- run the Claude Code hooks from the plugin (0525a36)
+- add a rule to fetch the Claude Code docs for skills and subagents (eab538b)
+
+### Fixes
+
+- wait for busy end-to-end ports before the pre-push tests (be5240c)
+
 ## 3.2.0 (2026-12-03)
 
 ### Features

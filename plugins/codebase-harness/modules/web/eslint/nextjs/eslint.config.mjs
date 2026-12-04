@@ -7,14 +7,14 @@ import jsxA11y from "eslint-plugin-jsx-a11y";
 import tseslint from "typescript-eslint";
 
 // The code sits at the root (app/, components/, lib/) or in src/
-// (.claude/rules/structure-nextjs.md); each element is matched in both places.
+// (.claude/rules/harness/structure-nextjs.md); each element is matched in both places.
 const atRootOrInSrc = (elements) =>
   elements.flatMap((element) => [
     element,
     { ...element, pattern: `src/${element.pattern}` },
   ]);
 
-// Text written in JSX instead of a translated message (.claude/rules/i18n.md).
+// Text written in JSX instead of a translated message (.claude/rules/harness/i18n.md).
 // The i18n module installs eslint-plugin-i18next; without it there is nothing
 // to translate and the block is left out.
 const i18next = await import("eslint-plugin-i18next").then(
@@ -59,7 +59,7 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  // Shared code is imported through `@/`, never `../` (.claude/rules/structure-nextjs.md),
+  // Shared code is imported through `@/`, never `../` (.claude/rules/harness/structure-nextjs.md),
   // in the end-to-end tests too.
   {
     files: [
@@ -80,7 +80,7 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  // File placement (.claude/rules/structure-nextjs.md). A route folder is private to
+  // File placement (.claude/rules/harness/structure-nextjs.md). A route folder is private to
   // its route: other routes, shared components and lib/ may not import from it.
   // lib/ imports no components and nothing from app/. app/components is the older
   // place of shared components.

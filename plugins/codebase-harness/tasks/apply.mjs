@@ -3,12 +3,13 @@
 // Usage: node apply.mjs '{"stacks": ["nextjs"], "modules": [...], "skipChecks": [...], "docsLanguage": "English", "releaseOn": "push"}'
 // An answer left out keeps its value from the last run (.claude/harness.json).
 import { execSync } from "node:child_process";
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { devPort, loadAnswers, packageManager, sourceDirs } from "./lib/answers.mjs";
 import { chooseModules } from "./lib/choose.mjs";
 import { dependabotConfig } from "./lib/dependabot.mjs";
+import { editorSettings } from "./lib/editor.mjs";
 import { moduleFiles, removeStale, writeFiles } from "./lib/files.mjs";
 import { updateGitignore } from "./lib/gitignore.mjs";
 import { harnessMd, writeHarnessJson } from "./lib/harness-files.mjs";
@@ -60,7 +61,7 @@ const files = moduleFiles(root, catalog, modules, stacksOf);
 // Two files have no source file: the libraries rule comes from the `libraries` answers, and the Dependabot config from the
 // stacks (one file can name only package managers the project has, which per-language files cannot do for JS + Python).
 if (wanted.has("libraries")) {
-  files[".claude/rules/libraries.md"] = null;
+  files[".claude/rules/harness/libraries.md"] = null;
   fillLibraryAnswers(root, catalog, stackIds, answers, notes);
 }
 if (wanted.has("dependency-updates")) files[".github/dependabot.yml"] = null;
@@ -108,6 +109,29 @@ if (existsSync(legacyBase)) {
   }
 }
 
+// Earlier versions wrote the rules to .claude/rules/<name>.md; now they go to .claude/rules/harness/. Each one moves with the
+// project's edits (its base moves too, so the next merge runs at the new path). When both exist the new one wins and the old stays.
+for (const path of paths) {
+  const old = path.replace(/^\.claude\/rules\/harness\//, ".claude/rules/");
+  if (old === path || !previous.paths.includes(old)) continue;
+  // The new path counts as the harness's from now on, as the old one did.
+  previous.paths = previous.paths.filter((p) => p !== old);
+  if (!existsSync(old)) continue;
+  if (existsSync(path)) {
+    notes.push(`${old}: the harness rule is now ${path}, which exists too; the old file stays, merge it into the new one and delete it`);
+    delete base[old];
+    continue;
+  }
+  mkdirSync(dirname(path), { recursive: true });
+  renameSync(old, path);
+  previous.paths.push(path);
+  if (old in base) base[path] = base[old];
+  delete base[old];
+  notes.push(`${old}: moved to ${path}`);
+}
+// The old generated summary .claude/rules/harness.md is rewritten as .claude/rules/harness/harness.md.
+if (existsSync(".claude/rules/harness.md") && readFileSync(".claude/rules/harness.md", "utf8").includes("codebase-harness plugin")) rmSync(".claude/rules/harness.md");
+
 const stays = removeStale(previous.paths, [...paths, ...projectCopies], base, notes);
 // A hook script the harness no longer brings (it runs from the plugin) but the project edited stays, and so does its entry in
 // .claude/settings.json: the entry is left out of what is taken back. The plugin's hook skips itself while the project registers its own.
@@ -133,8 +157,9 @@ const inPackage = new Set(Object.keys(byPackage["."]));
 const direct = (name) => (scripts[name].npx ? scripts[name].command.replace(/^\S+/, `npx -y ${scripts[name].npx}`) : scripts[name].command);
 const commandsOf = (pkgScripts = {}) => Object.fromEntries(Object.entries(pkgScripts).map(([name, s]) => [name, s.command]));
 for (const dir of workspaces) if (ensureWorkspacePackage(dir, pkg)) notes.push(`created ${dir}/package.json`);
-// package.json scripts (and the workspaces), .claude/settings.json and .mcp.json servers: the modules' keys are set, the
-// project's own are kept. A project with no package.json and no `js` stack gets none.
+// package.json scripts (and the workspaces), .claude/settings.json, .mcp.json servers and the editor settings: the modules'
+// keys are set, the project's own are kept. A project with no package.json and no `js` stack gets none.
+const editor = modules.find(([id]) => id === "editor")?.[1];
 const merged = {
   ...((hasJs || existsSync("package.json")) && {
     "package.json": { scripts: commandsOf(byPackage["."]), ...(workspaces.length && { workspaces }) },
@@ -145,15 +170,27 @@ const merged = {
     { ...(Object.keys(plugins.enabled).length && { enabledPlugins: plugins.enabled }), ...(skills.length && { skillOverrides: Object.fromEntries(skills.map((e) => [e.skill, "on"])) }) },
   ),
   ".mcp.json": { mcpServers: Object.assign({}, ...modules.map(([, m]) => m.mcpServers ?? {})) },
+  ...(editor && { ".vscode/settings.json": editorSettings(editor.editor, answers.editor) }),
 };
-// A file the previous run merged into and this one does not (an add-on stack's workspace that went) is only taken back.
+// A file the previous run merged into and this one does not (an add-on stack's workspace that went, the editor module) is
+// only taken back, and goes when nothing is left in it. A file that is not plain JSON (comments) is left as it is.
 for (const path of new Set([...Object.keys(merged), ...Object.keys(previous.merged)])) {
   if (!(path in merged) && !existsSync(path)) continue;
   const add = merged[path] ?? {};
-  const json = readJson(path, {});
+  let json;
+  try {
+    json = readJson(path, {});
+  } catch {
+    notes.push(`${path} is not plain JSON (comments?), so the harness left it as it is; add by hand: ${JSON.stringify(add)}`);
+    if (previous.merged[path]) merged[path] = previous.merged[path];
+    else delete merged[path];
+    continue;
+  }
   unmerge(json, previous.merged[path] ?? {}, add);
   const kept = [];
-  writeJson(path, merge(json, add, kept));
+  const out = merge(json, add, kept);
+  if (!(path in merged) && !Object.keys(out).length) rmSync(path);
+  else write(path, JSON.stringify(out, null, 2) + "\n");
   for (const k of kept) notes.push(`${path}: the project's ${k.key} stays ${JSON.stringify(k.project)}; the harness one is ${JSON.stringify(k.harness)}`);
 }
 
@@ -195,6 +232,8 @@ writeHarnessJson({
   libraries: answers.libraries,
   // When the releases module releases: on a push of the default branch ("push") or by hand ("manual").
   ...(modules.some(([id]) => id === "releases") && { releaseOn: answers.releaseOn }),
+  // Which parts of the editor settings the editor module writes: "nest" (config files grouped) and "hide" (caches hidden).
+  ...(editor && { editor: answers.editor }),
   port,
   checks,
   fileChecks,
@@ -210,7 +249,7 @@ rmSync(legacyBase, { recursive: true, force: true });
 // Before 0.29 the always-loaded summary was .claude/harness.md.
 rmSync(".claude/harness.md", { force: true });
 write(
-  ".claude/rules/harness.md",
+  ".claude/rules/harness/harness.md",
   harnessMd({
     modules,
     docsLanguage: answers.docsLanguage,

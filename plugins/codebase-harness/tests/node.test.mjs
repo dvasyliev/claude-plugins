@@ -63,7 +63,7 @@ test('libraries: node gets the Node sections, for every JS file', () => {
   const dir = makeProject({ 'package.json': EXPRESS_PKG });
   const r = apply(dir, { stacks: ['node'], modules: ['core', 'oxlint', 'libraries'] });
   assert.equal(r.status, 0, r.stderr);
-  const rule = read(dir, '.claude/rules/libraries.md');
+  const rule = read(dir, '.claude/rules/harness/libraries.md');
   assert.equal(rule.startsWith(`---\npaths:\n${NODE_GLOB}\n---\n`), true);
   for (const heading of ['Validation', 'Dates and numbers', 'HTTP', 'Retries', 'HTTP mocks in tests']) assert.match(rule, new RegExp(`^## ${heading}$`, 'm'));
   assert.doesNotMatch(rule, /^## Forms$/m);
@@ -79,7 +79,7 @@ test('libraries: node with Python loads for both, the Python sections after', ()
   const dir = makeProject({ 'pyproject.toml': PYPROJECT, 'scripts/a.mjs': '' });
   const r = apply(dir, { ...ANSWERS, modules: [...ANSWERS.modules, 'libraries'] });
   assert.equal(r.status, 0, r.stderr);
-  const rule = read(dir, '.claude/rules/libraries.md');
+  const rule = read(dir, '.claude/rules/harness/libraries.md');
   assert.equal(rule.startsWith(`---\npaths:\n${NODE_GLOB}\n  - "**/*.py"\n---\n`), true);
   assert.ok(rule.indexOf('## Retries') < rule.indexOf('# Python'));
   assert.ok(rule.indexOf('# Python') < rule.indexOf('## Command line'));
@@ -89,12 +89,12 @@ test('node-practices brings the outside-services rule and the wshobson skills; v
   const dir = makeProject({ 'package.json': EXPRESS_PKG });
   const r = apply(dir, { stacks: ['node'], modules: ['core', 'oxlint', 'vitest', 'node-practices'] });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(read(dir, '.claude/rules/external-requests.md'), /^paths:\n {2}- "\*\*\/\*\.\{js,mjs,cjs,ts,mts,cts\}"\n---$/m);
-  assert.match(read(dir, '.claude/rules/external-requests.md'), /AbortSignal\.timeout\(/);
-  assert.match(read(dir, '.claude/rules/external-requests.md'), /msw/);
-  assert.doesNotMatch(read(dir, '.claude/rules/tests-unit.md'), /jsdom|Testing Library|src\/\*\*/);
-  assert.match(read(dir, '.claude/rules/structure-node.md'), /index\.ts/);
-  assert.match(read(dir, '.claude/rules/structure-node.md'), /UNITS/);
+  assert.match(read(dir, '.claude/rules/harness/external-requests.md'), /^paths:\n {2}- "\*\*\/\*\.\{js,mjs,cjs,ts,mts,cts\}"\n---$/m);
+  assert.match(read(dir, '.claude/rules/harness/external-requests.md'), /AbortSignal\.timeout\(/);
+  assert.match(read(dir, '.claude/rules/harness/external-requests.md'), /msw/);
+  assert.doesNotMatch(read(dir, '.claude/rules/harness/tests-unit.md'), /jsdom|Testing Library|src\/\*\*/);
+  assert.match(read(dir, '.claude/rules/harness/structure-node.md'), /index\.ts/);
+  assert.match(read(dir, '.claude/rules/harness/structure-node.md'), /UNITS/);
   const { paths } = JSON.parse(read(dir, '.claude/harness.json'));
   for (const skill of ['nodejs-backend-patterns', 'modern-javascript-patterns', 'javascript-testing-patterns']) assert.ok(paths.includes(`.claude/skills/${skill}`), skill);
   assert.equal(paths.some((p) => p.includes('vercel') || p.includes('python-')), false);

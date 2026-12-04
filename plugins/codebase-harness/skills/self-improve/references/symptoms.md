@@ -63,7 +63,7 @@ Each entry: symptom, causes, and a check you can run yourself.
 ## Context7 is not used
 
 - Server is not connected. Check: `claude mcp list`.
-- Rule is unclear. Fix: a direct trigger in `.claude/rules/context7.md`.
+- Rule is unclear. Fix: a direct trigger in `.claude/rules/harness/context7.md`.
 
 ## A command asks for permission it should not need
 

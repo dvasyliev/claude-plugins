@@ -6,6 +6,8 @@ paths:
   - "lib/**"
 ---
 
+<!-- Written by the codebase-harness plugin. Change it with /codebase-harness:setup; edits here are merged on update. -->
+
 # Libraries
 
 When to use what the platform gives and when to reach for a library. The platform here means the browser, CSS, React, the framework and the server runtime.

@@ -8,15 +8,15 @@ export function writeHarnessJson(data) {
   });
 }
 
-// .claude/rules/harness.md: the always-loaded summary (a rule with no paths). `commands` are the lines of its code block
+// .claude/rules/harness/harness.md: the always-loaded summary (a rule with no paths). `commands` are the lines of its code block
 // after the dev server's.
 export function harnessMd({ modules, docsLanguage, paths, port, pm, commands }) {
   return [
+    "<!-- Written by the codebase-harness plugin from .claude/harness.json. Change it with /codebase-harness:setup; it is rewritten on update. -->",
+    "",
     "# Harness",
     "",
-    "Written by the codebase-harness plugin from `.claude/harness.json`; do not edit by hand.",
-    "",
-    ...(paths.includes("AGENTS.md") ? ["@../../AGENTS.md", ""] : []),
+    ...(paths.includes("AGENTS.md") ? ["@../../../AGENTS.md", ""] : []),
     `Harness modules: ${modules.map(([id]) => id).join(", ")}. Specs and plans are written in ${docsLanguage}.`,
     "",
     "## Commands",

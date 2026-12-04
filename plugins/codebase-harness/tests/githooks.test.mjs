@@ -43,11 +43,11 @@ test('post-merge runs uv sync when uv.lock changed, and nothing otherwise', () =
   commit();
   run('git', ['update-ref', 'ORIG_HEAD', 'HEAD~1']);
   assert.equal(run('sh', ['.githooks/post-merge']).status, 0);
-  assert.equal(log('uv').trim(), 'uv sync');
+  assert.equal(log('uv').trim(), 'uv sync --inexact');
   assert.equal(log('npm'), '');
   run('git', ['update-ref', 'ORIG_HEAD', 'HEAD']);
   run('sh', ['.githooks/post-merge']);
-  assert.equal(log('uv').trim(), 'uv sync');
+  assert.equal(log('uv').trim(), 'uv sync --inexact');
 });
 
 test('post-checkout runs uv sync on a branch switch that changed uv.lock', () => {
@@ -62,7 +62,7 @@ test('post-checkout runs uv sync on a branch switch that changed uv.lock', () =>
   run('sh', ['.githooks/post-checkout', before, after, '0']);
   assert.equal(log('uv'), '');
   run('sh', ['.githooks/post-checkout', before, after, '1']);
-  assert.equal(log('uv').trim(), 'uv sync');
+  assert.equal(log('uv').trim(), 'uv sync --inexact');
 });
 
 test('pre-commit checks a staged .py file with secretlint and ruff', () => {
