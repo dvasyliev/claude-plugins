@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.3 (2026-12-04)
+
+### Fixes
+
+- keep uv extras in git hooks and treat VITEST as builtin (a617168)
+
 ## 3.4.2 (2026-12-04)
 
 ### Fixes
