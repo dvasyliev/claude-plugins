@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.1 (2026-12-04)
+
+### Fixes
+
+- nest config files by exact name, not glob (47b0171)
+
 ## 3.4.0 (2026-12-04)
 
 ### Features
