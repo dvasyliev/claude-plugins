@@ -19,7 +19,8 @@ test('editor nests the config files and hides the caches of the chosen languages
   assert.equal(s['explorer.fileNesting.enabled'], true);
   const patterns = s['explorer.fileNesting.patterns'];
   assert.match(patterns['package.json'], /(^|, )package-lock\.json(, |$)/);
-  assert.match(patterns['package.json'], /(^|, )\*\.config\.\*(, |$)/);
+  assert.match(patterns['package.json'], /(^|, )\.oxlintrc\.json(, |$)/);
+  assert.ok(Object.values(patterns).every((list) => !list.includes('*')), 'names only: the globs broke the VS Code file tree');
   assert.match(patterns['pyproject.toml'], /(^|, )ruff\.toml(, |$)/);
   assert.equal(s['files.exclude']['**/node_modules'], true);
   assert.equal(s['files.exclude']['.ruff_cache'], true);
