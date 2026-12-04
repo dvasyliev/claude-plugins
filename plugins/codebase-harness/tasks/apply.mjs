@@ -9,6 +9,7 @@ import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { devPort, loadAnswers, packageManager, sourceDirs } from "./lib/answers.mjs";
 import { chooseModules } from "./lib/choose.mjs";
 import { dependabotConfig } from "./lib/dependabot.mjs";
+import { editorSettings } from "./lib/editor.mjs";
 import { moduleFiles, removeStale, writeFiles } from "./lib/files.mjs";
 import { updateGitignore } from "./lib/gitignore.mjs";
 import { harnessMd, writeHarnessJson } from "./lib/harness-files.mjs";
@@ -156,8 +157,9 @@ const inPackage = new Set(Object.keys(byPackage["."]));
 const direct = (name) => (scripts[name].npx ? scripts[name].command.replace(/^\S+/, `npx -y ${scripts[name].npx}`) : scripts[name].command);
 const commandsOf = (pkgScripts = {}) => Object.fromEntries(Object.entries(pkgScripts).map(([name, s]) => [name, s.command]));
 for (const dir of workspaces) if (ensureWorkspacePackage(dir, pkg)) notes.push(`created ${dir}/package.json`);
-// package.json scripts (and the workspaces), .claude/settings.json and .mcp.json servers: the modules' keys are set, the
-// project's own are kept. A project with no package.json and no `js` stack gets none.
+// package.json scripts (and the workspaces), .claude/settings.json, .mcp.json servers and the editor settings: the modules'
+// keys are set, the project's own are kept. A project with no package.json and no `js` stack gets none.
+const editor = modules.find(([id]) => id === "editor")?.[1];
 const merged = {
   ...((hasJs || existsSync("package.json")) && {
     "package.json": { scripts: commandsOf(byPackage["."]), ...(workspaces.length && { workspaces }) },
@@ -168,15 +170,27 @@ const merged = {
     { ...(Object.keys(plugins.enabled).length && { enabledPlugins: plugins.enabled }), ...(skills.length && { skillOverrides: Object.fromEntries(skills.map((e) => [e.skill, "on"])) }) },
   ),
   ".mcp.json": { mcpServers: Object.assign({}, ...modules.map(([, m]) => m.mcpServers ?? {})) },
+  ...(editor && { ".vscode/settings.json": editorSettings(editor.editor, answers.editor) }),
 };
-// A file the previous run merged into and this one does not (an add-on stack's workspace that went) is only taken back.
+// A file the previous run merged into and this one does not (an add-on stack's workspace that went, the editor module) is
+// only taken back, and goes when nothing is left in it. A file that is not plain JSON (comments) is left as it is.
 for (const path of new Set([...Object.keys(merged), ...Object.keys(previous.merged)])) {
   if (!(path in merged) && !existsSync(path)) continue;
   const add = merged[path] ?? {};
-  const json = readJson(path, {});
+  let json;
+  try {
+    json = readJson(path, {});
+  } catch {
+    notes.push(`${path} is not plain JSON (comments?), so the harness left it as it is; add by hand: ${JSON.stringify(add)}`);
+    if (previous.merged[path]) merged[path] = previous.merged[path];
+    else delete merged[path];
+    continue;
+  }
   unmerge(json, previous.merged[path] ?? {}, add);
   const kept = [];
-  writeJson(path, merge(json, add, kept));
+  const out = merge(json, add, kept);
+  if (!(path in merged) && !Object.keys(out).length) rmSync(path);
+  else write(path, JSON.stringify(out, null, 2) + "\n");
   for (const k of kept) notes.push(`${path}: the project's ${k.key} stays ${JSON.stringify(k.project)}; the harness one is ${JSON.stringify(k.harness)}`);
 }
 
@@ -218,6 +232,8 @@ writeHarnessJson({
   libraries: answers.libraries,
   // When the releases module releases: on a push of the default branch ("push") or by hand ("manual").
   ...(modules.some(([id]) => id === "releases") && { releaseOn: answers.releaseOn }),
+  // Which parts of the editor settings the editor module writes: "nest" (config files grouped) and "hide" (caches hidden).
+  ...(editor && { editor: answers.editor }),
   port,
   checks,
   fileChecks,
