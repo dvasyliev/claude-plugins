@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { REACT_PKG, apply, makeProject } from './helpers.mjs';
+import { NEXT_PKG, REACT_PKG, apply, makeProject } from './helpers.mjs';
 
 const PYPROJECT = '[project]\nname = "app"\nversion = "0.1.0"\n';
 const BASE = ['core', 'oxlint', 'ruff', 'basedpyright', 'file-size'];
@@ -25,6 +25,17 @@ test('editor nests the config files and hides the caches of the chosen languages
   assert.equal(s['files.exclude']['**/node_modules'], true);
   assert.equal(s['files.exclude']['.ruff_cache'], true);
   assert.deepEqual(harnessJson(dir).editor, ['nest', 'hide']);
+});
+
+test('editor on next.js nests its config and hides its build folders', () => {
+  const dir = makeProject({ 'package.json': NEXT_PKG });
+  const r = apply(dir, { stacks: ['nextjs'], srcDirs: { nextjs: ['app'] }, modules: ['core', 'eslint', 'editor'] });
+  assert.equal(r.status, 0, r.stderr);
+  const s = vscode(dir);
+  assert.match(s['explorer.fileNesting.patterns']['package.json'], /(^|, )next\.config\.ts(, |$)/);
+  assert.match(s['explorer.fileNesting.patterns']['package.json'], /(^|, )tsconfig\.json(, |$)/);
+  assert.equal(s['files.exclude']['.next*'], true);
+  assert.equal(s['files.exclude']['test-results'], true);
 });
 
 test('editor on python alone brings no package.json nesting and no node_modules', () => {

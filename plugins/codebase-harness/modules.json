@@ -319,9 +319,9 @@
         "js": {
           "editor": {
             "nest": {
-              "package.json": ["package-lock.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "yarn.lock", "bun.lock", "bun.lockb", ".npmrc", ".nvmrc", ".node-version", "knip.json", ".jscpd.json", ".oxlintrc.json", ".prettierrc", ".prettierrc.json", ".prettierignore", ".lintstagedrc.json", ".secretlintrc.json", "commitlint.config.mjs", "eslint.config.mjs", ".dependency-cruiser.cjs", ".dependency-cruiser-known-violations.json", ".size-limit.json", "skills-lock.json"]
+              "package.json": ["package-lock.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "yarn.lock", "bun.lock", "bun.lockb", ".npmrc", ".nvmrc", ".node-version", "knip.json", ".jscpd.json", ".oxlintrc.json", ".prettierrc", ".prettierrc.json", ".prettierignore", ".lintstagedrc.json", ".secretlintrc.json", "commitlint.config.mjs", "eslint.config.mjs", ".dependency-cruiser.cjs", ".dependency-cruiser-known-violations.json", ".size-limit.json", "skills-lock.json", "tsconfig.json", "vitest.config.ts", "vitest.config.mts", "vitest.setup.ts", "vitest.setup.tsx", "playwright.config.ts"]
             },
-            "hide": ["**/node_modules"]
+            "hide": ["**/node_modules", "tsconfig.tsbuildinfo", "test-results", "playwright-report", ".playwright-cli"]
           }
         },
         "python": {
@@ -330,6 +330,14 @@
               "pyproject.toml": ["uv.lock", ".python-version", "ruff.toml", "pyrightconfig.json", "pytest.ini", ".coveragerc", ".importlinter", "setup.cfg", "tox.ini", "requirements.txt", "requirements-dev.txt"]
             },
             "hide": [".venv", "**/__pycache__", ".pytest_cache", ".ruff_cache", ".grimp_cache", ".import_linter_cache", ".testmondata", ".coverage"]
+          }
+        },
+        "nextjs": {
+          "editor": {
+            "nest": {
+              "package.json": ["next.config.ts", "next.config.mjs", "next.config.js", "next-env.d.ts", "postcss.config.mjs"]
+            },
+            "hide": [".next*"]
           }
         }
       }
