@@ -55,7 +55,7 @@ Drive the feature as the project's browser or app rule says (`browser-check.md`,
 
 With `playwright`: write them for the feature's happy paths only, one per main scenario.
 
-While working, run only the feature's own spec files (`npx playwright test tests/x/y.spec.ts`). Commits after each task are fine; run the whole suite with `npm run verify` once, before the last commit. After every run, read its log for errors as `tests-e2e.md` says; a run that passes but logs an error the feature caused is not done.
+While working, run only the feature's own spec files (`npx playwright test tests/x/y.spec.ts`). Commits after each task are fine; run the whole suite with `npm run verify` once, before the last commit (with `e2eOn: "ci"` in `.claude/harness.json`, CI runs it after the push instead). After every run, read its log for errors as `tests-e2e.md` says; a run that passes but logs an error the feature caused is not done.
 
 ## Improve the harness
 

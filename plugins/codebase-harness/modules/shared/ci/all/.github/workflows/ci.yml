@@ -49,3 +49,21 @@ jobs:
         run: uv sync
 
       - run: bash .claude/hooks/check-all.sh --force
+
+      # With `e2eOn: "ci"` in .claude/harness.json (the playwright module), the whole end-to-end
+      # suite runs here, and only the changed test files run before a push. Every repository
+      # secret becomes an environment variable of the tests (GitHub hides their values in the log).
+      - id: e2e
+        run: echo "on=$(jq -r '.e2eOn // "push"' .claude/harness.json 2>/dev/null)" >> "$GITHUB_OUTPUT"
+      - if: steps.e2e.outputs.on == 'ci'
+        env:
+          SECRETS: ${{ toJSON(secrets) }}
+        run: |
+          printf '%s' "$SECRETS" | jq -r 'to_entries[] | select(.key != "github_token")
+            | "\(.key)<<__SECRET_END__\n\(.value)\n__SECRET_END__"' >> "$GITHUB_ENV"
+      - if: steps.e2e.outputs.on == 'ci'
+        run: |
+          if [ -f pnpm-lock.yaml ]; then pnpm exec playwright install --with-deps
+          else npx playwright install --with-deps; fi
+      - if: steps.e2e.outputs.on == 'ci'
+        run: sh .githooks/verify.sh

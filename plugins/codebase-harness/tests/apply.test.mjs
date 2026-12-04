@@ -353,6 +353,21 @@ test('modules that bring the same path must bring the same text', () => {
   }
 });
 
+test('playwright keeps e2eOn: push by default, the answer survives an update, and goes with the module', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  let r = apply(dir, { stacks: ['react'], modules: ['core', 'oxlint', 'playwright'] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(harnessJson(dir).e2eOn, 'push');
+  r = apply(dir, { e2eOn: 'ci' });
+  assert.equal(r.status, 0, r.stderr);
+  r = apply(dir, {});
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(harnessJson(dir).e2eOn, 'ci', 'the answer survives an update');
+  r = apply(dir, { modules: ['core', 'oxlint'] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal('e2eOn' in harnessJson(dir), false);
+});
+
 test('releases applies the script, the step and the release script; releaseOn defaults to push', () => {
   const dir = makeProject({ 'package.json': REACT_PKG });
   let r = apply(dir, { stacks: ['react'], modules: ['core', 'oxlint', 'releases'] });

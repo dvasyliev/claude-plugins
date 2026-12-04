@@ -8,7 +8,7 @@ const withStacks = ({ framework, ...a }) => (framework && !a.stacks ? { ...a, st
 export function loadAnswers(catalog, old, passed) {
   // srcDirs are settled per stack in sourceDirs: an update that passes one stack's folders keeps the others'.
   // libraries are kept per section: an update that passes the new sections' answers keeps the others'.
-  const answers = { modules: [], skipChecks: [], docsLanguage: "English", libraries: {}, releaseOn: "push", editor: ["nest", "hide"], skillsScope: "project", skipSkills: [], pluginIds: {}, ...withStacks(old), ...withStacks(passed) };
+  const answers = { modules: [], skipChecks: [], docsLanguage: "English", libraries: {}, releaseOn: "push", e2eOn: "push", editor: ["nest", "hide"], skillsScope: "project", skipSkills: [], pluginIds: {}, ...withStacks(old), ...withStacks(passed) };
   answers.libraries = { ...old.libraries, ...passed.libraries };
   // Modules renamed since the project's last run (`renamed` in modules.json) go by their new names; a new name that
   // applies to none of the chosen stacks is not installed (in chooseModules), like any such module.

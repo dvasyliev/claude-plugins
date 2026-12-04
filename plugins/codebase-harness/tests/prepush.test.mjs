@@ -152,6 +152,23 @@ test('a release commit on top of the code that passed skips the tests; other cha
   assert.equal(pushSha(commit('fix: other')), true);
 });
 
+test('e2eOn ci runs only the test files changed since the remote commit', () => {
+  const dir = setup();
+  const harness = join(dir, '.claude', 'harness.json');
+  const json = JSON.parse(readFileSync(harness, 'utf8'));
+  json.e2eOn = 'ci';
+  writeFileSync(harness, JSON.stringify(json, null, 2) + '\n');
+  // A fake verify.sh that logs its arguments.
+  writeFileSync(join(dir, '.githooks', 'verify.sh'), `#!/bin/sh\necho "$@" >> "${dir}/verify.log"\n`);
+  const git = (...args) => spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', ...args], { cwd: dir, encoding: 'utf8', env: cleanEnv() }).stdout.trim();
+  git('add', '-A');
+  git('commit', '-q', '--no-verify', '-m', 'feat: app');
+  const remote = git('rev-parse', 'HEAD');
+  const r = spawnSync('sh', ['.githooks/pre-push', 'origin', 'url'], { cwd: dir, input: `refs/heads/main ${'a'.repeat(40)} refs/heads/main ${remote}\n`, encoding: 'utf8', env: cleanEnv() });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(join(dir, 'verify.log'), 'utf8'), `--only-changed=${remote} --pass-with-no-tests\n`);
+});
+
 test('full-tests runs in full each check the Stop hook runs in part, and a failure stops the push', () => {
   const dir = makeProject({ 'pyproject.toml': '[project]\nname = "smoke"\nversion = "0.1.0"\n' });
   const r = apply(dir, { stacks: ['python'], modules: ['core', 'ruff', 'pytest'] });

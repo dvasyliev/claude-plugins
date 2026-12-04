@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes the chosen modules (modules.json, modules/) into the project in the current folder.
-// Usage: node apply.mjs '{"stacks": ["nextjs"], "modules": [...], "skipChecks": [...], "docsLanguage": "English", "releaseOn": "push"}'
+// Usage: node apply.mjs '{"stacks": ["nextjs"], "modules": [...], "skipChecks": [...], "docsLanguage": "English", "releaseOn": "push", "e2eOn": "push"}'
 // An answer left out keeps its value from the last run (.claude/harness.json).
 import { execSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
@@ -232,6 +232,9 @@ writeHarnessJson({
   libraries: answers.libraries,
   // When the releases module releases: on a push of the default branch ("push") or by hand ("manual").
   ...(modules.some(([id]) => id === "releases") && { releaseOn: answers.releaseOn }),
+  // Where the playwright module runs the whole end-to-end suite: before a push ("push") or on CI ("ci"), with only the
+  // changed test files before a push.
+  ...(modules.some(([id]) => id === "playwright") && { e2eOn: answers.e2eOn }),
   // Which parts of the editor settings the editor module writes: "nest" (config files grouped) and "hide" (caches hidden).
   ...(editor && { editor: answers.editor }),
   port,

@@ -12,4 +12,4 @@ Claude Code hooks come from the codebase-harness plugin (its `hooks/hooks.json`)
 - `context-size.sh` (before every message, only with the `context-size` module): warns once the session is over 200K tokens.
 - In a Claude worktree (`.claude/worktrees/<name>/`), both of the last two run in that worktree, not in the main checkout.
 
-Git hooks in `.githooks/`, from the installed modules: secrets and staged code before a commit, the commit message, all unit and end-to-end tests before a push, the package install after a pull. The harness and `npm install` turn them on, unless the project runs its git hooks from elsewhere (husky).
+Git hooks in `.githooks/`, from the installed modules: secrets and staged code before a commit, the commit message, all unit and end-to-end tests before a push (only the changed end-to-end tests with `e2eOn: "ci"`, when CI runs them all), the package install after a pull. The harness and `npm install` turn them on, unless the project runs its git hooks from elsewhere (husky).

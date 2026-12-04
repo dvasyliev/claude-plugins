@@ -15,6 +15,12 @@
 # The refs being pushed, one "<local ref> <local sha> <remote ref> <remote sha>" per line.
 refs=$(cat)
 
+# `e2eOn` in .claude/harness.json: "push" (the default) runs the whole suite here;
+# "ci" runs here only the test files changed since the remote's commit, and CI runs
+# the whole suite.
+e2e_on=$(node -e 'try { process.stdout.write(require("./.claude/harness.json").e2eOn ?? "push") } catch { process.stdout.write("push") }' 2>/dev/null)
+[ -n "$e2e_on" ] || e2e_on=push
+
 # Skip the tests when every commit pushed holds exactly the code that last
 # passed the whole suite (.githooks/verify.sh keeps it in .git/e2e-green).
 green=$(cat "$(git rev-parse --git-dir)/e2e-green" 2>/dev/null)
@@ -75,18 +81,34 @@ wait_for_ports() {
 	done
 }
 
+# With e2eOn "ci": the commit the remote has, to find the test files changed since
+# (the first ref that updates a branch; a new branch compares with origin's default).
+changed_since() {
+	while read -r _ _ _ remote; do
+		[ -n "$remote" ] && [ "$remote" != 0000000000000000000000000000000000000000 ] &&
+			git cat-file -e "$remote^{commit}" 2>/dev/null && { echo "$remote"; return; }
+	done <<EOT
+$refs
+EOT
+	git rev-parse -q --verify origin/HEAD 2>/dev/null || echo HEAD
+}
+
+if [ -f pnpm-lock.yaml ]; then pm=pnpm; else pm=npm; fi
+keep_awake() { if command -v caffeinate >/dev/null 2>&1; then caffeinate -dims "$@"; else "$@"; fi; }
+
 if $same; then
 	echo "pre-push: this code already passed npm run verify; skipping it"
+elif [ "$e2e_on" = ci ]; then
+	# Only the changed test files; CI runs the whole suite after the push.
+	wait_for_ports || exit 1
+	base=$(changed_since)
+	echo "pre-push: running the end-to-end tests changed since ${base%"${base#???????}"} (CI runs them all)"
+	keep_awake sh .githooks/verify.sh --only-changed="$base" --pass-with-no-tests || exit 1
 else
 	# Run the end-to-end tests. If they fail, the push is cancelled.
 	# On macOS caffeinate keeps the Mac awake: a Mac that sleeps fails random tests.
 	wait_for_ports || exit 1
 	echo "pre-push: running npm run verify"
-	if [ -f pnpm-lock.yaml ]; then pm=pnpm; else pm=npm; fi
-	if command -v caffeinate >/dev/null 2>&1; then
-		caffeinate -dims "$pm" run -s verify || exit 1
-	else
-		"$pm" run -s verify || exit 1
-	fi
+	keep_awake "$pm" run -s verify || exit 1
 fi
 exit 0
