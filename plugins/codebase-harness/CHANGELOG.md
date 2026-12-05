@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.3 (2026-12-05)
+
+### Fixes
+
+- pass only E2E_ secrets to the end-to-end tests on CI (34f4c5e)
+
 ## 3.5.2 (2026-12-05)
 
 ### Fixes
