@@ -29,7 +29,7 @@
   ".githooks/release.mjs": "be490a281ac5ec42417d80e15c9c6b5e300d0c05da83878e943a778555b68be2",
   ".githooks/run-script.sh": "fc0f1db716cca8fee555a62088fc1320a531c04a734c6d992a32b1d6813a3536",
   ".github/dependabot.yml": "e40990d114f0569d07c07f29d5f2aee1497ec6a8cd6e595ac06bfa9e4512d43c",
-  ".github/workflows/ci.yml": "fd584d6b88223c12ef3bbb7a93aeacc99a7fb2f0c6eff2d2a4590736992d0594",
+  ".github/workflows/ci.yml": "81be37df20aa1e251ff80606a60a700517896587c5980341574450a6886bc0b2",
   ".gitignore": "9e8f047141d040e30b34a396c54a1bd0ccc029d5aa37cc77dbdeb9b422c07779",
   ".lintstagedrc.json": "7bcb40220ae6e03939dc258237f8f0c755f49cd183439cfefa6adf649de72a4f",
   ".oxlintrc.json": "696fe1600e44d06288bd547d8ab708f87bc6f1ddb76373813a17233feec696d8",

@@ -51,15 +51,17 @@ jobs:
       - run: bash .claude/hooks/check-all.sh --force
 
       # With `e2eOn: "ci"` in .claude/harness.json (the playwright module), the whole end-to-end
-      # suite runs here, and only the changed test files run before a push. Every repository
-      # secret becomes an environment variable of the tests (GitHub hides their values in the log).
+      # suite runs here, and only the changed test files run before a push. Only the repository
+      # secrets named E2E_<NAME> reach the tests, as <NAME> (GitHub hides their values in the log);
+      # the other secrets (a deploy's or a scheduled job's production keys) never do.
       - id: e2e
         run: echo "on=$(jq -r '.e2eOn // "push"' .claude/harness.json 2>/dev/null)" >> "$GITHUB_OUTPUT"
-      - if: steps.e2e.outputs.on == 'ci'
+      - id: e2e-secrets
+        if: steps.e2e.outputs.on == 'ci'
         env:
           SECRETS: ${{ toJSON(secrets) }}
         run: |
-          printf '%s' "$SECRETS" | jq -r 'to_entries[] | select(.key != "github_token")
+          printf '%s' "$SECRETS" | jq -r 'to_entries[] | select(.key | test("^E2E_.")) | .key |= ltrimstr("E2E_")
             | "\(.key)<<__SECRET_END__\n\(.value)\n__SECRET_END__"' >> "$GITHUB_ENV"
       - if: steps.e2e.outputs.on == 'ci'
         run: |
