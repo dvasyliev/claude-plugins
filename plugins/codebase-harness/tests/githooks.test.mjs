@@ -65,6 +65,19 @@ test('post-checkout runs uv sync on a branch switch that changed uv.lock', () =>
   assert.equal(log('uv').trim(), 'uv sync --inexact');
 });
 
+test('post-checkout leaves uv alone in a project without uv.lock, even on a first checkout', () => {
+  const { dir, run, log, commit } = setup();
+  run('git', ['rm', '-q', 'uv.lock']);
+  run('git', ['add', '-A']);
+  commit();
+  const head = run('git', ['rev-parse', 'HEAD']).stdout.trim();
+  // A clone or a new worktree passes the null commit as the old one.
+  const r = run('sh', ['.githooks/post-checkout', '0'.repeat(40), head, '1']);
+  assert.equal(log('uv'), '');
+  assert.equal(r.stderr, '');
+  assert.equal(existsSync(join(dir, 'uv.lock')), false);
+});
+
 test('pre-commit checks a staged .py file with secretlint and ruff', () => {
   const { dir, run, log } = setup();
   writeFileSync(join(dir, 'a.py'), 'x = 1\n');
