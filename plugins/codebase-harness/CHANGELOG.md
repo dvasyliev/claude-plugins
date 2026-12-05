@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.2 (2026-12-05)
+
+### Fixes
+
+- skip the install in git hooks when the lockfile is missing (72b018e)
+
 ## 3.5.1 (2026-12-05)
 
 ### Fixes
