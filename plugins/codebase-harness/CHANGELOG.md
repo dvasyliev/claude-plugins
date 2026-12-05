@@ -1,5 +1,33 @@
 # Changelog
 
+## 3.5.3 (2026-12-05)
+
+### Fixes
+
+- pass only E2E_ secrets to the end-to-end tests on CI (34f4c5e)
+
+## 3.5.2 (2026-12-05)
+
+### Fixes
+
+- skip the install in git hooks when the lockfile is missing (72b018e)
+
+## 3.5.1 (2026-12-05)
+
+### Fixes
+
+- say how end-to-end tests on CI get the services they need (d13db68)
+
+## 3.5.0 (2026-12-04)
+
+### Features
+
+- run only changed end-to-end tests before a push when CI runs them all (8c77051)
+
+### Fixes
+
+- regenerate route types after adding a Next.js route (0c4c46d)
+
 ## 3.4.3 (2026-12-04)
 
 ### Fixes

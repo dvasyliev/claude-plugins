@@ -10,12 +10,12 @@ import { cleanEnv } from './helpers.mjs';
 
 const ci = join(dirname(fileURLToPath(import.meta.url)), '..', 'modules/shared/ci/all/.github/workflows/ci.yml');
 
-// The `run` block of the step with `id: node`: its lines, indented deeper than the `run:` key.
-function nodeStepScript() {
+// The `run` block of the step with this `id`: its lines, indented deeper than the `run:` key.
+function stepScript(name) {
   const lines = readFileSync(ci, 'utf8').split('\n');
-  const id = lines.findIndex((l) => /^\s*- id: node\s*$/.test(l));
+  const id = lines.findIndex((l) => new RegExp(`^\\s*- id: ${name}\\s*$`).test(l));
   const run = lines.findIndex((l, i) => i > id && /^\s*run: \|\s*$/.test(l));
-  assert.ok(id >= 0 && run > id, 'ci.yml has a node step with a run block');
+  assert.ok(id >= 0 && run > id, `ci.yml has a ${name} step with a run block`);
   const indent = lines[run].search(/\S/);
   const out = [];
   for (const l of lines.slice(run + 1)) {
@@ -30,7 +30,7 @@ function fileOutput(files) {
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
   const output = join(dir, 'github-output.txt');
   writeFileSync(output, '');
-  const r = spawnSync('bash', ['-e', '-c', nodeStepScript()], { cwd: dir, encoding: 'utf8', env: cleanEnv({ GITHUB_OUTPUT: output }) });
+  const r = spawnSync('bash', ['-e', '-c', stepScript('node')], { cwd: dir, encoding: 'utf8', env: cleanEnv({ GITHUB_OUTPUT: output }) });
   assert.equal(r.status, 0, r.stderr);
   return readFileSync(output, 'utf8').trim();
 }
@@ -47,4 +47,14 @@ test('the node step names the version file, in order', () => {
 test('the node step writes nothing when no file names a Node version', () => {
   assert.equal(fileOutput({ 'package.json': '{"name":"app"}' }), '');
   assert.equal(fileOutput({ 'package.json': '{}', '.tool-versions': 'python 3.12\n', 'mise.toml': '[tools]\npython = "3.12"\n' }), '');
+});
+
+test('the tests get only the E2E_ secrets, without the prefix', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ci-secrets-'));
+  const env = join(dir, 'github-env.txt');
+  writeFileSync(env, '');
+  const SECRETS = JSON.stringify({ github_token: 'g', APP_PRIVATE_KEY: 'prod', E2E_TMDB_TOKEN: 'a\nb', E2E_: 'x' });
+  const r = spawnSync('bash', ['-e', '-c', stepScript('e2e-secrets')], { cwd: dir, encoding: 'utf8', env: cleanEnv({ GITHUB_ENV: env, SECRETS }) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(env, 'utf8'), 'TMDB_TOKEN<<__SECRET_END__\na\nb\n__SECRET_END__\n');
 });
