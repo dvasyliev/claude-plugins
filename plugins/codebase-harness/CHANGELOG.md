@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.1 (2026-12-05)
+
+### Fixes
+
+- say how end-to-end tests on CI get the services they need (d13db68)
+
 ## 3.5.0 (2026-12-04)
 
 ### Features
