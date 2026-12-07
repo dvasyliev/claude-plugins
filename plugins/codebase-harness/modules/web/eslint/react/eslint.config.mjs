@@ -5,6 +5,8 @@ import { createNodeResolver, importX } from "eslint-plugin-import-x";
 import jsxA11y from "eslint-plugin-jsx-a11y-x";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
+import noUnsanitized from "eslint-plugin-no-unsanitized";
+import security from "eslint-plugin-security";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
@@ -43,6 +45,22 @@ export default defineConfig([
   // Accessibility: the strict jsx-a11y rules. The eslint-community fork, since
   // eslint-plugin-jsx-a11y does not install next to ESLint 10.
   { files: ["**/*.{jsx,tsx}"], ...jsxA11y.configs.strict },
+  // Security: code built from strings (eval, new Function), HTML written
+  // through innerHTML and the like, and the eslint-plugin-security patterns.
+  // eslint-plugin-react (react/no-danger and the like) does not install next
+  // to ESLint 10, so raw HTML in JSX is left to the review.
+  security.configs.recommended,
+  noUnsanitized.configs.recommended,
+  {
+    rules: {
+      // These two flag every obj[key] and every fs call with a variable path:
+      // too many false alarms to keep.
+      "security/detect-object-injection": "off",
+      "security/detect-non-literal-fs-filename": "off",
+      "no-eval": "error",
+      "no-new-func": "error",
+    },
+  },
   // File-size limit. Tests are exempt.
   {
     files: ["**/*.{ts,tsx,mts,mjs}"],

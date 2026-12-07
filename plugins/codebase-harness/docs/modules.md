@@ -59,7 +59,7 @@ Some modules also install skills by other authors (such as `python-code-style` o
 |---|---|---|
 | `tsc` | Checks TypeScript types. On Node, only when the project has `tsconfig.json`. | Required |
 | `prettier` | Formats each file Claude edits and checks formatting before Claude finishes. | Required |
-| `oxlint` | Finds code mistakes, bad patterns and accessibility problems. Also stops files from getting too long. Works with TypeScript 7. | Linter (React, Node) |
+| `oxlint` | Finds code mistakes, bad patterns, accessibility problems and unsafe code (eval, raw HTML, `javascript:` links). Also stops files from getting too long. Works with TypeScript 7. | Linter (React, Node) |
 | `knip` | Finds files, exports and packages nobody uses. | Recommended |
 | `vitest` | Runs unit tests (Vitest): at the end of a turn only those the uncommitted changes affect, all of them before a push. | Recommended |
 
@@ -108,5 +108,5 @@ For a desktop app in `desktop/`, an npm workspace beside the root project. The h
 |---|---|---|
 | `electron-app` | The build: electron-vite and electron-builder configs, scripts that start Electron (`app:dev`, `app:build`, `app:dist` from the root), a rule for the security settings, IPC and packaging, and the `electron` skill for driving the window. | Required |
 | `electron-tsc` | Checks the types of the desktop app with `tsc -b`, the main process and the window each with its own settings. | Required |
-| `electron-oxlint` | Runs oxlint on the desktop app, whatever the root's linter: React hooks, accessibility, no import cycles, a 400-line file limit, and a window that never imports Node or Electron. | Required |
+| `electron-oxlint` | Runs oxlint on the desktop app, whatever the root's linter: React hooks, accessibility, unsafe code, no import cycles, a 400-line file limit, and a window that never imports Node or Electron. | Required |
 | `electron-vitest` | Runs the desktop app's unit tests (Vitest), the main process in Node and the window in jsdom: at the end of a turn only those the uncommitted changes affect, all of them before a push. | Recommended |

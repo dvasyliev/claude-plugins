@@ -343,7 +343,7 @@
       }
     },
     "eslint": {
-      "description": "ESLint with type-aware typescript-eslint rules, strict accessibility rules (jsx-a11y), no import cycles, a 400-line file limit and (on Next) the folder rules from structure-nextjs.md. Needs TypeScript below 6.1.",
+      "description": "ESLint with type-aware typescript-eslint rules, strict accessibility rules (jsx-a11y), security rules (no eval, no unsafe HTML, eslint-plugin-security), no import cycles, a 400-line file limit and (on Next) the folder rules from structure-nextjs.md. Needs TypeScript below 6.1.",
       "group": "web",
       "category": "linting",
       "detect": {
@@ -377,7 +377,13 @@
       "devDependencies": ["eslint", "eslint-config-prettier", "typescript-eslint"],
       "by": {
         "nextjs": {
-          "devDependencies": ["eslint-config-next", "eslint-plugin-boundaries", "eslint-plugin-jsx-a11y"]
+          "devDependencies": [
+            "eslint-config-next",
+            "eslint-plugin-boundaries",
+            "eslint-plugin-jsx-a11y",
+            "eslint-plugin-security",
+            "eslint-plugin-no-unsanitized"
+          ]
         },
         "react": {
           "devDependencies": [
@@ -386,13 +392,15 @@
             "eslint-plugin-react-hooks",
             "eslint-plugin-react-refresh",
             "eslint-plugin-import-x",
-            "eslint-plugin-jsx-a11y-x"
+            "eslint-plugin-jsx-a11y-x",
+            "eslint-plugin-security",
+            "eslint-plugin-no-unsanitized"
           ]
         }
       }
     },
     "oxlint": {
-      "description": "oxlint (what create-vite sets up; works with TypeScript 7) with accessibility rules, no import cycles and a 400-line file limit.",
+      "description": "oxlint (what create-vite sets up; works with TypeScript 7) with accessibility and security rules (no eval, no raw HTML or javascript: links), no import cycles and a 400-line file limit.",
       "group": "js",
       "category": "linting",
       "detect": {
@@ -426,7 +434,7 @@
       "devDependencies": ["oxlint"]
     },
     "electron-oxlint": {
-      "description": "oxlint on the desktop app, whatever the root's linter: React hooks, accessibility, no import cycles, a 400-line file limit, and a window that never imports Node or Electron.",
+      "description": "oxlint on the desktop app, whatever the root's linter: React hooks, accessibility, security rules (no eval, no raw HTML), no import cycles, a 400-line file limit, and a window that never imports Node or Electron.",
       "group": "electron",
       "category": "linting",
       "required": true,
