@@ -46,13 +46,25 @@ jobs:
           elif [ -f package-lock.json ]; then npm ci
           else npm install; fi
 
-      # Python: uv and the project's packages, the dev tools included.
-      - if: hashFiles('pyproject.toml') != ''
+      # Python: uv and the project's packages, the dev tools included. The security module's workflow
+      # audit runs its tools through uv too.
+      - if: hashFiles('pyproject.toml', '.githooks/pre-push.d/audit-workflows') != ''
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - if: hashFiles('pyproject.toml') != ''
         run: uv sync
 
       - run: bash .claude/hooks/check-all.sh --force
+
+      # With the security module: the workflow and package audits that run before a push, each
+      # .githooks/pre-push.d/audit-* step. The token (read-only here) lets zizmor also look up
+      # known-vulnerable and impostor actions on GitHub.
+      - if: hashFiles('.githooks/pre-push.d/audit-*') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=0
+          for step in .githooks/pre-push.d/audit-*; do sh "$step" </dev/null || status=1; done
+          exit $status
 
       # With `e2eOn: "ci"` in .claude/harness.json (the playwright module), the whole end-to-end
       # suite runs here, and only the changed test files run before a push.

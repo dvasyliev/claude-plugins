@@ -1,0 +1,6 @@
+# zizmor, run by .githooks/pre-push.d/audit-workflows. Dependabot waits 3 days for a new version (cooldown),
+# which zizmor accepts here in place of its default 7.
+rules:
+  dependabot-cooldown:
+    config:
+      days: 3

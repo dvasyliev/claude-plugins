@@ -925,6 +925,23 @@
       "group": "shared",
       "category": "ci"
     },
+    "security": {
+      "description": "Before a push and in CI: zizmor and actionlint on the GitHub workflows, and the app's packages checked for known vulnerabilities (npm or pnpm audit on JavaScript, uv audit on Python); with the claude-security plugin for a deep scan when you ask.",
+      "group": "shared",
+      "category": "security",
+      "recommended": true,
+      "plugins": ["claude-security@claude-plugins-official"],
+      "by": {
+        "js": {
+          "scripts": {
+            "prepare": {
+              "command": "git config core.hooksPath .githooks",
+              "description": "turns on the git hooks in .githooks/ (the install runs it)"
+            }
+          }
+        }
+      }
+    },
     "react-practices": {
       "description": "Vercel's performance rules, composition patterns and Web Interface Guidelines review skills, Anthropic's frontend-design skill, the shadcn skill in a shadcn project, and, on React and Next.js, a rule for calls to outside services: time limits, retries only where they can help, errors the user can act on, and clearing caches after a write.",
       "group": "web",

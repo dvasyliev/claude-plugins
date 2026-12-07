@@ -16,7 +16,7 @@ const APPLY = join(here, '..', 'tasks', 'apply.mjs');
 export const NEXT_PKG = '{"name":"smoke","private":true,"scripts":{"dev":"next dev"},"dependencies":{"next":"16.0.0","react":"19.2.0","react-dom":"19.2.0"}}';
 export const REACT_PKG = '{"name":"smoke","private":true,"scripts":{"dev":"vite"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"vite":"7.0.0"}}';
 export const NODE_PKG = '{"name":"smoke","private":true,"type":"module"}';
-const COMMON = ['core', 'tsc', 'prettier', 'feature-workflow', 'LINTER', 'knip', 'dupes', 'tailwind', 'vitest', 'playwright', 'commitlint', 'pre-commit', 'sync-deps', 'releases', 'ci', 'dependency-updates', 'react-practices', 'context7', 'libraries', 'next-docs', 'page-speed'];
+const COMMON = ['core', 'tsc', 'prettier', 'feature-workflow', 'LINTER', 'knip', 'dupes', 'tailwind', 'vitest', 'playwright', 'commitlint', 'pre-commit', 'sync-deps', 'releases', 'ci', 'dependency-updates', 'security', 'react-practices', 'context7', 'libraries', 'next-docs', 'page-speed'];
 export const ALL_REACT = COMMON.map((m) => (m === 'LINTER' ? 'oxlint' : m));
 export const ALL_NEXT = COMMON.map((m) => (m === 'LINTER' ? 'eslint' : m));
 // Node with Electron: the modules of COMMON that apply to a Node project, plus the desktop tests.

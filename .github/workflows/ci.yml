@@ -61,44 +61,44 @@ jobs:
             stacks: '"nextjs"'
             scaffold: nextjs
             package: '{"name":"smoke","private":true,"scripts":{"dev":"next dev"},"dependencies":{"next":"16.0.0","react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"@types/react":"19.2.0","@types/react-dom":"19.2.0","@types/node":"^24.0.0"}}'
-            modules: '"core","tsc","prettier","feature-workflow","eslint","knip","dupes","tailwind","vitest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","react-practices","context7","libraries","next-docs","page-speed"'
+            modules: '"core","tsc","prettier","feature-workflow","eslint","knip","dupes","tailwind","vitest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","security","react-practices","context7","libraries","next-docs","page-speed"'
           - framework: react
             stacks: '"react"'
             scaffold: react
             package: '{"name":"smoke","private":true,"scripts":{"dev":"vite"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"vite":"^8.0.0","@types/react":"19.2.0","@types/react-dom":"19.2.0"}}'
-            modules: '"core","tsc","prettier","feature-workflow","oxlint","knip","dupes","tailwind","vitest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","react-practices","context7","libraries","next-docs","page-speed"'
+            modules: '"core","tsc","prettier","feature-workflow","oxlint","knip","dupes","tailwind","vitest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","security","react-practices","context7","libraries","next-docs","page-speed"'
           - framework: python
             stacks: '"python"'
             scaffold: python
             srcDirs: '"python":["app"]'
-            modules: '"core","basedpyright","feature-workflow","context-size","ruff","file-size","vulture","deptry","dupes","import-linter","pytest","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","python-practices","context7","libraries"'
+            modules: '"core","basedpyright","feature-workflow","context-size","ruff","file-size","vulture","deptry","dupes","import-linter","pytest","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","security","python-practices","context7","libraries"'
           - framework: node
             stacks: '"node"'
             scaffold: node
             package: '{"name":"smoke","private":true,"type":"module","scripts":{"start":"node dist/index.js"},"dependencies":{"express":"5.1.0"},"devDependencies":{"@types/express":"5.0.0","@types/node":"^24.0.0"}}'
-            modules: '"core","tsc","prettier","feature-workflow","context-size","oxlint","knip","dupes","vitest","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","node-practices","context7","libraries"'
+            modules: '"core","tsc","prettier","feature-workflow","context-size","oxlint","knip","dupes","vitest","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","security","node-practices","context7","libraries"'
           - framework: python+node
             stacks: '"python","node"'
             scaffold: python,node
             srcDirs: '"python":["app"],"node":["scripts"]'
             package: '{"name":"smoke","private":true,"type":"module","devDependencies":{"@types/node":"^24.0.0"}}'
-            modules: '"core","tsc","basedpyright","prettier","feature-workflow","context-size","oxlint","ruff","file-size","knip","vulture","deptry","dupes","import-linter","vitest","pytest","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","node-practices","python-practices","context7","libraries"'
+            modules: '"core","tsc","basedpyright","prettier","feature-workflow","context-size","oxlint","ruff","file-size","knip","vulture","deptry","dupes","import-linter","vitest","pytest","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","security","node-practices","python-practices","context7","libraries"'
           - framework: react+python
             stacks: '"react","python"'
             scaffold: react,python
             srcDirs: '"python":["app"]'
             package: '{"name":"smoke","private":true,"scripts":{"dev":"vite"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"vite":"^8.0.0","@types/react":"19.2.0","@types/react-dom":"19.2.0"}}'
-            modules: '"core","tsc","basedpyright","prettier","feature-workflow","context-size","oxlint","ruff","file-size","knip","vulture","deptry","dupes","import-linter","tailwind","vitest","pytest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","react-practices","python-practices","context7","libraries","page-speed"'
+            modules: '"core","tsc","basedpyright","prettier","feature-workflow","context-size","oxlint","ruff","file-size","knip","vulture","deptry","dupes","import-linter","tailwind","vitest","pytest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","security","react-practices","python-practices","context7","libraries","page-speed"'
           - framework: react+electron
             stacks: '"react","electron"'
             scaffold: react,electron
             package: '{"name":"smoke","private":true,"scripts":{"dev":"vite"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"vite":"^8.0.0","@types/react":"19.2.0","@types/react-dom":"19.2.0"}}'
-            modules: '"core","tsc","prettier","feature-workflow","oxlint","knip","dupes","tailwind","vitest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","react-practices","context7","libraries","next-docs","page-speed","electron-vitest"'
+            modules: '"core","tsc","prettier","feature-workflow","oxlint","knip","dupes","tailwind","vitest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","security","react-practices","context7","libraries","next-docs","page-speed","electron-vitest"'
           - framework: nextjs+electron
             stacks: '"nextjs","electron"'
             scaffold: nextjs,electron
             package: '{"name":"smoke","private":true,"scripts":{"dev":"next dev"},"dependencies":{"next":"16.0.0","react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"@types/react":"19.2.0","@types/react-dom":"19.2.0","@types/node":"^24.0.0"}}'
-            modules: '"core","tsc","prettier","feature-workflow","eslint","knip","dupes","tailwind","vitest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","react-practices","context7","libraries","next-docs","page-speed","electron-vitest"'
+            modules: '"core","tsc","prettier","feature-workflow","eslint","knip","dupes","tailwind","vitest","playwright","commitlint","pre-commit","sync-deps","releases","ci","dependency-updates","security","react-practices","context7","libraries","next-docs","page-speed","electron-vitest"'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

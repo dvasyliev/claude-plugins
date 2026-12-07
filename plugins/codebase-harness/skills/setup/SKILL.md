@@ -122,7 +122,7 @@ Then list the skills an enabled plugin already brings under the same name: `clau
 
 ### Plugins
 
-`feature-workflow` brings the Superpowers plugin and `context7` the Context7 plugin (the modules' `plugins` in the catalog). Each is installed once for the user and enabled in the project's `.claude/settings.json`. Before the run, find what the user already has, and ask nothing when there is no clash:
+`feature-workflow` brings the Superpowers plugin, `context7` the Context7 plugin and `security` the Claude Security plugin (the modules' `plugins` in the catalog). Each is installed once for the user and enabled in the project's `.claude/settings.json`. Before the run, find what the user already has, and ask nothing when there is no clash:
 
 - `claude plugin list --json`: a plugin of the same name from another marketplace (`superpowers@obra`) is used instead: answer `"pluginIds": {"superpowers": "superpowers@obra"}`.
 - `claude mcp list`: a `context7` server that the harness did not write (not in `.claude/harness.json` `mcp`; `claude mcp get context7` names its scope). Keep only one Context7: a plugin installed for the user stays on in every project. Ask: "Remove the server, use the plugin" (recommended; run `claude mcp remove context7 -s <scope>`, and the plugin is installed) or "Keep the server" (answer `"pluginIds": {"context7": false}`; the rule still comes).
