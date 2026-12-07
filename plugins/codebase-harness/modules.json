@@ -765,7 +765,7 @@
       }
     },
     "electron-vitest": {
-      "description": "Vitest unit tests of the desktop app, the main process in Node and the window in jsdom: the affected ones at the end of every turn, all of them before a push.",
+      "description": "Vitest unit tests of the desktop app, the main process in Node and the window in jsdom: the affected ones at the end of every turn, all of them before a push. Brings a test that fails when the window's protection is turned off or its Content-Security-Policy allows other scripts.",
       "group": "electron",
       "category": "testing",
       "recommended": true,
