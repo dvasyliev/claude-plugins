@@ -132,3 +132,30 @@ test("the script runs from a path with a space", () => {
   const out = spawnSync(process.execPath, [join(dir, "measure.mjs"), "--project", "/no/such/project"], { encoding: "utf8" });
   assert.equal(out.stdout.trim(), "No sessions in this window.");
 });
+
+test("a run's report is its handback message, else its last text", () => {
+  const dir = mkdtempSync(join(tmpdir(), "report-"));
+  write(join(dir, "a.jsonl"), [
+    prompt(0, "Check the draft"),
+    assistant(1, 1, usage(0, 10), [{ type: "text", text: "draft" }]),
+    assistant(2, 2, usage(0, 10), [{ type: "tool_use", id: "h", name: "SubagentHandback", input: { message: "VERDICT: PASS" } }]),
+  ]);
+  write(join(dir, "b.jsonl"), [
+    assistant(1, 1, usage(0, 10), [{ type: "text", text: "one" }]),
+    assistant(2, 2, usage(0, 10), [{ type: "text", text: "two" }]),
+  ]);
+  assert.equal(parseFile(join(dir, "a.jsonl")).report, "VERDICT: PASS");
+  assert.equal(parseFile(join(dir, "b.jsonl")).report, "two");
+});
+
+test("the first prompt is kept raw", () => {
+  const dir = mkdtempSync(join(tmpdir(), "first-"));
+  write(join(dir, "s.jsonl"), [prompt(0, "<task>Review X</task>\nmore"), prompt(1, "later")]);
+  assert.equal(parseFile(join(dir, "s.jsonl")).firstPrompt, "<task>Review X</task>\nmore");
+});
+
+test("a subagent keeps its parent from the meta", () => {
+  const dir = fixture();
+  writeFileSync(join(dir, "aaaaaaaa-1", "subagents", "agent-x.meta.json"), JSON.stringify({ agentType: "checker", description: "d", parentAgentId: "p1" }));
+  assert.equal(loadSessions(dir, new Date(0))[0].agents[0].parent, "p1");
+});

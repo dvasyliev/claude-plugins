@@ -94,12 +94,13 @@ export function parseFile(file) {
   const out = {
     file, requests: [], calls: [], prompts: [], compactions: [], hooks: { stop: [], blocks: [] }, unpriced: new Set(), claudeCost: null,
     shape: null, listing: null, deferred: { needsAuth: new Set(), failed: new Set() }, mcpServers: new Set(),
-    entrypoint: null, cwd: null, version: null,
+    entrypoint: null, cwd: null, version: null, firstPrompt: "", report: "",
   };
   const seen = new Map();
   const callById = new Map();
   let prompt = "";
   let afterCompact = false;
+  let handback = "", lastText = "";
   for (const line of readFileSync(file, "utf8").split("\n")) {
     if (!line) continue;
     let d;
@@ -132,6 +133,11 @@ export function parseFile(file) {
     // Claude Code's own running total for the whole session (subagents and side calls included).
     if (d.type === "cost-state") { out.claudeCost = d.totalCostUSD ?? null; continue; }
     if (d.type === "user") {
+      if (!out.firstPrompt) {
+        const content = d.message?.content;
+        if (typeof content === "string") out.firstPrompt = content;
+        else if (Array.isArray(content) && !content.some((c) => c.type === "tool_result")) out.firstPrompt = resultText(content);
+      }
       const typed = authorText(d);
       if (typed) {
         prompt = typed;
@@ -174,14 +180,18 @@ export function parseFile(file) {
       seen.set(key, req);
       out.requests.push(req);
     }
+    const texts = (Array.isArray(msg.content) ? msg.content : []).filter((c) => c.type === "text").map((c) => c.text ?? "");
+    if (texts.length) lastText = texts.join("\n");
     for (const c of Array.isArray(msg.content) ? msg.content : []) {
       if (c.type === "text") req.textChars += (c.text ?? "").length;
       if (c.type !== "tool_use") continue;
+      if (c.name === "SubagentHandback") handback = c.input?.message ?? "";
       const call = { ts: d.timestamp, name: c.name, input: c.input ?? {}, inputChars: JSON.stringify(c.input ?? {}).length, resultChars: 0, error: false, denied: false, ctx: req.ctx, req };
       callById.set(c.id, call);
       out.calls.push(call);
     }
   }
+  out.report = handback || lastText;
   return out;
 }
 
@@ -207,7 +217,7 @@ export function loadSessions(projectDir, since) {
         const subFile = join(subDir, sub);
         if (statSync(subFile).mtime < since) continue;
         const meta = readMeta(subFile);
-        session.agents.push({ type: meta.agentType ?? "unknown", requested: meta.model ?? null, description: meta.description ?? "", ...parseFile(subFile) });
+        session.agents.push({ type: meta.agentType ?? "unknown", requested: meta.model ?? null, description: meta.description ?? "", parent: meta.parentAgentId ?? null, ...parseFile(subFile) });
       }
     }
     sessions.push(session);
