@@ -54,7 +54,7 @@ In a worktree:
 - Touch only your own changes. Never revert, reformat, stash or commit another agent's files.
 - Before editing a file, check `git status`. If it has changes you did not make, tell the user which file and wait instead of editing it.
 - If the end-of-turn checks fail, first make sure none of the failures come from your own changes. If they all sit in another agent's files, finish with one short line saying so; do not analyse, list or fix them.
-- Commit only your own files (`git add <paths>`, never `git add -A`).
+- Commit only your own files: `git add <paths>`, then `git commit -m "…" -- <paths>` with the same paths, never `git add -A` or a bare `git commit`. The staging area is shared: a bare `git commit` also takes the files another agent has staged. Check `git diff --cached --name-only` first, and never unstage or stage another agent's files.
 - Never run implementer subagents in parallel: they share one working tree (`main` or the feature's worktree).
 
 ## Questions
