@@ -14,7 +14,10 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      # Actions are pinned to a commit (a tag can be moved to other code); with dependency-updates, Dependabot updates the pins.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # JavaScript: the Node the project asks for (lts/* when it names none), and its packages,
       # with pnpm when it has pnpm-lock.yaml.
@@ -30,12 +33,13 @@ jobs:
           [ -n "$file" ] && echo "file=$file" >> "$GITHUB_OUTPUT"
           exit 0
       - if: hashFiles('package.json') != ''
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: ${{ steps.node.outputs.file }}
           node-version: ${{ steps.node.outputs.file == '' && 'lts/*' || '' }}
+      # The pnpm version comes from packageManager in package.json (zizmor asks for a lockfile).
       - if: hashFiles('pnpm-lock.yaml') != ''
-        run: npm install -g "$(jq -r '(.packageManager // "pnpm") | split("+")[0]' package.json)"
+        run: npm install -g "$(jq -r '(.packageManager // "pnpm") | split("+")[0]' package.json)" # zizmor: ignore[adhoc-packages]
       - if: hashFiles('package.json') != ''
         run: |
           if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile
@@ -44,28 +48,24 @@ jobs:
 
       # Python: uv and the project's packages, the dev tools included.
       - if: hashFiles('pyproject.toml') != ''
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - if: hashFiles('pyproject.toml') != ''
         run: uv sync
 
       - run: bash .claude/hooks/check-all.sh --force
 
       # With `e2eOn: "ci"` in .claude/harness.json (the playwright module), the whole end-to-end
-      # suite runs here, and only the changed test files run before a push. Only the repository
-      # secrets named E2E_<NAME> reach the tests, as <NAME> (GitHub hides their values in the log);
-      # the other secrets (a deploy's or a scheduled job's production keys) never do.
+      # suite runs here, and only the changed test files run before a push.
       - id: e2e
         run: echo "on=$(jq -r '.e2eOn // "push"' .claude/harness.json 2>/dev/null)" >> "$GITHUB_OUTPUT"
-      - id: e2e-secrets
-        if: steps.e2e.outputs.on == 'ci'
-        env:
-          SECRETS: ${{ toJSON(secrets) }}
-        run: |
-          printf '%s' "$SECRETS" | jq -r 'to_entries[] | select(.key | test("^E2E_.")) | .key |= ltrimstr("E2E_")
-            | "\(.key)<<__SECRET_END__\n\(.value)\n__SECRET_END__"' >> "$GITHUB_ENV"
       - if: steps.e2e.outputs.on == 'ci'
         run: |
           if [ -f pnpm-lock.yaml ]; then pnpm exec playwright install --with-deps
           else npx playwright install --with-deps; fi
+      # Each secret the tests read is a repository secret named E2E_<NAME>, passed here as <NAME>, one
+      # line each (GitHub hides their values in the log). Only the secrets this file names reach the
+      # runner, so the others (a deploy's or a scheduled job's production keys) never do.
       - if: steps.e2e.outputs.on == 'ci'
+        # env:
+        #   API_TOKEN: ${{ secrets.E2E_API_TOKEN }}
         run: sh .githooks/verify.sh

@@ -49,12 +49,11 @@ test('the node step writes nothing when no file names a Node version', () => {
   assert.equal(fileOutput({ 'package.json': '{}', '.tool-versions': 'python 3.12\n', 'mise.toml': '[tools]\npython = "3.12"\n' }), '');
 });
 
-test('the tests get only the E2E_ secrets, without the prefix', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ci-secrets-'));
-  const env = join(dir, 'github-env.txt');
-  writeFileSync(env, '');
-  const SECRETS = JSON.stringify({ github_token: 'g', APP_PRIVATE_KEY: 'prod', E2E_TMDB_TOKEN: 'a\nb', E2E_: 'x' });
-  const r = spawnSync('bash', ['-e', '-c', stepScript('e2e-secrets')], { cwd: dir, encoding: 'utf8', env: cleanEnv({ GITHUB_ENV: env, SECRETS }) });
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(readFileSync(env, 'utf8'), 'TMDB_TOKEN<<__SECRET_END__\na\nb\n__SECRET_END__\n');
+test('every action is pinned to a commit, checkout keeps no token, and no step gets every secret', () => {
+  const text = readFileSync(ci, 'utf8');
+  const uses = [...text.matchAll(/uses: (\S+)(.*)$/gm)];
+  assert.ok(uses.length >= 3);
+  for (const [, ref, comment] of uses) assert.match(`${ref}${comment}`, /^[\w.-]+\/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/, ref);
+  assert.match(text, /uses: actions\/checkout@.*\n\s+with:\n\s+persist-credentials: false\n/);
+  assert.doesNotMatch(text, /toJSON\(secrets\)/);
 });
