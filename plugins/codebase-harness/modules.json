@@ -284,7 +284,7 @@
       "devDependencies": ["prettier"]
     },
     "feature-workflow": {
-      "description": "The rules that send features through the plugin's feature skill (/codebase-harness:feature: spec, plan, tests first, browser check, end-to-end tests, improve the harness), the rule for how agents work here (on main, or in a worktree offered when the work calls for one), the rule for carrying out a plan (yourself or with subagents), the superpowers plugin, the plugin's self-improve skill (/codebase-harness:self-improve), and .worktreeinclude so a worktree gets the env files.",
+      "description": "The rules that send features through the plugin's feature skill (/codebase-harness:feature: spec, plan, tests first, browser check, end-to-end tests, security review, improve the harness), the rule for how agents work here (on main, or in a worktree offered when the work calls for one), the rule for carrying out a plan (yourself or with subagents), the superpowers plugin, the plugin's self-improve skill (/codebase-harness:self-improve), and .worktreeinclude so a worktree gets the env files.",
       "group": "shared",
       "category": "workflow",
       "recommended": true,
@@ -934,7 +934,7 @@
       "category": "ci"
     },
     "security": {
-      "description": "Before a push and in CI: zizmor and actionlint on the GitHub workflows, and the app's packages checked for known vulnerabilities (npm or pnpm audit on JavaScript, uv audit on Python); with the claude-security plugin for a deep scan when you ask. Gives Claude a security rule for Next.js, React (Vite) or a Node server.",
+      "description": "Before a push and in CI: zizmor and actionlint on the GitHub workflows, and the app's packages checked for known vulnerabilities (npm or pnpm audit on JavaScript, uv audit on Python); a security review at the end of each feature (with feature-workflow); with the claude-security plugin for a deep scan when you ask. Gives Claude a security rule for Next.js, React (Vite) or a Node server.",
       "group": "shared",
       "category": "security",
       "recommended": true,

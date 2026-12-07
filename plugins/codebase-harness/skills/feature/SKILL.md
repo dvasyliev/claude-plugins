@@ -1,6 +1,6 @@
 ---
 name: feature
-description: Use when building any user-facing feature, from the request to the last commit - spec, plan, tests first, browser check, end-to-end tests and improving the harness.
+description: Use when building any user-facing feature, from the request to the last commit - spec, plan, tests first, browser check, end-to-end tests, security review and improving the harness.
 ---
 
 # Building a feature
@@ -56,6 +56,10 @@ Drive the feature as the project's browser or app rule says (`browser-check.md`,
 With `playwright`: write them for the feature's happy paths only, one per main scenario.
 
 While working, run only the feature's own spec files (`npx playwright test tests/x/y.spec.ts`). Commits after each task are fine; run the whole suite with `npm run verify` once, before the last commit (with `e2eOn: "ci"` in `.claude/harness.json`, CI runs it after the push instead). After every run, read its log for errors as `tests-e2e.md` says; a run that passes but logs an error the feature caused is not done.
+
+## Security review (with `security`)
+
+With `security`: once the feature's code is committed, invoke the `security-review` skill (built into Claude Code), which reviews the changes not yet pushed. Fix each finding it reports, or tell the user why one does not apply.
 
 ## Improve the harness
 
