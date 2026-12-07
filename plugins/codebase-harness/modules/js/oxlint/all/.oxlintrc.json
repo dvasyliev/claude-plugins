@@ -1,13 +1,22 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["react", "typescript", "oxc", "jsx-a11y", "import"],
+  "env": { "browser": true },
   "ignorePatterns": ["dist", ".claude/**", "desktop"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }],
     "typescript/consistent-type-imports": "error",
     "import/no-cycle": "error",
-    "max-lines": ["error", { "max": 400, "skipBlankLines": true, "skipComments": true }]
+    "max-lines": ["error", { "max": 400, "skipBlankLines": true, "skipComments": true }],
+    "no-eval": "error",
+    "no-new-func": "error",
+    "no-implied-eval": "error",
+    "no-script-url": "error",
+    "react/no-danger": "error",
+    "react/jsx-no-script-url": "error",
+    "react/jsx-no-target-blank": "error",
+    "react/iframe-missing-sandbox": "error"
   },
   "overrides": [{ "files": ["**/*.spec.ts", "**/*.spec.tsx"], "rules": { "max-lines": "off" } }]
 }

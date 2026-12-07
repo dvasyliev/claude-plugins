@@ -18,7 +18,8 @@ import { merge, unmerge } from "./lib/json-merge.mjs";
 import { attempt, fail, readJson, write, writeJson } from "./lib/io.mjs";
 import { fillLibraryAnswers, librariesRule } from "./lib/libraries.mjs";
 import { pluginPlan } from "./lib/plugins.mjs";
-import { chosenSkills, ownedSkills, skillCommand, skillDir, userScope } from "./lib/skills.mjs";
+import { withReleaseAge } from "./lib/python.mjs";
+import { auditedSkills, chosenSkills, ownedSkills, skillCommand, skillDir, userScope } from "./lib/skills.mjs";
 import { checkStacks } from "./lib/stacks.mjs";
 import { checksWithCommands, ensureWorkspacePackage, packageOf, scriptsByPackage } from "./lib/workspace.mjs";
 
@@ -62,7 +63,7 @@ const files = moduleFiles(root, catalog, modules, stacksOf);
 // stacks (one file can name only package managers the project has, which per-language files cannot do for JS + Python).
 if (wanted.has("libraries")) {
   files[".claude/rules/harness/libraries.md"] = null;
-  fillLibraryAnswers(root, catalog, stackIds, answers, notes);
+  fillLibraryAnswers(root, catalog, stackIds, wanted, answers, notes);
 }
 if (wanted.has("dependency-updates")) files[".github/dependabot.yml"] = null;
 // An install or skill with `when` comes only when one of its `files` exists or the named `libraries` answer names its value
@@ -72,7 +73,9 @@ const matches = (when) => (when.files ?? []).some((path) => existsSync(path)) ||
 // Other authors' skills go into the project (`project` scope) or once per machine into ~/.claude/skills (`user`).
 const scope = answers.skillsScope;
 const home = homedir();
-const skills = chosenSkills(collect("skills"), matches, answers.skipSkills);
+// A skill not installed yet installs only when no skills.sh audit fails it.
+const chosen = chosenSkills(collect("skills"), matches, answers.skipSkills);
+const skills = noInstall ? chosen : await auditedSkills(chosen, { installed: (e) => existsSync(skillDir(e.skill, scope, home)), notes });
 // Plugins: installed once for the user, enabled in the project.
 const userPlugins = readJson(join(home, ".claude/plugins/installed_plugins.json"), { plugins: {} }).plugins;
 const installedPlugins = new Set(Object.keys(userPlugins).filter((id) => userPlugins[id].some((p) => p.scope === "user")));
@@ -145,7 +148,7 @@ for (const path of projectCopies) notes.push(`${path}: the copy in ~/.claude/ski
 if (scope === "user") userScope({ skills: skills.map((e) => e.skill), known: old.skillsScope === "user" ? (old.skills ?? []) : [], home, notes });
 else if (old.skillsScope === "user" && ownedSkills(home).length)
   notes.push(`machine skills the harness owns: ${ownedSkills(home).join(", ")}; setup offers to remove them`);
-writeFiles(files, base, previous.paths, (path) => (path === ".github/dependabot.yml" ? dependabotConfig(catalog, stackIds) : librariesRule(root, catalog, stackIds, answers, notes)), notes);
+writeFiles(files, base, previous.paths, (path) => (path === ".github/dependabot.yml" ? dependabotConfig(catalog, stackIds) : librariesRule(root, catalog, stackIds, wanted, answers, notes)), notes);
 
 // Scripts: one a module brings on a `js` stack goes into its package's package.json (the root's, or an add-on stack's
 // workspace's) and runs through the package manager; the rest (on `python` only) run their `command` as written, its
@@ -289,6 +292,12 @@ if (stackIds.some((id) => catalog.stacks[id].language === "python")) {
   for (const [table, file] of tables)
     if (paths.includes(file) && new RegExp(`^\\[tool\\.${table.replace(".", "\\.")}[\\].]`, "m").test(pyproject))
       notes.push(`pyproject.toml has [tool.${table}]; ${file} now wins, so move its settings there`);
+  // Like `.npmrc` on a `js` stack: a new package version installs only a day after its release. The project's own value stays.
+  const withAge = withReleaseAge(pyproject);
+  if (withAge !== pyproject) {
+    write("pyproject.toml", withAge);
+    notes.push('pyproject.toml: [tool.uv] exclude-newer = "1 day" (needs uv 0.9.17+); run `uv lock` so the lockfile records it');
+  }
 }
 
 console.log(`harness ${version}: ${modules.map(([id]) => id).join(", ")} on ${stackIds.join(", ")}`);

@@ -4,6 +4,8 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
 import jsxA11y from "eslint-plugin-jsx-a11y";
+import noUnsanitized from "eslint-plugin-no-unsanitized";
+import security from "eslint-plugin-security";
 import tseslint from "typescript-eslint";
 
 // The code sits at the root (app/, components/, lib/) or in src/
@@ -31,6 +33,31 @@ const eslintConfig = defineConfig([
   {
     files: ["**/*.{jsx,tsx}"],
     rules: jsxA11y.flatConfigs.strict.rules,
+  },
+  // Security: code built from strings (eval, new Function), HTML written
+  // through innerHTML and the like, and the eslint-plugin-security patterns.
+  security.configs.recommended,
+  noUnsanitized.configs.recommended,
+  {
+    rules: {
+      // These two flag every obj[key] and every fs call with a variable path:
+      // too many false alarms to keep.
+      "security/detect-object-injection": "off",
+      "security/detect-non-literal-fs-filename": "off",
+      "no-eval": "error",
+      "no-new-func": "error",
+    },
+  },
+  // Raw HTML, javascript: links, target="_blank" without rel and an iframe
+  // without sandbox. eslint-config-next already registers the react plugin.
+  {
+    files: ["**/*.{jsx,tsx}"],
+    rules: {
+      "react/no-danger": "error",
+      "react/jsx-no-script-url": "error",
+      "react/jsx-no-target-blank": "error",
+      "react/iframe-missing-sandbox": "error",
+    },
   },
   // Type-aware rules (floating promises, misused async, etc.).
   {

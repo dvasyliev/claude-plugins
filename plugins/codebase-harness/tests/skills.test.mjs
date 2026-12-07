@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chosenSkills, skillCommand, skillDir } from '../tasks/lib/skills.mjs';
+import { auditSkill, auditedSkills, chosenSkills, failedAudits, projectSkills, skillCommand, skillDir } from '../tasks/lib/skills.mjs';
 import { NODE_PKG, REACT_PKG, apply, makeProject } from './helpers.mjs';
 
 const plugin = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -181,4 +181,64 @@ test('project scope turns its chosen skills on, so an off for the whole machine 
   const r = apply(dir, { stacks: ['python'], modules: ['core', 'ruff', 'python-practices'] }, { HOME: tmpHome() });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(overrides(join(dir, '.claude/settings.json')), Object.fromEntries(PY_SKILLS.map((s) => [s, 'on'])));
+});
+
+test('failedAudits finds a failed audit or a high risk, not a warning', () => {
+  assert.deepEqual(failedAudits([{ status: 'pass', riskLevel: 'LOW' }, { status: 'warn', riskLevel: 'MEDIUM' }, { status: 'pass' }]), []);
+  assert.equal(failedAudits([{ status: 'fail' }, { status: 'warn', riskLevel: 'HIGH' }, { status: 'pass', riskLevel: 'CRITICAL' }]).length, 3);
+});
+
+test('auditedSkills drops a skill an audit fails, keeps an installed one unchecked, and notes what it could not check', async () => {
+  const urls = [];
+  const audits = async (url) => {
+    urls.push(url);
+    if (url.endsWith('/bad')) return [{ provider: 'Snyk', status: 'fail', riskLevel: 'HIGH' }];
+    if (url.endsWith('/unknown')) return null;
+    if (url.endsWith('/offline')) throw new Error('fetch failed');
+    return [{ provider: 'Socket', status: 'pass' }];
+  };
+  const notes = [];
+  const skills = ['good', 'bad', 'unknown', 'offline', 'present'].map((skill) => ({ repo: 'owner/repo@v1.2.3', skill }));
+  const kept = await auditedSkills(skills, { installed: (e) => e.skill === 'present', notes, audits });
+  assert.deepEqual(kept.map((e) => e.skill), ['good', 'unknown', 'offline', 'present']);
+  assert.ok(urls.every((u) => u.startsWith('https://skills.sh/api/v1/skills/audit/owner/repo/')), urls.join());
+  assert.ok(!urls.some((u) => u.endsWith('/present')));
+  assert.equal(notes.length, 3);
+  assert.match(notes.find((n) => n.startsWith('bad:')), /not installed.*Snyk: fail, HIGH/);
+});
+
+test('auditSkill gives failed, passed, unaudited or unknown', async () => {
+  const entry = { repo: 'owner/repo', skill: 'x' };
+  assert.deepEqual(await auditSkill(entry, async () => [{ provider: 'Socket', status: 'fail' }]), { verdict: 'failed', why: 'Socket: fail' });
+  assert.deepEqual(await auditSkill(entry, async () => [{ provider: 'Snyk', status: 'warn', riskLevel: 'MEDIUM' }]), { verdict: 'passed' });
+  assert.deepEqual(await auditSkill(entry, async () => null), { verdict: 'unaudited' });
+  assert.deepEqual(await auditSkill(entry, async () => { throw new Error('offline'); }), { verdict: 'unknown', why: 'offline' });
+});
+
+test("projectSkills lists the project's skills, installed before the harness too, and in user scope only the machine skills the project turns on", () => {
+  const lock = (skills) => JSON.stringify({ skills: Object.fromEntries(skills.map(([name, source, type = 'github']) => [name, { source, sourceType: type }])) });
+  const dir = makeProject({
+    'skills-lock.json': lock([['from-lock', 'owner/one'], ['local-path', './skills', 'local']]),
+    '.claude/skills/from-lock/SKILL.md': '',
+    '.claude/skills/by-hand/SKILL.md': '',
+    '.claude/harness.json': JSON.stringify({ skillsScope: 'user', skills: ['machine', 'missing'] }),
+  });
+  const home = mkdtempSync(join(tmpdir(), 'home-'));
+  mkdirSync(join(home, '.agents'));
+  writeFileSync(join(home, '.agents/.skill-lock.json'), lock([['machine', 'owner/two'], ['other', 'owner/three']]));
+  const cwd = process.cwd();
+  process.chdir(dir);
+  try {
+    assert.deepEqual(projectSkills(home), [
+      { skill: 'from-lock', repo: 'owner/one', scope: 'project', harness: false },
+      { skill: 'local-path', repo: undefined, scope: 'project', harness: false },
+      { skill: 'by-hand', repo: undefined, scope: 'project', harness: false },
+      { skill: 'machine', repo: 'owner/two', scope: 'user', harness: true },
+      { skill: 'missing', repo: undefined, scope: 'user', harness: true },
+    ]);
+    writeFileSync('.claude/harness.json', JSON.stringify({ skillsScope: 'project', skills: ['from-lock'] }));
+    assert.deepEqual(projectSkills(home).map((e) => [e.skill, e.harness]), [['from-lock', true], ['local-path', false], ['by-hand', false]]);
+  } finally {
+    process.chdir(cwd);
+  }
 });

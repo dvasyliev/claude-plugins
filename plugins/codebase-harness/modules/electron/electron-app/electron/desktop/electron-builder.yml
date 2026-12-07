@@ -14,3 +14,6 @@ electronFuses:
   enableNodeCliInspectArguments: false
   onlyLoadAppFromAsar: true
   enableEmbeddedAsarIntegrityValidation: true
+  # One way: an update that turns it off again loses the users' cookies.
+  enableCookieEncryption: true
+  # grantFileProtocolExtraPrivileges stays on while the window loads its built page from file:// (loadFile).

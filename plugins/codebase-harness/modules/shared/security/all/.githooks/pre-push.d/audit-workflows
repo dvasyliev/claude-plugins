@@ -1,0 +1,19 @@
+#!/usr/bin/env sh
+# The audit-workflows step of .githooks/pre-push, which CI runs too: zizmor looks for security holes in
+# the GitHub Actions workflows and the Dependabot config, actionlint for mistakes in the workflows. Both
+# run through uvx (zizmor ships on PyPI, actionlint in the actionlint-py wheel), so they need uv and the
+# network, whatever the project's language.
+# Way out for a human: SKIP_VERIFY=1 git push skips this step
+[ -n "$SKIP_VERIFY" ] && { echo "pre-push: skipped via SKIP_VERIFY" >&2; exit 0; }
+cat >/dev/null
+[ -d .github/workflows ] || [ -f .github/dependabot.yml ] || exit 0
+if ! command -v uvx >/dev/null 2>&1; then
+	echo "pre-push: no uv, so the GitHub workflows are not checked (install it: https://docs.astral.sh/uv/)" >&2
+	exit 0
+fi
+
+echo "pre-push: checking the GitHub workflows (zizmor, actionlint)"
+status=0
+uvx zizmor@1.33.1 --format plain . || status=1
+if [ -d .github/workflows ]; then uvx --from actionlint-py@1.7.12.25 actionlint || status=1; fi
+exit $status

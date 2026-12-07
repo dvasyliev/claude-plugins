@@ -40,8 +40,10 @@ Each module is one tool or one set of rules. Modules are grouped by the stacks t
 | `ci` | Runs every check on GitHub (GitHub Actions) on each push to `main` and each pull request, so code pushed without the hooks is checked too. | Recommended |
 | `releases` | Makes a release from your commit messages: raises the version, writes `CHANGELOG.md`, commits and tags `vX.Y.Z`. Runs on a push of the default branch, or only when you run `npm run release` (`node .githooks/release.mjs` without a JavaScript stack). After a release the push stops; push again to send the release commit and tag. `SKIP_RELEASE=1` skips it. Without Conventional Commits every release is a patch. Needs Node, and uv 0.7 or newer for Python. Setup offers it only when the project has no release tool of its own. | Optional |
 | `dependency-updates` | Dependabot opens a pull request each week with new versions of your packages and GitHub Actions. | Optional |
+| `security` | Before each push and on GitHub: checks your GitHub Actions workflows for security holes (zizmor) and mistakes (actionlint), and your app's packages for known vulnerabilities (`npm audit` or `pnpm audit` on JavaScript, `uv audit` on Python). `SKIP_VERIFY=1` skips it. Needs the network, and uv for the workflow check (it runs zizmor and actionlint) on any stack. With `feature-workflow`, Claude runs a security review of each feature's changes before it finishes. `/codebase-harness:security-audit` runs all of these checks on the whole project at once, checks the skills the project uses against their security audits on skills.sh, and offers a deep scan of the code with the Claude Security plugin, which this module brings. It also gives Claude security rules for Next.js (checks in every Server Action and route, server-only data access), React (Vite) (`VITE_` variables, the dev server) or a Node server (helmet, rate limits, `trust proxy`). | Recommended |
 | `context7` | Lets Claude read the current docs of your libraries, not old ones from memory: the Context7 plugin, installed once on your computer, and a rule for when to use it. | Recommended |
 | `libraries` | One chosen library for each job, so Claude does not add new ones. | Recommended |
+| `sqlite` | For an app that keeps its data in SQLite, on Node, Next.js or Python (not React (Vite) or Electron): rules for opening the database, transactions, migrations, backups and tests. On Node and Next.js, with `libraries`, you choose the driver (`node:sqlite`, built in, or `better-sqlite3`), and `node:sqlite` brings the `node-sqlite` skill; on Python it is the standard `sqlite3`. Each JavaScript file Claude edits is checked for SQL built from strings (Ruff does it on Python). Keeps the database's side files out of git. | Optional; suggested with `better-sqlite3` |
 
 The plugin brings two skills of its own; the `feature-workflow` module adds the rules that use them:
 
@@ -58,7 +60,7 @@ Some modules also install skills by other authors (such as `python-code-style` o
 |---|---|---|
 | `tsc` | Checks TypeScript types. On Node, only when the project has `tsconfig.json`. | Required |
 | `prettier` | Formats each file Claude edits and checks formatting before Claude finishes. | Required |
-| `oxlint` | Finds code mistakes, bad patterns and accessibility problems. Also stops files from getting too long. Works with TypeScript 7. | Linter (React, Node) |
+| `oxlint` | Finds code mistakes, bad patterns, accessibility problems and unsafe code (eval, raw HTML, `javascript:` links). Also stops files from getting too long. Works with TypeScript 7. | Linter (React, Node) |
 | `knip` | Finds files, exports and packages nobody uses. | Recommended |
 | `vitest` | Runs unit tests (Vitest): at the end of a turn only those the uncommitted changes affect, all of them before a push. | Recommended |
 
@@ -107,5 +109,5 @@ For a desktop app in `desktop/`, an npm workspace beside the root project. The h
 |---|---|---|
 | `electron-app` | The build: electron-vite and electron-builder configs, scripts that start Electron (`app:dev`, `app:build`, `app:dist` from the root), a rule for the security settings, IPC and packaging, and the `electron` skill for driving the window. | Required |
 | `electron-tsc` | Checks the types of the desktop app with `tsc -b`, the main process and the window each with its own settings. | Required |
-| `electron-oxlint` | Runs oxlint on the desktop app, whatever the root's linter: React hooks, accessibility, no import cycles, a 400-line file limit, and a window that never imports Node or Electron. | Required |
-| `electron-vitest` | Runs the desktop app's unit tests (Vitest), the main process in Node and the window in jsdom: at the end of a turn only those the uncommitted changes affect, all of them before a push. | Recommended |
+| `electron-oxlint` | Runs oxlint on the desktop app, whatever the root's linter: React hooks, accessibility, unsafe code, no import cycles, a 400-line file limit, and a window that never imports Node or Electron. | Required |
+| `electron-vitest` | Runs the desktop app's unit tests (Vitest), the main process in Node and the window in jsdom: at the end of a turn only those the uncommitted changes affect, all of them before a push. Brings a test that fails when the window's protection is turned off or its Content-Security-Policy allows other scripts. | Recommended |

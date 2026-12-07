@@ -284,7 +284,7 @@
       "devDependencies": ["prettier"]
     },
     "feature-workflow": {
-      "description": "The rules that send features through the plugin's feature skill (/codebase-harness:feature: spec, plan, tests first, browser check, end-to-end tests, improve the harness), the rule for how agents work here (on main, or in a worktree offered when the work calls for one), the rule for carrying out a plan (yourself or with subagents), the superpowers plugin, the plugin's self-improve skill (/codebase-harness:self-improve), and .worktreeinclude so a worktree gets the env files.",
+      "description": "The rules that send features through the plugin's feature skill (/codebase-harness:feature: spec, plan, tests first, browser check, end-to-end tests, security review, improve the harness), the rule for how agents work here (on main, or in a worktree offered when the work calls for one), the rule for carrying out a plan (yourself or with subagents), the superpowers plugin, the plugin's self-improve skill (/codebase-harness:self-improve), and .worktreeinclude so a worktree gets the env files.",
       "group": "shared",
       "category": "workflow",
       "recommended": true,
@@ -343,7 +343,7 @@
       }
     },
     "eslint": {
-      "description": "ESLint with type-aware typescript-eslint rules, strict accessibility rules (jsx-a11y), no import cycles, a 400-line file limit and (on Next) the folder rules from structure-nextjs.md. Needs TypeScript below 6.1.",
+      "description": "ESLint with type-aware typescript-eslint rules, strict accessibility rules (jsx-a11y), security rules (no eval, no unsafe HTML, eslint-plugin-security), no import cycles, a 400-line file limit and (on Next) the folder rules from structure-nextjs.md. Needs TypeScript below 6.1.",
       "group": "web",
       "category": "linting",
       "detect": {
@@ -377,7 +377,13 @@
       "devDependencies": ["eslint", "eslint-config-prettier", "typescript-eslint"],
       "by": {
         "nextjs": {
-          "devDependencies": ["eslint-config-next", "eslint-plugin-boundaries", "eslint-plugin-jsx-a11y"]
+          "devDependencies": [
+            "eslint-config-next",
+            "eslint-plugin-boundaries",
+            "eslint-plugin-jsx-a11y",
+            "eslint-plugin-security",
+            "eslint-plugin-no-unsanitized"
+          ]
         },
         "react": {
           "devDependencies": [
@@ -386,13 +392,15 @@
             "eslint-plugin-react-hooks",
             "eslint-plugin-react-refresh",
             "eslint-plugin-import-x",
-            "eslint-plugin-jsx-a11y-x"
+            "eslint-plugin-jsx-a11y-x",
+            "eslint-plugin-security",
+            "eslint-plugin-no-unsanitized"
           ]
         }
       }
     },
     "oxlint": {
-      "description": "oxlint (what create-vite sets up; works with TypeScript 7) with accessibility rules, no import cycles and a 400-line file limit.",
+      "description": "oxlint (what create-vite sets up; works with TypeScript 7) with accessibility and security rules (no eval, no raw HTML or javascript: links), no import cycles and a 400-line file limit.",
       "group": "js",
       "category": "linting",
       "detect": {
@@ -426,7 +434,7 @@
       "devDependencies": ["oxlint"]
     },
     "electron-oxlint": {
-      "description": "oxlint on the desktop app, whatever the root's linter: React hooks, accessibility, no import cycles, a 400-line file limit, and a window that never imports Node or Electron.",
+      "description": "oxlint on the desktop app, whatever the root's linter: React hooks, accessibility, security rules (no eval, no raw HTML), no import cycles, a 400-line file limit, and a window that never imports Node or Electron.",
       "group": "electron",
       "category": "linting",
       "required": true,
@@ -757,7 +765,7 @@
       }
     },
     "electron-vitest": {
-      "description": "Vitest unit tests of the desktop app, the main process in Node and the window in jsdom: the affected ones at the end of every turn, all of them before a push.",
+      "description": "Vitest unit tests of the desktop app, the main process in Node and the window in jsdom: the affected ones at the end of every turn, all of them before a push. Brings a test that fails when the window's protection is turned off or its Content-Security-Policy allows other scripts.",
       "group": "electron",
       "category": "testing",
       "recommended": true,
@@ -925,6 +933,26 @@
       "group": "shared",
       "category": "ci"
     },
+    "security": {
+      "description": "Before a push and in CI: zizmor and actionlint on the GitHub workflows, and the app's packages checked for known vulnerabilities (npm or pnpm audit on JavaScript, uv audit on Python); a security review at the end of each feature (with feature-workflow); /codebase-harness:security-audit runs them on the whole project and offers a deep scan with the claude-security plugin. Gives Claude a security rule for Next.js, React (Vite) or a Node server.",
+      "group": "shared",
+      "category": "security",
+      "recommended": true,
+      "plugins": ["claude-security@claude-plugins-official"],
+      "by": {
+        "js": {
+          "scripts": {
+            "prepare": {
+              "command": "git config core.hooksPath .githooks",
+              "description": "turns on the git hooks in .githooks/ (the install runs it)"
+            }
+          }
+        },
+        "nextjs": { "audit": [".claude/rules/harness/security-nextjs.md"] },
+        "node": { "audit": [".claude/rules/harness/security-node.md"] },
+        "react": { "audit": [".claude/rules/harness/security-react.md"] }
+      }
+    },
     "react-practices": {
       "description": "Vercel's performance rules, composition patterns and Web Interface Guidelines review skills, Anthropic's frontend-design skill, the shadcn skill in a shadcn project, and, on React and Next.js, a rule for calls to outside services: time limits, retries only where they can help, errors the user can act on, and clearing caches after a write.",
       "group": "web",
@@ -1000,6 +1028,38 @@
         { "repo": "wshobson/agents", "skill": "python-resilience" },
         { "repo": "wshobson/agents", "skill": "python-testing-patterns" }
       ]
+    },
+    "sqlite": {
+      "description": "SQLite with node:sqlite or better-sqlite3 (Node, Next.js) or the stdlib sqlite3 (Python): rules for connections, transactions, migrations, backups and tests, the node-sqlite skill with node:sqlite, a check against SQL built from strings in JavaScript, and .gitignore lines for the database's side files.",
+      "group": "shared",
+      "category": "best-practices",
+      "stacks": ["node", "nextjs", "python"],
+      "detect": { "dependencies": ["better-sqlite3"] },
+      "gitignore": ["*.db-wal", "*.db-shm", "*.db-journal"],
+      "skills": [
+        { "repo": "jasnell/node-skills", "skill": "node-sqlite", "when": { "libraries": { "database-node": "node-sqlite" } } }
+      ],
+      "by": {
+        "python": { "audit": [".claude/rules/harness/sqlite-python.md"] },
+        "nextjs": { "audit": [".claude/rules/harness/sqlite-nextjs.md"] },
+        "js": {
+          "audit": [".claude/rules/harness/sqlite-node.md", ".claude/skills/node-sqlite"],
+          "scripts": {
+            "sql:file": {
+              "command": "node .claude/checks/sql-strings.mjs",
+              "description": "fails for SQL built from a template literal or + in a database call (used by the edit hook)"
+            }
+          },
+          "fileChecks": [
+            {
+              "name": "sql-strings",
+              "script": "sql:file",
+              "extensions": ["ts", "tsx", "mts", "js", "jsx", "mjs"],
+              "blocking": true
+            }
+          ]
+        }
+      }
     },
     "context7": {
       "description": "Context7 plugin (MCP server for current library docs) and a rule for when to use it.",

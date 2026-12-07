@@ -1,5 +1,5 @@
 {
-  "$comment": "The sections of the libraries rule. stacks: the stacks a section is for; only the sections of the chosen stacks are asked about and written. The setup skill asks one question per section, and its answer holds for every chosen stack the section is for (react and electron in one project: asked once); apply.mjs writes the rule from the answers. platform: what to use without a library, always in the rule. use: follows the library's name on its line. notes: rules that hold while a library is chosen. Options are in the order they are offered: the first is the recommended one, the rest by popularity. firstWhen moves an option to the front when another section chose the named option. An option's packages find it in package.json (a name ending in / matches a whole scope), or in pyproject.toml for a Python section; when says when to pick it. Keep at most three options per section: a question has room for three and No library. A section with no options is one the platform covers: its answer is none unless the user names a library. The answer is an option id, none, or any other name the user gave.",
+  "$comment": "The sections of the libraries rule. stacks: the stacks a section is for; only the sections of the chosen stacks are asked about and written. modules: when set, the section is asked about and written only when one of these modules is installed. The setup skill asks one question per section, and its answer holds for every chosen stack the section is for (react and electron in one project: asked once); apply.mjs writes the rule from the answers. platform: what to use without a library, always in the rule. use: follows the library's name on its line. notes: rules that hold while a library is chosen. Options are in the order they are offered: the first is the recommended one, the rest by popularity. firstWhen moves an option to the front when another section chose the named option. An option's packages find it in package.json (a name ending in / matches a whole scope), or in pyproject.toml for a Python section; when says when to pick it. Keep at most three options per section: a question has room for three and No library. A section with no options is one the platform covers: its answer is none unless the user names a library. The answer is an option id, none, or any other name the user gave.",
   "sections": [
     {
       "id": "components",
@@ -262,6 +262,28 @@
           "name": "MSW",
           "packages": ["msw"],
           "when": "Mocks `fetch` and every other client at the network level (`msw/node`)."
+        }
+      ]
+    },
+    {
+      "id": "database-node",
+      "title": "SQLite driver",
+      "stacks": ["node", "nextjs"],
+      "modules": ["sqlite"],
+      "platform": "`node:sqlite` is built into Node, but SQLite code still needs one driver chosen; with none, `sqlite-node.md` covers both.",
+      "use": " for every SQLite database, opened through one connection factory; `.claude/rules/harness/sqlite-node.md` has a part for this driver. No other SQLite package.",
+      "options": [
+        {
+          "id": "node-sqlite",
+          "name": "node:sqlite",
+          "packages": [],
+          "when": "Built into Node 24.15+: no package to install or build."
+        },
+        {
+          "id": "better-sqlite3",
+          "name": "better-sqlite3",
+          "packages": ["better-sqlite3"],
+          "when": "A transaction helper and the widest use, as a package with prebuilt native binaries."
         }
       ]
     },

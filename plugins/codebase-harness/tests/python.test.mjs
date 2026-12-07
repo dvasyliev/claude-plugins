@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { missingDevDeps } from '../tasks/lib/python.mjs';
+import { missingDevDeps, withReleaseAge } from '../tasks/lib/python.mjs';
 import { REACT_PKG, apply, cleanEnv, makeProject, snapshot } from './helpers.mjs';
 
 const harnessJson = (dir) => JSON.parse(readFileSync(join(dir, '.claude/harness.json'), 'utf8'));
@@ -39,6 +39,16 @@ test('missingDevDeps reads a multi-line group and [tool.uv] dev-dependencies', (
   assert.deepEqual(missingDevDeps(text, wanted), ['requests']);
 });
 
+test('withReleaseAge adds exclude-newer under [tool.uv], creating the table when it is missing', () => {
+  assert.equal(withReleaseAge(PYPROJECT), PYPROJECT + '\n[tool.uv]\nexclude-newer = "1 day"\n');
+  assert.equal(withReleaseAge('[tool.uv] # uv\npackage = false\n'), '[tool.uv] # uv\nexclude-newer = "1 day"\npackage = false\n');
+});
+
+test('withReleaseAge keeps the project\'s own exclude-newer', () => {
+  const text = '[tool.uv]\nexclude-newer = "7 days"\n';
+  assert.equal(withReleaseAge(text), text);
+});
+
 test('a python-only project needs no package.json and no port', () => {
   const dir = makeProject({ 'pyproject.toml': PYPROJECT });
   const r = apply(dir, { stacks: ['python'], modules: ['core', 'ruff'] });
@@ -48,6 +58,8 @@ test('a python-only project needs no package.json and no port', () => {
   assert.deepEqual(json.stacks, ['python']);
   assert.equal('port' in json, false);
   assert.doesNotMatch(readFileSync(join(dir, '.claude/rules/harness/harness.md'), 'utf8'), /run dev/);
+  assert.match(readFileSync(join(dir, 'pyproject.toml'), 'utf8'), /^\[tool\.uv\]\nexclude-newer = "1 day"$/m);
+  assert.match(r.stdout, /exclude-newer/);
 });
 
 test('a pnpm React and Python project runs js checks through pnpm and Python ones through uv', () => {

@@ -7,9 +7,11 @@ import { readJson } from "./io.mjs";
 // the Python sections follow the JS rule under libraries-python-after-js.md, and the rule's paths take Python files too.
 // An answer is an option id, `none`, or a library the user named. A section with no answer yet gets its first option
 // (`none` when it has none), or the one whose `firstWhen` matches an earlier section's answer.
-const sectionsOf = (root, catalog, stackIds) => {
+// A section with `modules` comes only when one of them is installed (`wanted`).
+const sectionsOf = (root, catalog, stackIds, wanted) => {
   const dir = join(root, "modules", catalog.modules.libraries.group, "libraries");
-  const chosen = (section) => stackIds.some((id) => section.stacks.includes(id) || section.stacks.includes(catalog.stacks[id].language));
+  const onStack = (section) => stackIds.some((id) => section.stacks.includes(id) || section.stacks.includes(catalog.stacks[id].language));
+  const chosen = (section) => onStack(section) && (!section.modules || section.modules.some((id) => wanted.has(id)));
   return { dir, sections: readJson(join(dir, "sections.json")).sections.filter(chosen) };
 };
 
@@ -22,13 +24,13 @@ function fillAnswer(section, answers, notes) {
 
 // Fills the answers still missing, before anything reads them (a skill that comes only with an answer, such as shadcn):
 // otherwise the first run would not install it, and the next run, which finds the answer stored, would.
-export function fillLibraryAnswers(root, catalog, stackIds, answers, notes) {
-  for (const section of sectionsOf(root, catalog, stackIds).sections) fillAnswer(section, answers, notes);
+export function fillLibraryAnswers(root, catalog, stackIds, wanted, answers, notes) {
+  for (const section of sectionsOf(root, catalog, stackIds, wanted).sections) fillAnswer(section, answers, notes);
 }
 
-export function librariesRule(root, catalog, stackIds, answers, notes) {
+export function librariesRule(root, catalog, stackIds, wanted, answers, notes) {
   const hasJs = stackIds.some((id) => catalog.stacks[id].language === "js");
-  const { dir, sections } = sectionsOf(root, catalog, stackIds);
+  const { dir, sections } = sectionsOf(root, catalog, stackIds, wanted);
   const render = (section) => {
     fillAnswer(section, answers, notes);
     const answer = answers.libraries[section.id];

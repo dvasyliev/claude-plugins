@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+# The audit-packages-python step of .githooks/pre-push, which CI runs too: the packages in uv.lock the
+# app ships (the dev group left out) checked for known vulnerabilities. Needs the network.
+# Way out for a human: SKIP_VERIFY=1 git push skips this step
+[ -n "$SKIP_VERIFY" ] && { echo "pre-push: skipped via SKIP_VERIFY" >&2; exit 0; }
+cat >/dev/null
+
+[ -f uv.lock ] || exit 0
+echo "pre-push: checking the packages for known vulnerabilities (uv audit)"
+uv audit --preview-features audit-command --frozen --no-dev

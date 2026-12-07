@@ -47,6 +47,7 @@ test('node + electron writes the desktop configs', () => {
     'desktop/tsconfig.web.json',
     'desktop/.oxlintrc.json',
     'desktop/vitest.config.mts',
+    'desktop/src/main/security.test.ts',
     '.claude/rules/harness/electron.md',
     '.claude/rules/harness/structure-electron.md',
   ])

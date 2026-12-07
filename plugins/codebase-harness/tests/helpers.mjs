@@ -5,18 +5,19 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const APPLY = join(here, '..', 'tasks', 'apply.mjs');
+const AUDITS_PASS = pathToFileURL(join(here, 'fixtures', 'skills-audit-pass.mjs')).href;
 
 // The package.json texts and the module lists of the smoke job in .github/workflows/ci.yml (which adds the type packages a
 // real project has, and a Vite that Vite's React plugin accepts, since it installs them).
 export const NEXT_PKG = '{"name":"smoke","private":true,"scripts":{"dev":"next dev"},"dependencies":{"next":"16.0.0","react":"19.2.0","react-dom":"19.2.0"}}';
 export const REACT_PKG = '{"name":"smoke","private":true,"scripts":{"dev":"vite"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"vite":"7.0.0"}}';
 export const NODE_PKG = '{"name":"smoke","private":true,"type":"module"}';
-const COMMON = ['core', 'tsc', 'prettier', 'feature-workflow', 'LINTER', 'knip', 'dupes', 'tailwind', 'vitest', 'playwright', 'commitlint', 'pre-commit', 'sync-deps', 'releases', 'ci', 'dependency-updates', 'react-practices', 'context7', 'libraries', 'next-docs', 'page-speed'];
+const COMMON = ['core', 'tsc', 'prettier', 'feature-workflow', 'LINTER', 'knip', 'dupes', 'tailwind', 'vitest', 'playwright', 'commitlint', 'pre-commit', 'sync-deps', 'releases', 'ci', 'dependency-updates', 'security', 'react-practices', 'context7', 'libraries', 'next-docs', 'page-speed'];
 export const ALL_REACT = COMMON.map((m) => (m === 'LINTER' ? 'oxlint' : m));
 export const ALL_NEXT = COMMON.map((m) => (m === 'LINTER' ? 'eslint' : m));
 // Node with Electron: the modules of COMMON that apply to a Node project, plus the desktop tests.
@@ -54,12 +55,12 @@ export function apply(dir, answers, env = {}) {
   return applyFrom(APPLY, dir, answers, env);
 }
 
-// Like apply, but runs the given apply.mjs (for example one in a copy of the plugin).
+// Like apply, but runs the given apply.mjs (for example one in a copy of the plugin). skills.sh audits all pass in it.
 export function applyFrom(applyPath, dir, answers, env = {}) {
   const r = spawnSync('node', [applyPath, JSON.stringify(answers)], {
     cwd: dir,
     encoding: 'utf8',
-    env: cleanEnv({ HARNESS_NO_INSTALL: '1', ...env }),
+    env: cleanEnv({ HARNESS_NO_INSTALL: '1', NODE_OPTIONS: `--import ${AUDITS_PASS}`, ...env }),
   });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }

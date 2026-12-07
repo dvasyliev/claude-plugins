@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+# The audit-packages-js step of .githooks/pre-push, which CI runs too: the npm packages the app ships
+# (dev tools left out) checked for known high or critical vulnerabilities, with pnpm when the project
+# has pnpm-lock.yaml. Needs the network.
+# Way out for a human: SKIP_VERIFY=1 git push skips this step
+[ -n "$SKIP_VERIFY" ] && { echo "pre-push: skipped via SKIP_VERIFY" >&2; exit 0; }
+cat >/dev/null
+
+if [ -f pnpm-lock.yaml ]; then
+	echo "pre-push: checking the packages for known vulnerabilities (pnpm audit)"
+	pnpm audit --prod --audit-level high
+elif [ -f package-lock.json ]; then
+	echo "pre-push: checking the packages for known vulnerabilities (npm audit)"
+	npm audit --omit=dev --audit-level=high
+fi
