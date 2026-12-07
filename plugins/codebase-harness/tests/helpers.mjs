@@ -5,11 +5,12 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const APPLY = join(here, '..', 'tasks', 'apply.mjs');
+const AUDITS_PASS = pathToFileURL(join(here, 'fixtures', 'skills-audit-pass.mjs')).href;
 
 // The package.json texts and the module lists of the smoke job in .github/workflows/ci.yml (which adds the type packages a
 // real project has, and a Vite that Vite's React plugin accepts, since it installs them).
@@ -54,12 +55,12 @@ export function apply(dir, answers, env = {}) {
   return applyFrom(APPLY, dir, answers, env);
 }
 
-// Like apply, but runs the given apply.mjs (for example one in a copy of the plugin).
+// Like apply, but runs the given apply.mjs (for example one in a copy of the plugin). skills.sh audits all pass in it.
 export function applyFrom(applyPath, dir, answers, env = {}) {
   const r = spawnSync('node', [applyPath, JSON.stringify(answers)], {
     cwd: dir,
     encoding: 'utf8',
-    env: cleanEnv({ HARNESS_NO_INSTALL: '1', ...env }),
+    env: cleanEnv({ HARNESS_NO_INSTALL: '1', NODE_OPTIONS: `--import ${AUDITS_PASS}`, ...env }),
   });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
