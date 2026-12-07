@@ -23,3 +23,16 @@ export function missingDevDeps(pyprojectText, wanted) {
   const have = new Set([...strings(pyprojectText, "dependency-groups", "dev"), ...strings(pyprojectText, "tool.uv", "dev-dependencies")].map(name));
   return wanted.filter((w) => !have.has(name(w)));
 }
+
+// pyproject.toml with `exclude-newer = "1 day"` under `[tool.uv]` (uv 0.9.17+ installs a version only a day after its
+// release), or as it was when it sets `exclude-newer` already.
+export function withReleaseAge(pyprojectText) {
+  if (/^[ \t]*exclude-newer[ \t]*=/m.test(pyprojectText)) return pyprojectText;
+  const line = 'exclude-newer = "1 day"';
+  const header = pyprojectText.match(/^\[tool\.uv\][ \t]*(?:#.*)?$/m);
+  if (header) {
+    const at = header.index + header[0].length;
+    return `${pyprojectText.slice(0, at)}\n${line}${pyprojectText.slice(at)}`;
+  }
+  return `${pyprojectText.replace(/\n*$/, "\n")}\n[tool.uv]\n${line}\n`;
+}

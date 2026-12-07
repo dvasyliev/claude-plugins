@@ -18,6 +18,7 @@ import { merge, unmerge } from "./lib/json-merge.mjs";
 import { attempt, fail, readJson, write, writeJson } from "./lib/io.mjs";
 import { fillLibraryAnswers, librariesRule } from "./lib/libraries.mjs";
 import { pluginPlan } from "./lib/plugins.mjs";
+import { withReleaseAge } from "./lib/python.mjs";
 import { chosenSkills, ownedSkills, skillCommand, skillDir, userScope } from "./lib/skills.mjs";
 import { checkStacks } from "./lib/stacks.mjs";
 import { checksWithCommands, ensureWorkspacePackage, packageOf, scriptsByPackage } from "./lib/workspace.mjs";
@@ -289,6 +290,12 @@ if (stackIds.some((id) => catalog.stacks[id].language === "python")) {
   for (const [table, file] of tables)
     if (paths.includes(file) && new RegExp(`^\\[tool\\.${table.replace(".", "\\.")}[\\].]`, "m").test(pyproject))
       notes.push(`pyproject.toml has [tool.${table}]; ${file} now wins, so move its settings there`);
+  // Like `.npmrc` on a `js` stack: a new package version installs only a day after its release. The project's own value stays.
+  const withAge = withReleaseAge(pyproject);
+  if (withAge !== pyproject) {
+    write("pyproject.toml", withAge);
+    notes.push('pyproject.toml: [tool.uv] exclude-newer = "1 day" (needs uv 0.9.17+); run `uv lock` so the lockfile records it');
+  }
 }
 
 console.log(`harness ${version}: ${modules.map(([id]) => id).join(", ")} on ${stackIds.join(", ")}`);

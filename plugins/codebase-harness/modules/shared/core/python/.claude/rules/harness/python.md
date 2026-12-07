@@ -15,4 +15,5 @@ Ruff (`S110`, `BLE001` included), basedpyright and the file-size check catch sty
 - Before writing a client, a helper or a parser, look for one in the project; extend it instead of copying it.
 - A narrow `except SomeError:` that returns `None` or a default also hides the error, and the checks do not see it. Log what failed (which call, which id) and re-raise, or say in a comment why it is safe.
 - A handler that must keep going after any error (a command's top level, a worker loop) logs with `logging.exception(...)`, which `BLE001` accepts. Only where that does not fit: `# noqa: BLE001` with the reason.
+- A package version installs only a day after its release (`exclude-newer` under `[tool.uv]` in `pyproject.toml`). When `uv add` finds no version that old, take the newest one that is; lower or bypass the wait only when the user asks (an urgent security fix).
 - New script names are `object_action` in snake_case: `user_export.py`, never `export-user.py`.

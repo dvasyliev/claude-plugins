@@ -10,6 +10,8 @@ export function dependabotConfig(catalog, stackIds) {
       "    directory: /",
       "    schedule:",
       "      interval: weekly",
+      "    cooldown:",
+      "      default-days: 3",
       "    commit-message:",
       "      prefix: chore",
       "      include: scope",
@@ -19,6 +21,7 @@ export function dependabotConfig(catalog, stackIds) {
     ].join("\n");
   return [
     "# Opens a weekly pull request with the new versions of this project's packages and GitHub Actions.",
+    "# A version waits 3 days after its release (cooldown); security updates do not wait.",
     "version: 2",
     "updates:",
     ...ecosystems.map(update),

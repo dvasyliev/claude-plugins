@@ -300,6 +300,7 @@ test('ci writes the workflow; dependency-updates lists only the package managers
   assert.equal(r.status, 0, r.stderr);
   assert.ok(existsSync(join(both, '.github/workflows/ci.yml')));
   assert.deepEqual(ecosystems(both), ['github-actions', 'npm', 'uv']);
+  assert.equal(readFileSync(join(both, '.github/dependabot.yml'), 'utf8').match(/default-days: 3/g).length, 3, 'each ecosystem waits 3 days');
   const python = makeProject({ 'pyproject.toml': pyproject });
   r = apply(python, { stacks: ['python'], modules: ['core', 'ruff', 'dependency-updates'] });
   assert.equal(r.status, 0, r.stderr);
