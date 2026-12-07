@@ -23,6 +23,7 @@ jobs:
       - run: claude plugin validate .
       - run: claude plugin validate plugins/codebase-harness
       - run: claude plugin validate plugins/promo-video
+      - run: claude plugin validate plugins/session-audit
 
   test:
     runs-on: ubuntu-latest
