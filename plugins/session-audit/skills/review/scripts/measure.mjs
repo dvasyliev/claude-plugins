@@ -6,10 +6,13 @@
 //        --total                           one line: the cost of the selected sessions (the audit's own cost)
 //        node measure.mjs --prompts <id-prefix>   author messages of one session (each cut to 300 chars)
 //        node measure.mjs --scripts <id-prefix>   inline scripts written in one session (first lines)
+//        node measure.mjs --agents [--task-key <regex>] [--compare YYYY-MM-DD..YYYY-MM-DD] [--json]
+//                                          per subagent type: cost, time, rework, first-pass verdicts (agents.mjs)
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { agentMetrics } from "./agents.mjs";
 import { INLINE_SCRIPT, PROJECTS_DIR, bashHead, loadSessions, relatedDirs } from "./parse.mjs";
 
 // Thresholds of the catalogue signals.
@@ -332,7 +335,61 @@ function printScripts(sessions) {
   }
 }
 
-if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+const day = (d) => d.toISOString().slice(0, 10);
+const FEW = 5;
+const num = (v, f) => (v === null || v === undefined ? "—" : f(v));
+const share = (v) => `${Math.round(100 * v)}%`;
+const CELLS = [
+  ["runs", (r) => r.runs, String], ["$/run", (r) => r.perRun, usd], ["min/run", (r) => r.minutes, (v) => v.toFixed(1)],
+  ["total $", (r) => r.total, usd], ["rework $", (r) => r.rework, usd], ["rework share", (r) => r.reworkShare, share],
+  ["first pass", (r) => r.firstPass, share], ["tasks", (r) => (r.firstPass === null ? null : r.tasks), String],
+  ["rounds", (r) => r.rounds, (v) => v.toFixed(1)], ["tool errors", (r) => r.toolErrors, share],
+];
+const change = (a, b) => (a === null || b === null || a === undefined || b === undefined ? "" : a ? ` (${b >= a ? "+" : ""}${Math.round((100 * (b - a)) / a)}%)` : "");
+
+function printAgents(main, before) {
+  const L = [];
+  const k = main.metrics.keys;
+  L.push(`Agents ${main.window} · ${main.metrics.rows.filter((r) => r.type !== "(main sessions)").reduce((s, r) => s + r.runs, 0)} runs · task keys: regex ${k.regex}, description ${k.description}, prompt ${k.prompt}`);
+  if (before) L.push(`Compared with ${before.window}: each cell is before → now`);
+  L.push("", ["type", ...CELLS.map((c) => c[0])].join(" | "));
+  const types = [...new Set([...main.metrics.rows, ...(before?.metrics.rows ?? [])].map((r) => r.type))];
+  for (const type of types) {
+    const now = main.metrics.rows.find((r) => r.type === type), was = before?.metrics.rows.find((r) => r.type === type);
+    const few = before && ((now?.runs ?? 0) < FEW || (was?.runs ?? 0) < FEW) ? " (few)" : "";
+    const cells = CELLS.map(([name, get, f]) => {
+      const b = now ? get(now) : null;
+      if (!before) return num(b, f);
+      const a = was ? get(was) : null;
+      const fewTasks = name === "first pass" && ((now?.tasks ?? 0) < FEW || (was?.tasks ?? 0) < FEW) && (a !== null || b !== null) ? " (few)" : "";
+      return `${num(a, f)} → ${num(b, f)}${change(a, b)}${fewTasks}`;
+    });
+    L.push([`${type}${few}`, ...cells].join(" | "));
+  }
+  if (main.metrics.rework.length) {
+    L.push("", "Top rework (now): type | task | runs | $");
+    for (const t of main.metrics.rework) L.push(`${t.type} | ${short(t.key, 60)} | ${t.runs} | ${usd(t.cost)}`);
+  }
+  console.log(L.join("\n"));
+}
+
+function agentsMode() {
+  const { since, until } = window();
+  const cmp = typeof opt("compare") === "string" ? opt("compare").split("..") : null;
+  const before = cmp ? { since: new Date(`${cmp[0]}T00:00:00`), until: new Date(`${cmp[1] ?? cmp[0]}T23:59:59`) } : null;
+  const earliest = before && before.since < since ? before.since : since;
+  const sessions = projectDirs().flatMap((dir) => loadSessions(dir, earliest));
+  const taskKey = typeof opt("task-key") === "string" ? new RegExp(opt("task-key")) : null;
+  const of = (w) => ({ window: `${day(w.since)}..${day(w.until)}`, metrics: agentMetrics(sessions, { ...w, taskKey }) });
+  const main = of({ since, until }), prev = before ? of(before) : null;
+  if (opt("json")) console.log(JSON.stringify({ window: main.window, ...main.metrics, compare: prev && { window: prev.window, ...prev.metrics } }));
+  else printAgents(main, prev);
+}
+
+if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) main();
+
+function main() {
+  if (opt("agents")) return agentsMode();
   const data = load();
   if (!data.sessions.length) { console.log("No sessions in this window."); process.exit(0); }
   if (opt("prompts")) printPrompts(data.sessions);

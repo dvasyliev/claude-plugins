@@ -159,3 +159,29 @@ test("a subagent keeps its parent from the meta", () => {
   writeFileSync(join(dir, "aaaaaaaa-1", "subagents", "agent-x.meta.json"), JSON.stringify({ agentType: "checker", description: "d", parentAgentId: "p1" }));
   assert.equal(loadSessions(dir, new Date(0))[0].agents[0].parent, "p1");
 });
+
+test("--agents prints per type and compares periods", () => {
+  const home = mkdtempSync(join(tmpdir(), "home-"));
+  const proj = join(home, ".claude", "projects", "-p");
+  const day = (d, min) => new Date(Date.UTC(2026, 10, d, 10, min)).toISOString();
+  const sub = join(proj, "s1", "subagents");
+  mkdirSync(sub, { recursive: true });
+  write(join(proj, "s1.jsonl"), [{ ...assistant(0, 1, usage(0, 10)), timestamp: day(1, 0) }, { ...assistant(0, 2, usage(0, 10)), timestamp: day(2, 0) }]);
+  const agent = (name, d, report) => {
+    write(join(sub, `${name}.jsonl`), [
+      { ...prompt(0, "Check it"), timestamp: day(d, 0) },
+      { ...assistant(0, `${name}a`, usage(0, 1000), [{ type: "tool_use", id: `h${name}`, name: "SubagentHandback", input: { message: report } }], "claude-sonnet-5-5"), timestamp: day(d, 1) },
+    ]);
+    writeFileSync(join(sub, `${name}.meta.json`), JSON.stringify({ agentType: "checker", description: `Check ${name}` }));
+  };
+  agent("a", 1, "VERDICT: FAIL");
+  agent("b", 2, "VERDICT: PASS");
+  const run = (...extra) => spawnSync(process.execPath, [join(SCRIPTS, "measure.mjs"), "--agents", "--project", "/p", "--since", "2026-11-02", "--until", "2026-11-02", ...extra], { encoding: "utf8", env: { ...process.env, HOME: home } });
+  const text = run("--compare", "2026-11-01..2026-11-01");
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, /checker/);
+  assert.match(text.stdout, /→/);
+  assert.match(text.stdout, /\(few\)/);
+  const json = JSON.parse(run("--json").stdout);
+  assert.ok(json.rows.some((r) => r.type === "checker" && r.firstPass === 1));
+});
