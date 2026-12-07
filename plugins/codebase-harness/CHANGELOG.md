@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.6.0 (2026-12-07)
+
+### Features
+
+- add /codebase-harness:security-audit (63e6a62)
+- end each feature with a security review of its changes (caee6bb)
+- install other authors' skills only when their skills.sh audits pass (7137c86)
+- give Claude a security rule for each web stack (1e2b500)
+- check the desktop window's protection in a test (811e890)
+- flag eval, unsafe HTML and javascript: links in the linters (d8336e3)
+- add a security module that audits workflows and packages (8cd3164)
+- turn on all of ruff's security rules (5bfaec6)
+- wait a day before installing a new package version (04ac1c1)
+- review two or three adjacent tasks on the same files together (6124638)
+
+### Fixes
+
+- pin CI actions to commits and stop sending every secret (5c0aff0)
+- build review packages from the task's own commits when others commit to main (f40452c)
+
 ## 3.5.3 (2026-12-05)
 
 ### Fixes
