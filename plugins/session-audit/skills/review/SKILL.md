@@ -1,6 +1,6 @@
 ---
 name: review
-description: Use when the user asks why Claude Code sessions cost so much, are slow or compact often, wants their sessions, token use, context, cache, subagents, skills or MCP servers reviewed for a period or project, or wants a finished run of a skill, subagent or script reviewed for what to improve (аналіз сесій, токени, витрати, швидкість, контекст, кеш, компакт, субагенти, як оптимізувати скіл, що покращити, ретро).
+description: Use when the user asks why Claude Code sessions cost so much, are slow or compact often, wants their sessions, token use, context, cache, subagents, skills or MCP servers reviewed for a period or project, or wants a finished run of a skill, subagent or script reviewed for what to improve, or wants agent quality measured (rework, first-pass review verdicts) or a skill change compared before/after (аналіз сесій, якість агентів, переробки, порівняти до і після, токени, витрати, швидкість, контекст, кеш, компакт, субагенти, як оптимізувати скіл, що покращити, ретро).
 ---
 
 # Review Claude Code sessions
@@ -12,6 +12,7 @@ Claude Code's own `/usage` (which skills, subagents, plugins and MCP servers use
 ## Choose the mode
 
 - **A run that just finished in this conversation** (a skill, subagent or pipeline on real data): measure only this session with `--session ${CLAUDE_SESSION_ID}`, then add what you saw yourself (catalogue group G, author corrections). Short report: Findings and Fixes only.
+- **Agents: quality and before/after:** the user asks how well their subagents work, what rework costs, or whether a change to a skill or agent helped. Run the agents mode (section 4) instead of 1–3.
 - **Sessions over a period:** default the current project (with its worktrees and subfolders), last 7 days. The user may name another period (`--days 14`, `--since 2026-11-20 --until 2026-11-30`), another project (`--project <path>`), all projects (`--all`) or sessions (`--session <id prefix>`). Full report from the template.
 
 ## 1. Measure
@@ -61,6 +62,19 @@ node "${CLAUDE_SKILL_DIR}/scripts/measure.mjs" --session ${CLAUDE_SESSION_ID} --
 ```
 
 Ask the user which fixes to apply (multi-select). Make no changes before that.
+
+## 4. Agents mode
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/measure.mjs" --agents [--project <path> | --all] [--days 7 | --since <date> --until <date>] [--compare <from>..<to>] [--task-key '<regex>'] [--json]
+```
+
+Per subagent type: runs, median $ and minutes per run, total $, **rework** (runs that repeat the same task in a session: their $ and share), **first pass** (share of tasks whose first review verdict was PASS, from `VERDICT: PASS|FAIL` or `<item>: PASS|FAIL` lines in the run's report), rounds (verdicts per task) and tool errors; then the top rework tasks. `--compare` prints `before → now (±%)`; `(few)` marks fewer than 5 runs or tasks, too few to judge.
+
+- **Before/after:** ask for the date of the change, then compare equal spans on both sides of it.
+- **Task keys:** the header says how tasks were matched. Mostly `description` with round words in them ("Review X", "Re-review after fix") undercounts rework; look at a few descriptions in `--prompts` and pass `--task-key` with a regex whose first group is the task (an id, a ticket, a file name) from the description or the prompt.
+- **Judge:** high rework or low first pass means the writer misses what the reviewer checks: read 2–3 FAIL reports of the top rework tasks (`--prompts <session>`) and find the rule the writer lacks (catalogue D8, D9). A re-run the user asked for (a new requirement) is not a failure: say so when the top rework tasks show it.
+- **Report:** the Agents section of [references/report-template.md](references/report-template.md), with fixes as in section 3, in chat unless the user asks for a file.
 
 ## Do not propose
 

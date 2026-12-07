@@ -64,6 +64,10 @@ Price a fix before proposing it: a change worth $5 a month is not worth a rule e
 
 **D7. Subagents most of a session's cost.** Signal: `D7`, subagents over 40% of a session's cost (sessions of $5+). Read the agent types in `--prompts`: a review or fix loop that never converges, or one agent per tiny item, is the usual cause. Fix: D4 (batch items), D5 (a turn limit or a script for the repeated part), fewer review rounds. Skip when: an orchestrator does the work through agents by design and their median cost is normal for their type.
 
+**D8. Much rework.** Signal: `--agents`, a type's rework share 30%+ of its cost. Why: every repeat pays the agent's whole base context again, and a FAIL usually costs a writer run plus a review run. Fix: read the FAIL reports of the top rework tasks and move what the reviewer keeps finding into the writer's instructions or a check the writer runs before it hands back. Skip when: the repeats were asked for (a new requirement, a changed source), or the key matching merged different tasks.
+
+**D9. Low first pass.** Signal: `--agents`, first pass under 60% over 5+ tasks. Why: the reviewer's work is wasted when the writer could have known; rounds above 1.5 multiply it. Fix: as D8; when the FAILs disagree with the writer's rules, fix the reviewer's rules instead. Skip when: the reviewer is meant to be strict on a first draft and the cost of rounds is small.
+
 ## E. Instructions that should be scripts
 
 **E1. Scripts written anew each time.** Signal: `E1`, inline `python -`/`node -e`/heredoc scripts per session; `--scripts <id>` prints their first lines. Look for the same purpose across sessions (reading the same JSON, the same API call, the same page script). Fix: one script in the skill's `scripts/` (or a `make` target), and the skill step names it.

@@ -85,3 +85,19 @@ At most 7, by saving per effort:
 - This review cost $<from `--total`>.
 - <What the script could not see: e.g. the content of claude.ai connectors, author corrections read only in <N> sessions.>
 ```
+
+## Agents mode report
+
+```markdown
+# Agents: <project>, <window> [compared with <window>]
+
+| Type | Runs | $/run | Min/run | Total $ | Rework $ (share) | First pass (tasks) | Rounds | Tool errors |
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|
+<rows as the script prints them; with --compare, before → now>
+
+- Task keys: <how tasks were matched, from the header>.
+- Top rework: <the tasks, with runs and $, and whether they were failures or asked-for re-runs>.
+- Findings: <D8/D9 with type and numbers; for a comparison, what moved and whether the change explains it>.
+- Fixes: <at most 3, file and edit, expected saving>.
+```
+
