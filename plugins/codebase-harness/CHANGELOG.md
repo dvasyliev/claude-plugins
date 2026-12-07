@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.7.0 (2026-12-07)
+
+### Features
+
+- audit reads a dirty tree, judges long functions, mocks outside services (24a963e)
+
 ## 3.6.0 (2026-12-07)
 
 ### Features
