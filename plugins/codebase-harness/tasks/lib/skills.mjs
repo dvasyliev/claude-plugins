@@ -1,5 +1,5 @@
 // Other authors' skills, listed in the catalog as `skills` entries: { repo, skill, when? }.
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { readJson, writeJson } from "./io.mjs";
 
@@ -59,27 +59,49 @@ async function fetchAudits(url) {
   return (await res.json()).audits ?? [];
 }
 
+// What skills.sh says of one skill: `failed` (with the audits that fail it), `passed`, `unaudited`, or `unknown` (the lookup failed).
+export async function auditSkill({ repo, skill }, audits = fetchAudits) {
+  try {
+    const found = await audits(`${AUDIT_URL}/${repo.replace(/@.*/, "")}/${skill}`);
+    if (found === null) return { verdict: "unaudited" };
+    const failed = failedAudits(found);
+    return failed.length ? { verdict: "failed", why: failed.map((a) => `${a.provider}: ${a.status}${a.riskLevel ? `, ${a.riskLevel}` : ""}`).join("; ") } : { verdict: "passed" };
+  } catch (err) {
+    return { verdict: "unknown", why: err.message };
+  }
+}
+
 // The skills to install: each one not installed yet is looked up on skills.sh first and dropped when an audit fails it.
 // One with no audits, or whose lookup fails, is installed with a note.
 export async function auditedSkills(skills, { installed, notes, audits = fetchAudits }) {
   const checked = await Promise.all(
     skills.map(async (e) => {
       if (installed(e)) return e;
-      try {
-        const found = await audits(`${AUDIT_URL}/${e.repo.replace(/@.*/, "")}/${e.skill}`);
-        if (found === null) {
-          notes.push(`${e.skill}: skills.sh has no security audit for it; installed unchecked`);
-          return e;
-        }
-        const failed = failedAudits(found);
-        if (!failed.length) return e;
-        notes.push(`${e.skill}: not installed, its skills.sh audit failed (${failed.map((a) => `${a.provider}: ${a.status}${a.riskLevel ? `, ${a.riskLevel}` : ""}`).join("; ")})`);
-        return null;
-      } catch (err) {
-        notes.push(`${e.skill}: the skills.sh audit could not be read (${err.message}); installed unchecked`);
-        return e;
-      }
+      const { verdict, why } = await auditSkill(e, audits);
+      if (verdict === "unaudited") notes.push(`${e.skill}: skills.sh has no security audit for it; installed unchecked`);
+      if (verdict === "unknown") notes.push(`${e.skill}: the skills.sh audit could not be read (${why}); installed unchecked`);
+      if (verdict !== "failed") return e;
+      notes.push(`${e.skill}: not installed, its skills.sh audit failed (${why})`);
+      return null;
     }),
   );
   return checked.filter(Boolean);
+}
+
+// The installed skills this project uses, with the repo each came from: every skill in .claude/skills/ (from the project's
+// skills-lock.json, which `npx skills add` keeps, whoever installed it), and in `user` scope the skills .claude/harness.json
+// turns on, from ~/.agents/.skill-lock.json (`npx skills add -g` keeps it). A skill whose repo is not known (put there by hand,
+// or the project's own), or not on GitHub, gets no `repo`. `harness` marks the skills the harness chose (harness.json `skills`).
+const folders = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name) : []);
+
+export function projectSkills(home) {
+  const fromLock = (lock, skill) => (lock[skill]?.sourceType === "github" ? lock[skill].source : undefined);
+  const local = readJson("skills-lock.json", {}).skills ?? {};
+  const harness = readJson(".claude/harness.json", {});
+  const global = harness.skillsScope === "user" ? (readJson(join(home, ".agents/.skill-lock.json"), {}).skills ?? {}) : {};
+  const chosen = harness.skills ?? [];
+  return [
+    ...[...new Set([...Object.keys(local), ...folders(".claude/skills")])].map((skill) => ({ skill, repo: fromLock(local, skill), scope: "project", harness: chosen.includes(skill) })),
+    ...(harness.skillsScope === "user" ? chosen : []).map((skill) => ({ skill, repo: fromLock(global, skill), scope: "user", harness: true })),
+  ];
 }

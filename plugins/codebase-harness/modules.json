@@ -934,7 +934,7 @@
       "category": "ci"
     },
     "security": {
-      "description": "Before a push and in CI: zizmor and actionlint on the GitHub workflows, and the app's packages checked for known vulnerabilities (npm or pnpm audit on JavaScript, uv audit on Python); a security review at the end of each feature (with feature-workflow); with the claude-security plugin for a deep scan when you ask. Gives Claude a security rule for Next.js, React (Vite) or a Node server.",
+      "description": "Before a push and in CI: zizmor and actionlint on the GitHub workflows, and the app's packages checked for known vulnerabilities (npm or pnpm audit on JavaScript, uv audit on Python); a security review at the end of each feature (with feature-workflow); /codebase-harness:security-audit runs them on the whole project and offers a deep scan with the claude-security plugin. Gives Claude a security rule for Next.js, React (Vite) or a Node server.",
       "group": "shared",
       "category": "security",
       "recommended": true,

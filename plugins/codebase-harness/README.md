@@ -96,6 +96,7 @@ Install it once with `--scope user`, turn it off for all projects in `~/.claude/
 | `/codebase-harness:update` | Updates the plugin and the harness files, keeping your own edits. Then run `/reload-plugins`. |
 | `/codebase-harness:libraries` | Picks one library for each job: forms, data, dates and so on. |
 | `/codebase-harness:audit` | Checks older code against the rules and fixes what you pick. |
+| `/codebase-harness:security-audit` | Runs the security checks on the whole project (the project's installed skills included), fixes what you pick, and offers a deep AI scan of the code. |
 | `/codebase-harness:open-source` | Gets a project ready to go public. |
 
 To turn off one check, ask Claude: "turn off the dupes check". To remove the plugin: `claude plugin uninstall codebase-harness@dvasyliev --scope local`. The harness already in the project stays.

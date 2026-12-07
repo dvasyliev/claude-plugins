@@ -10,6 +10,7 @@ skills/setup/                              /codebase-harness:setup: picks module
 skills/update/                             /codebase-harness:update: the same, as an update
 skills/libraries/                          /codebase-harness:libraries: chooses or changes the libraries at any time
 skills/audit/                              /codebase-harness:audit: checks existing code against the modules' rules, asks what to fix, fixes it
+skills/security-audit/                     /codebase-harness:security-audit: runs the security checks on the whole project, fixes what the user picks, offers the Claude Security deep scan
 skills/open-source/                        /codebase-harness:open-source: checks history and files for secrets, adds the public-repository files, sets up GitHub
 references/questions.md                    how the skills ask questions (AskUserQuestion)
 hooks/                                     the Claude Code hooks (hooks.json, run.sh and the scripts), run from the plugin, not copied into projects
@@ -19,6 +20,7 @@ modules/<group>/<module>/<language>/       its files for one language (js, pytho
 modules/<group>/<module>/<stack>/          its files for one stack (react, nextjs, python, node, electron), after <language>/
 modules/shared/libraries/                  the libraries rule and its sections.json, written by apply.mjs from the answers
 tasks/apply.mjs                            writes the chosen modules into the project in the current folder
+tasks/skills-audit.mjs                     the security-audit skill's check of the installed skills the project uses on skills.sh
 tasks/lib/                                 the parts apply.mjs runs, one job per file (answers, choosing modules, files, JSON merge, libraries, installs, ...)
 ```
 
@@ -69,7 +71,7 @@ A module that goes takes its files (unless the project edited them), scripts, se
 
 ## Changing the harness
 
-- New module: an entry in `modules.json` with its `group` and `category`, placed where its checks should run, its files in `modules/<group>/<module>/`. A module whose rules or skills apply to the app's code lists them in `audit`. Another repo's skill is a `skills` entry (`{ "repo": "<owner/repo>", "skill": "<name>" }`, with `when` when it fits only some projects); apply installs it into the project or `~/.claude/skills` by the `skillsScope` answer, unless a security audit on skills.sh fails it. A Claude Code plugin is a `plugins` id (`<name>@<marketplace>`), installed for the user and enabled in the project. A tool with its own setup installs with an `install` command, with what it writes in `creates`.
+- New module: an entry in `modules.json` with its `group` and `category`, placed where its checks should run, its files in `modules/<group>/<module>/`. A module whose rules or skills apply to the app's code lists them in `audit`. Another repo's skill is a `skills` entry (`{ "repo": "<owner/repo>", "skill": "<name>" }`, with `when` when it fits only some projects); apply installs it into the project or `~/.claude/skills` by the `skillsScope` answer, unless a security audit on skills.sh fails it. The plugin's pre-commit hook (`.githooks/new-skills.mjs`) checks each skill a commit adds the same way, and stops the commit when an audit fails it. A Claude Code plugin is a `plugins` id (`<name>@<marketplace>`), installed for the user and enabled in the project. A tool with its own setup installs with an `install` command, with what it writes in `creates`.
 - New stack (Vue, Nuxt, Svelte, Angular): an entry in `modules.json` `stacks`, and a `<stack>/` version of each per-stack file next to the module's `all/`. A stack that lives in a folder of its own beside another (like `electron`) is an `addon` with a `package`, and gets a group of its own modules.
 - How to ask questions is written twice, since project files cannot read the plugin's: `references/questions.md` for the plugin's skills and the "Questions" section of the `feature-workflow` rule for projects. Change both together.
 - Renamed or split module: an entry in `renamed` (an array for a split), which `apply.mjs` applies. Removed module: a line in the skill's step 1 telling it what to put in its place for projects that still list it.
