@@ -44,3 +44,42 @@ export function userScope({ skills, known = [], home, notes }) {
 
 // The skills the harness owns on this machine.
 export const ownedSkills = (home) => readJson(join(home, ".claude/codebase-harness/skills.json"), { owned: [] }).owned;
+
+// skills.sh shows each skill's audits by several security providers (Snyk, Socket, ...); no token needed.
+const AUDIT_URL = "https://skills.sh/api/v1/skills/audit";
+
+// The audits that fail a skill: a `fail` status, or a high or critical risk.
+export const failedAudits = (audits = []) => audits.filter((a) => a.status === "fail" || ["HIGH", "CRITICAL"].includes(a.riskLevel));
+
+// A skill's audits, or null when skills.sh has none for it.
+async function fetchAudits(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).audits ?? [];
+}
+
+// The skills to install: each one not installed yet is looked up on skills.sh first and dropped when an audit fails it.
+// One with no audits, or whose lookup fails, is installed with a note.
+export async function auditedSkills(skills, { installed, notes, audits = fetchAudits }) {
+  const checked = await Promise.all(
+    skills.map(async (e) => {
+      if (installed(e)) return e;
+      try {
+        const found = await audits(`${AUDIT_URL}/${e.repo.replace(/@.*/, "")}/${e.skill}`);
+        if (found === null) {
+          notes.push(`${e.skill}: skills.sh has no security audit for it; installed unchecked`);
+          return e;
+        }
+        const failed = failedAudits(found);
+        if (!failed.length) return e;
+        notes.push(`${e.skill}: not installed, its skills.sh audit failed (${failed.map((a) => `${a.provider}: ${a.status}${a.riskLevel ? `, ${a.riskLevel}` : ""}`).join("; ")})`);
+        return null;
+      } catch (err) {
+        notes.push(`${e.skill}: the skills.sh audit could not be read (${err.message}); installed unchecked`);
+        return e;
+      }
+    }),
+  );
+  return checked.filter(Boolean);
+}

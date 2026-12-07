@@ -19,7 +19,7 @@ import { attempt, fail, readJson, write, writeJson } from "./lib/io.mjs";
 import { fillLibraryAnswers, librariesRule } from "./lib/libraries.mjs";
 import { pluginPlan } from "./lib/plugins.mjs";
 import { withReleaseAge } from "./lib/python.mjs";
-import { chosenSkills, ownedSkills, skillCommand, skillDir, userScope } from "./lib/skills.mjs";
+import { auditedSkills, chosenSkills, ownedSkills, skillCommand, skillDir, userScope } from "./lib/skills.mjs";
 import { checkStacks } from "./lib/stacks.mjs";
 import { checksWithCommands, ensureWorkspacePackage, packageOf, scriptsByPackage } from "./lib/workspace.mjs";
 
@@ -73,7 +73,9 @@ const matches = (when) => (when.files ?? []).some((path) => existsSync(path)) ||
 // Other authors' skills go into the project (`project` scope) or once per machine into ~/.claude/skills (`user`).
 const scope = answers.skillsScope;
 const home = homedir();
-const skills = chosenSkills(collect("skills"), matches, answers.skipSkills);
+// A skill not installed yet installs only when no skills.sh audit fails it.
+const chosen = chosenSkills(collect("skills"), matches, answers.skipSkills);
+const skills = noInstall ? chosen : await auditedSkills(chosen, { installed: (e) => existsSync(skillDir(e.skill, scope, home)), notes });
 // Plugins: installed once for the user, enabled in the project.
 const userPlugins = readJson(join(home, ".claude/plugins/installed_plugins.json"), { plugins: {} }).plugins;
 const installedPlugins = new Set(Object.keys(userPlugins).filter((id) => userPlugins[id].some((p) => p.scope === "user")));

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chosenSkills, skillCommand, skillDir } from '../tasks/lib/skills.mjs';
+import { auditedSkills, chosenSkills, failedAudits, skillCommand, skillDir } from '../tasks/lib/skills.mjs';
 import { NODE_PKG, REACT_PKG, apply, makeProject } from './helpers.mjs';
 
 const plugin = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -181,4 +181,28 @@ test('project scope turns its chosen skills on, so an off for the whole machine 
   const r = apply(dir, { stacks: ['python'], modules: ['core', 'ruff', 'python-practices'] }, { HOME: tmpHome() });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(overrides(join(dir, '.claude/settings.json')), Object.fromEntries(PY_SKILLS.map((s) => [s, 'on'])));
+});
+
+test('failedAudits finds a failed audit or a high risk, not a warning', () => {
+  assert.deepEqual(failedAudits([{ status: 'pass', riskLevel: 'LOW' }, { status: 'warn', riskLevel: 'MEDIUM' }, { status: 'pass' }]), []);
+  assert.equal(failedAudits([{ status: 'fail' }, { status: 'warn', riskLevel: 'HIGH' }, { status: 'pass', riskLevel: 'CRITICAL' }]).length, 3);
+});
+
+test('auditedSkills drops a skill an audit fails, keeps an installed one unchecked, and notes what it could not check', async () => {
+  const urls = [];
+  const audits = async (url) => {
+    urls.push(url);
+    if (url.endsWith('/bad')) return [{ provider: 'Snyk', status: 'fail', riskLevel: 'HIGH' }];
+    if (url.endsWith('/unknown')) return null;
+    if (url.endsWith('/offline')) throw new Error('fetch failed');
+    return [{ provider: 'Socket', status: 'pass' }];
+  };
+  const notes = [];
+  const skills = ['good', 'bad', 'unknown', 'offline', 'present'].map((skill) => ({ repo: 'owner/repo@v1.2.3', skill }));
+  const kept = await auditedSkills(skills, { installed: (e) => e.skill === 'present', notes, audits });
+  assert.deepEqual(kept.map((e) => e.skill), ['good', 'unknown', 'offline', 'present']);
+  assert.ok(urls.every((u) => u.startsWith('https://skills.sh/api/v1/skills/audit/owner/repo/')), urls.join());
+  assert.ok(!urls.some((u) => u.endsWith('/present')));
+  assert.equal(notes.length, 3);
+  assert.match(notes.find((n) => n.startsWith('bad:')), /not installed.*Snyk: fail, HIGH/);
 });

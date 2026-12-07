@@ -69,7 +69,7 @@ claude plugin marketplace add dvasyliev/claude-plugins
 claude plugin install codebase-harness@dvasyliev --scope local
 ```
 
-Then run `/codebase-harness:setup` in Claude Code. It asks which stacks and [modules](docs/modules.md) you want, and whether other authors' skills go into the project or once on this computer, then adds the files, runs the checks and commits.
+Then run `/codebase-harness:setup` in Claude Code. It asks which stacks and [modules](docs/modules.md) you want, and whether other authors' skills go into the project or once on this computer (a skill whose security audit on skills.sh fails is not installed), then adds the files, runs the checks and commits.
 
 `--scope local` turns it on only for you in this project, `--scope project` for everyone on the project, `--scope user` in all your projects.
 
