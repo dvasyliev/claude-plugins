@@ -129,7 +129,7 @@ Then list the skills an enabled plugin already brings under the same name: `clau
 
 ### Libraries
 
-With the `libraries` module, settle which library each job uses. The jobs are the `sections` in `<template>/modules/shared/libraries/sections.json` whose `stacks` include a chosen stack or its language; ask nothing about the others. On an update, handle only sections with no answer in `.claude/harness.json` `libraries`; a section that has one keeps it. Do not look for use cases in the code: the rule is about code to come, and a chosen library is not installed, as a project adds it when its first code needs it.
+With the `libraries` module, settle which library each job uses. The jobs are the `sections` in `<template>/modules/shared/libraries/sections.json` whose `stacks` include a chosen stack or its language and, for a section with `modules`, one of those modules is installed (the SQLite driver comes only with `sqlite`); ask nothing about the others. On an update, handle only sections with no answer in `.claude/harness.json` `libraries`; a section that has one keeps it. Do not look for use cases in the code: the rule is about code to come, and a chosen library is not installed, as a project adds it when its first code needs it.
 
 1. Give each section a recommended library, taking the first of these that applies:
    - The section's current answer in `.claude/harness.json` `libraries`.

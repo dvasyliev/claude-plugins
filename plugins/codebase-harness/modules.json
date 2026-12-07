@@ -1029,6 +1029,38 @@
         { "repo": "wshobson/agents", "skill": "python-testing-patterns" }
       ]
     },
+    "sqlite": {
+      "description": "SQLite with node:sqlite or better-sqlite3 (Node, Next.js) or the stdlib sqlite3 (Python): rules for connections, transactions, migrations, backups and tests, the node-sqlite skill with node:sqlite, a check against SQL built from strings in JavaScript, and .gitignore lines for the database's side files.",
+      "group": "shared",
+      "category": "best-practices",
+      "stacks": ["node", "nextjs", "python"],
+      "detect": { "dependencies": ["better-sqlite3"] },
+      "gitignore": ["*.db-wal", "*.db-shm", "*.db-journal"],
+      "skills": [
+        { "repo": "jasnell/node-skills", "skill": "node-sqlite", "when": { "libraries": { "database-node": "node-sqlite" } } }
+      ],
+      "by": {
+        "python": { "audit": [".claude/rules/harness/sqlite-python.md"] },
+        "nextjs": { "audit": [".claude/rules/harness/sqlite-nextjs.md"] },
+        "js": {
+          "audit": [".claude/rules/harness/sqlite-node.md", ".claude/skills/node-sqlite"],
+          "scripts": {
+            "sql:file": {
+              "command": "node .claude/checks/sql-strings.mjs",
+              "description": "fails for SQL built from a template literal or + in a database call (used by the edit hook)"
+            }
+          },
+          "fileChecks": [
+            {
+              "name": "sql-strings",
+              "script": "sql:file",
+              "extensions": ["ts", "tsx", "mts", "js", "jsx", "mjs"],
+              "blocking": true
+            }
+          ]
+        }
+      }
+    },
     "context7": {
       "description": "Context7 plugin (MCP server for current library docs) and a rule for when to use it.",
       "group": "shared",

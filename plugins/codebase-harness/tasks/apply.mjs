@@ -63,7 +63,7 @@ const files = moduleFiles(root, catalog, modules, stacksOf);
 // stacks (one file can name only package managers the project has, which per-language files cannot do for JS + Python).
 if (wanted.has("libraries")) {
   files[".claude/rules/harness/libraries.md"] = null;
-  fillLibraryAnswers(root, catalog, stackIds, answers, notes);
+  fillLibraryAnswers(root, catalog, stackIds, wanted, answers, notes);
 }
 if (wanted.has("dependency-updates")) files[".github/dependabot.yml"] = null;
 // An install or skill with `when` comes only when one of its `files` exists or the named `libraries` answer names its value
@@ -148,7 +148,7 @@ for (const path of projectCopies) notes.push(`${path}: the copy in ~/.claude/ski
 if (scope === "user") userScope({ skills: skills.map((e) => e.skill), known: old.skillsScope === "user" ? (old.skills ?? []) : [], home, notes });
 else if (old.skillsScope === "user" && ownedSkills(home).length)
   notes.push(`machine skills the harness owns: ${ownedSkills(home).join(", ")}; setup offers to remove them`);
-writeFiles(files, base, previous.paths, (path) => (path === ".github/dependabot.yml" ? dependabotConfig(catalog, stackIds) : librariesRule(root, catalog, stackIds, answers, notes)), notes);
+writeFiles(files, base, previous.paths, (path) => (path === ".github/dependabot.yml" ? dependabotConfig(catalog, stackIds) : librariesRule(root, catalog, stackIds, wanted, answers, notes)), notes);
 
 // Scripts: one a module brings on a `js` stack goes into its package's package.json (the root's, or an add-on stack's
 // workspace's) and runs through the package manager; the rest (on `python` only) run their `command` as written, its
