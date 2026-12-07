@@ -10,6 +10,7 @@ Fill every section from `measure.mjs` output and your reading; drop a section on
 - Cost: $<total> API-equivalent (main $<main>, subagents $<agents>), <N> sessions, <N> subagents, <N> steps.
 - Biggest loss: <one line: the finding that costs most, with $>.
 - Do first: <the 1–2 fixes from section 10, with expected saving>.
+- Against the last report (<date>): <cost per day then and now, signals that went away or grew, which proposed fixes show in the numbers>. Drop this line when there is no earlier report.
 
 ## 2. Cost and shares
 
@@ -30,13 +31,13 @@ Fill every section from `measure.mjs` output and your reading; drop a section on
 
 | Session | Entry | Day | $ main + agents | Steps | Start | Avg ctx | Compactions | Agents |
 |:--|:--|:--|--:|--:|--:|--:|--:|--:|
-<top 10 by cost>
+<the rows the script prints: top 12 by cost>
 
 ## 5. Subagents
 
 | Type | Runs | $ | On Opus | Median steps | Median start |
 |:--|--:|--:|--:|--:|--:|
-<every type with $1+>
+<the rows the script prints: top 10 types by cost>
 
 ## 6. Skills
 
@@ -50,7 +51,7 @@ From signal A7.
 
 From the `Cache rewrites` line and B1/B3/B4.
 
-- After pauses: <N>× $<x>. After model switches: <N>× $<x>. Other: <N>× $<x>.
+- After pauses: <N>× $<x>. After compactions: <N>× $<x>. After model switches: <N>× $<x>. Other: <N>× $<x>.
 - Compactions: <N>; sessions with the most: <session (N, min)>.
 
 ## 8. Costliest responses
@@ -79,6 +80,8 @@ At most 7, by saving per effort:
 
 ## 11. Limits
 
-- Prices are API list prices, not the bill on a subscription.
+- Prices are API list prices, not the bill on a subscription. Claude Code's own total for the same sessions: $<from the Check line> against the script's $<…> (it also counts compaction summaries and side calls the transcripts do not show).
+- <Unpriced models, if the script named any: priced as Opus 5.>
+- This review cost $<from `--total`>.
 - <What the script could not see: e.g. the content of claude.ai connectors, author corrections read only in <N> sessions.>
 ```

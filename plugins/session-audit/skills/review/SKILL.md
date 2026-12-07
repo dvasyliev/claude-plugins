@@ -7,26 +7,26 @@ description: Use when the user asks why Claude Code sessions cost so much, are s
 
 Finds where sessions lose money, time and context, and proposes concrete fixes, ranked. A script measures; you judge. Change nothing until the user picks.
 
+Claude Code's own `/usage` (which skills, subagents, plugins and MCP servers used the plan's limit, over 24 h or 7 days), `/insights` (an HTML report of the last month) and `/context` (the current context) show how much. This skill adds why, per session, and what to change. When the user only asks how much of the limit is left or went where, point them to `/usage` instead.
+
 ## Choose the mode
 
-- **A run that just finished in this conversation** (a skill, subagent or pipeline on real data): measure only this session with `--session current`, then add what you saw yourself (catalogue group G, author corrections). Short report: Findings and Fixes only.
-- **Sessions over a period:** default the current project, last 7 days. The user may name another period (`--days 14`, `--since 2026-11-20 --until 2026-11-30`), another project (`--project <path>`), all projects (`--all`) or sessions (`--session <id prefix>`). Full report from the template.
+- **A run that just finished in this conversation** (a skill, subagent or pipeline on real data): measure only this session with `--session ${CLAUDE_SESSION_ID}`, then add what you saw yourself (catalogue group G, author corrections). Short report: Findings and Fixes only.
+- **Sessions over a period:** default the current project (with its worktrees and subfolders), last 7 days. The user may name another period (`--days 14`, `--since 2026-11-20 --until 2026-11-30`), another project (`--project <path>`), all projects (`--all`) or sessions (`--session <id prefix>`). Full report from the template.
 
 ## 1. Measure
 
-`<skill dir>` is the base directory shown when this skill loads.
-
 ```bash
-node "<skill dir>/scripts/measure.mjs" [--project <path> | --all] [--days 7 | --since <date> --until <date>] [--session <prefix>|current] [--json]
+node "${CLAUDE_SKILL_DIR}/scripts/measure.mjs" [--project <path> | --all] [--days 7 | --since <date> --until <date>] [--session <prefix>]
 ```
 
-One pass over the transcripts in `~/.claude/projects/`; a week of one busy project takes under 10 s. It prints the cost, shares, sessions, subagent types, tool results, costliest responses, start context per entrypoint (VS Code, terminal, Desktop) and the signals (`A1`…`F5`) with counts and the worst examples.
+One pass over the transcripts in `~/.claude/projects/`; a week of one busy project takes under 10 s. It prints the cost, Claude Code's own total for the same sessions (`Check`), shares, sessions, subagent types, tool results, costliest responses, start context per entrypoint (VS Code, terminal, Desktop) and the signals (`A1`…`F5`) with counts and the worst examples.
 
 To look closer at a flagged session, only these:
 
 ```bash
-node "<skill dir>/scripts/measure.mjs" --prompts <id>   # the author's messages and the session's subagents
-node "<skill dir>/scripts/measure.mjs" --scripts <id>   # the first lines of each inline script
+node "${CLAUDE_SKILL_DIR}/scripts/measure.mjs" --prompts <id>   # the author's messages and the session's subagents
+node "${CLAUDE_SKILL_DIR}/scripts/measure.mjs" --scripts <id>   # the first lines of each inline script
 ```
 
 Keep the review itself cheap:
@@ -44,12 +44,21 @@ Read [references/catalogue.md](references/catalogue.md). For each signal, find i
 2. Find the cause, not the symptom: 40 compactions are a symptom; a big start context, several tasks in one session or wide reading on Opus are causes.
 3. Look for what the script cannot see (catalogue items marked **Read**): author corrections (F4), prose rules a check could enforce (E3), mechanical work on the main model (C3), jobs to split or merge (D6), and for a run, group G.
 4. Price each fix: the saving per week from the script's numbers, or the minutes saved. Drop fixes worth less than they cost to keep.
+5. Keep a finding only when it names at least one session id and a number from the script (or, for a **Read** item, the quoted message or line). Drop the rest.
 
 ## 3. Report
 
 Fill [references/report-template.md](references/report-template.md). Every fact carries its number; every fix names the file and the edit. Rank fixes by saving per effort, at most 7, and end with the 1–2 to do first.
 
+When an earlier report of this kind sits where the project keeps reports, compare with it in the Summary: cost per day, the top signals, and whether the fixes it proposed show in the numbers.
+
 Save the period report where the project's instructions put reports (for example `docs/superpowers/reports/…`); without such a place, give it in chat. A run review goes in chat.
+
+Last, measure what the review itself cost and put it under Limits:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/measure.mjs" --session ${CLAUDE_SESSION_ID} --days 1 --total
+```
 
 Ask the user which fixes to apply (multi-select). Make no changes before that.
 

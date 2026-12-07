@@ -1,7 +1,7 @@
 // Reads Claude Code session transcripts (~/.claude/projects/<project>/<session>.jsonl and
 // <session>/subagents/agent-*.jsonl) into plain per-request and per-call records.
 // No dependencies; one pass per file. Used by measure.mjs.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 
@@ -15,46 +15,72 @@ export const PRICES = {
   haiku: [1, 5, 1.25, 2, 0.1],
   fable: [10, 50, 12.5, 20, 0.25],
 };
+// A model not in PRICES is priced as Opus 5 and named in the report's "unpriced models" warning.
 const FALLBACK = PRICES["opus-5"];
-
-export const priceOf = (model = "") => {
-  const key = Object.keys(PRICES).find((k) => model.includes(k));
-  return key ? PRICES[key] : FALLBACK;
-};
+const keyOf = (model = "") => Object.keys(PRICES).find((k) => model.includes(k));
+export const isPriced = (model) => Boolean(keyOf(model));
+export const priceOf = (model) => PRICES[keyOf(model)] ?? FALLBACK;
 
 export const PROJECTS_DIR = join(homedir(), ".claude", "projects");
 
 // Claude Code names a project folder after its path with every non-alphanumeric character as "-".
-export const projectDirOf = (path) => join(PROJECTS_DIR, path.replace(/[^A-Za-z0-9]/g, "-"));
+const dirName = (path) => path.replace(/[^A-Za-z0-9]/g, "-");
+export const projectDirOf = (path) => join(PROJECTS_DIR, dirName(path));
+
+// The first cwd recorded in a folder's newest transcript (read from its first 64 KB only).
+function cwdOf(dir) {
+  const file = readdirSync(dir).filter((n) => n.endsWith(".jsonl")).map((n) => join(dir, n)).sort((a, b) => statSync(b).mtime - statSync(a).mtime)[0];
+  if (!file) return null;
+  const fd = openSync(file, "r"), buf = Buffer.alloc(65_536);
+  const n = readSync(fd, buf, 0, buf.length, 0);
+  closeSync(fd);
+  return buf.toString("utf8", 0, n).match(/"cwd":"((?:[^"\\]|\\.)*)"/)?.[1] ?? null;
+}
+
+/** The project's own transcript folder plus those of its worktrees and subfolders (a sibling "proj-old" is not one). */
+export function relatedDirs(root, path) {
+  const base = dirName(path);
+  if (!existsSync(root)) return [join(root, base)];
+  return readdirSync(root, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && (d.name === base || d.name.startsWith(`${base}-`)))
+    .map((d) => join(root, d.name))
+    .filter((dir) => basename(dir) === base || (cwdOf(dir) ?? "").startsWith(`${path}/`));
+}
 
 const SYSTEM_PROMPT_PREFIXES = [
   "<", "Base directory for this skill", "This session is being continued", "Another Claude session sent",
   "Stop hook feedback", "[Request interrupted", "Caveat:",
 ];
 
-const textOf = (content) =>
-  typeof content === "string" ? content
-  : Array.isArray(content) ? content.map((c) => (c.type === "text" ? c.text : "")).join("\n")
-  : "";
-
 const resultText = (content) =>
   typeof content === "string" ? content
   : Array.isArray(content) ? content.map((c) => (c.type === "text" ? c.text : c.type === "image" ? "[image]" : "")).join("\n")
   : "";
 
-export function isAuthorPrompt(d) {
-  if (d.type !== "user" || d.isMeta || d.isCompactSummary || d.isVisibleInTranscriptOnly) return false;
+// What the author typed: the text blocks that are not wrappers. VS Code sends the opened file as its own block
+// ("<ide_opened_file>…") before the message, so each block is checked on its own.
+export function authorText(d) {
+  if (d.type !== "user" || d.isMeta || d.isCompactSummary || d.isVisibleInTranscriptOnly) return "";
   const content = d.message?.content;
-  if (Array.isArray(content) && content.some((c) => c.type === "tool_result")) return false;
-  const text = textOf(content).trim();
-  return text.length > 0 && !SYSTEM_PROMPT_PREFIXES.some((p) => text.startsWith(p));
+  if (Array.isArray(content) && content.some((c) => c.type === "tool_result")) return "";
+  const blocks = typeof content === "string" ? [content] : Array.isArray(content) ? content.map((c) => (c.type === "text" ? c.text ?? "" : "")) : [];
+  return blocks.map((t) => t.trim()).filter((t) => t && !SYSTEM_PROMPT_PREFIXES.some((p) => t.startsWith(p))).join("\n");
 }
 
-// Strip the wrappers that hide what a Bash command really runs: "rtk ", "cd x && ", env assignments.
+export const isAuthorPrompt = (d) => authorText(d).length > 0;
+
+// The first three words of what a Bash command really runs, past "rtk", "cd x &&" and env assignments
+// (quoted values with spaces stay one word).
 export function bashHead(command = "") {
-  let c = command.trim().replace(/^(cd\s+("[^"]*"|'[^']*'|\S+)\s*(&&|;)\s*)+/, "");
-  c = c.replace(/^([A-Z_][A-Z0-9_]*=\S*\s+)+/, "").replace(/^rtk\s+/, "");
-  return c.split(/\s+/).slice(0, 3);
+  const words = command.trim().match(/(?:[^\s"';&]+|"[^"]*"|'[^']*')+|&&|;/g) ?? [];
+  let i = 0;
+  for (;;) {
+    const w = words[i] ?? "";
+    if (w === "&&" || w === ";" || w === "rtk" || /^[A-Za-z_]\w*=/.test(w)) i++;
+    else if (w === "cd" && ["&&", ";"].includes(words[i + 2])) i += 3;
+    else break;
+  }
+  return words.slice(i, i + 3);
 }
 
 const INLINE_SCRIPT = /\b(python3?|node|bun|uv run python|deno)\b[^\n|;]*?(\s-c\s|\s-e\s|\s-\s*<<|<<-?\s*['"]?[A-Z]+)/;
@@ -66,7 +92,7 @@ const INLINE_SCRIPT = /\b(python3?|node|bun|uv run python|deno)\b[^\n|;]*?(\s-c\
  */
 export function parseFile(file) {
   const out = {
-    file, requests: [], calls: [], prompts: [], compactions: [], hooks: { stopMs: 0, stopRuns: 0, blocks: 0 },
+    file, requests: [], calls: [], prompts: [], compactions: [], hooks: { stop: [], blocks: [] }, unpriced: new Set(), claudeCost: null,
     shape: null, listing: null, deferred: { needsAuth: new Set(), failed: new Set() }, mcpServers: new Set(),
     entrypoint: null, cwd: null, version: null,
   };
@@ -90,7 +116,7 @@ export function parseFile(file) {
         for (const s of a.failedMcpServers ?? []) out.deferred.failed.add(s);
       }
       if (a.type === "mcp_instructions_delta") for (const s of a.addedNames ?? []) out.mcpServers.add(s);
-      if (a.type === "hook_blocking_error") out.hooks.blocks++;
+      if (a.type === "hook_blocking_error") out.hooks.blocks.push({ ts: d.timestamp });
       continue;
     }
     if (d.type === "system" && d.subtype === "compact_boundary") {
@@ -100,13 +126,15 @@ export function parseFile(file) {
       continue;
     }
     if (d.type === "system" && d.subtype === "stop_hook_summary") {
-      out.hooks.stopRuns++;
-      out.hooks.stopMs += (d.hookInfos ?? []).reduce((s, h) => s + (h.durationMs ?? 0), 0);
+      out.hooks.stop.push({ ts: d.timestamp, ms: (d.hookInfos ?? []).reduce((s, h) => s + (h.durationMs ?? 0), 0) });
       continue;
     }
+    // Claude Code's own running total for the whole session (subagents and side calls included).
+    if (d.type === "cost-state") { out.claudeCost = d.totalCostUSD ?? null; continue; }
     if (d.type === "user") {
-      if (isAuthorPrompt(d)) {
-        prompt = textOf(d.message.content).trim();
+      const typed = authorText(d);
+      if (typed) {
+        prompt = typed;
         out.prompts.push({ ts: d.timestamp, text: prompt });
       }
       for (const c of Array.isArray(d.message?.content) ? d.message.content : []) {
@@ -116,7 +144,7 @@ export function parseFile(file) {
         const text = resultText(c.content);
         call.resultChars = text.length;
         call.error = Boolean(c.is_error);
-        call.denied = Boolean(d.toolDenialKind) || (call.error && /denied|doesn't want to proceed|rejected/i.test(text.slice(0, 400)));
+        call.denied = d.permissionDecision?.decision === "reject" || (call.error && text.startsWith("The user doesn't want to proceed"));
       }
       continue;
     }
@@ -131,6 +159,7 @@ export function parseFile(file) {
       const cw1h = u.cache_creation?.ephemeral_1h_input_tokens ?? 0;
       const cw5m = u.cache_creation ? (u.cache_creation.ephemeral_5m_input_tokens ?? 0) : cw;
       const [pin, pout, p5, p1, pread] = priceOf(msg.model);
+      if (!isPriced(msg.model)) out.unpriced.add(msg.model);
       const input = u.input_tokens ?? 0, read = u.cache_read_input_tokens ?? 0, output = u.output_tokens ?? 0;
       req = {
         ts: d.timestamp, model: msg.model, input, read, write: cw, write1h: cw1h, output,

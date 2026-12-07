@@ -14,7 +14,7 @@ Price a fix before proposing it: a change worth $5 a month is not worth a rule e
 
 **A4. Large tool schemas never called.** Signal: `A4`, tools loaded in full (not deferred) with 0 calls (e.g. Artifact, Workflow, ScheduleWakeup, remote or simulator tools in Desktop). Fix: deny the tool by its bare name in `permissions.deny`, or its own switch (`enableArtifact: false`). Skip when: it is used in other projects; then deny it per project.
 
-**A5. Skills listed and never invoked.** Signal: `A5`. Why: the skill list has a fixed budget; unused descriptions crowd out the useful ones and cost tokens every step. Fix: `skillOverrides` (`"off"`, `"name-only"` or `"user-invocable-only"`) for skills no one invokes; turn off a whole plugin per project in `enabledPlugins`; hide or turn off skills synced from claude.ai. Skip when: a skill is invoked by the user with `/name` only (keep it `user-invocable-only`).
+**A5. Skills listed and never invoked.** Signal: `A5` (a skill counts as used when the model called it or it was active on a step, which a `/name` command also sets). Why: the skill list has a fixed budget; unused descriptions crowd out the useful ones and cost tokens every step. Fix: `skillOverrides` (`"off"`, `"name-only"` or `"user-invocable-only"`) for skills no one invokes; turn off a whole plugin per project in `enabledPlugins`; hide or turn off skills synced from claude.ai. `skillOverrides` does not apply to plugin skills: for those, turn the plugin off where it is not used. Skip when: a skill is invoked by the user with `/name` only (keep it `user-invocable-only`).
 
 **A6. CLAUDE.md and rules too long.** Signal: `A6`, memory files loaded in every session over ~4k tokens, largest first. Fix: move what one area needs into `.claude/rules/<topic>.md` with `paths:`, what one process needs into its skill, and mechanical rules into checks (E3). Skip when: the rule is used in most sessions.
 
@@ -22,7 +22,7 @@ Price a fix before proposing it: a change worth $5 a month is not worth a rule e
 
 ## B. Context during a session
 
-**B1. Frequent compaction.** Signal: `B1`, 3+ compactions (with minutes spent). Why: each takes ~40–50 s, rewrites the cache, frees only what is above the start context, and loses mechanical state (open browser tabs, loaded tool schemas, whose uncommitted edit). Fix: one task or batch per session (`/clear` between tasks); move wide reading or long mechanical sub-jobs to subagents; cut the start context (A); a `SessionStart` hook with matcher `compact` that prints the mechanical state. Skip when: one compaction in a long task.
+**B1. Frequent compaction.** Signal: `B1`, 3+ compactions (with minutes spent and the cache rewritten after them), and `Cache rewrites: after compaction`. Why: each takes ~40–50 s, rewrites the cache, frees only what is above the start context, and loses mechanical state (open browser tabs, loaded tool schemas, whose uncommitted edit). Fix: one task or batch per session (`/clear` between tasks); move wide reading or long mechanical sub-jobs to subagents; cut the start context (A); a `SessionStart` hook with matcher `compact` that prints the mechanical state. Skip when: one compaction in a long task.
 
 **B2. Working near the limit.** Signal: `B2` (over 30% of a session's cost at context >150k) and the `Shares` line. Why: every step pays for the whole context; a step at 190k costs ~3× one at 70k. Causes: auto-compact window set too high (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`), a long session that should have been split. Fix: lower the window (seen: 500k → 200k dropped the mean step from ~190k to ~130k); `/compact` with a focus between phases; a new session per task. Skip when: a short burst at the end of a task.
 
@@ -32,7 +32,7 @@ Price a fix before proposing it: a change worth $5 a month is not worth a rule e
 
 **B5. Big tool results.** Signal: `B5` (results over 20k chars, by tool) and `Tool results by tool`. Why: a result stays in context for every later step. Fix: read files by range, scripts that print counts and only failing rows, page snapshots to a file (`filePath`) instead of into context, `head`/filters on logs; for MCP, a lower `MAX_MCP_OUTPUT_TOKENS` only when results really exceed it.
 
-**B6. The same file read again and again.** Signal: `B6`. Why: each read adds the file again (seen: 45% of all reads were repeats; one preferences file read 605 times in a month). Fix: split the big file so steps read only their part; an index the agent greps; keep the needed values in the plan or ledger. Skip when: the file changed between reads.
+**B6. The same file read again and again.** Signal: `B6` (the same file and offset; reading a big file range by range is not a repeat). Why: each read adds the file again (seen: 45% of all reads were repeats; one preferences file read 605 times in a month). Fix: split the big file so steps read only their part; an index the agent greps; keep the needed values in the plan or ledger. Skip when: the file changed between reads.
 
 **B7. Images in the main session.** Signal: `B7` (Read of png/jpg, screenshots). Why: images are large and stay in the main context. Fix: a subagent on Sonnet looks and answers in text; a rule in CLAUDE.md.
 
@@ -62,6 +62,8 @@ Price a fix before proposing it: a change worth $5 a month is not worth a rule e
 
 **D6. A job that should be split into subagents, or merged back.** Read: a main session with C1 + B1 that spent long stretches on one separable sub-job (a code plan, a batch of uploads) should hand it to subagents; a session with many D3/D4 agents doing what one agent or the main session could do should merge them.
 
+**D7. Subagents most of a session's cost.** Signal: `D7`, subagents over 40% of a session's cost (sessions of $5+). Read the agent types in `--prompts`: a review or fix loop that never converges, or one agent per tiny item, is the usual cause. Fix: D4 (batch items), D5 (a turn limit or a script for the repeated part), fewer review rounds. Skip when: an orchestrator does the work through agents by design and their median cost is normal for their type.
+
 ## E. Instructions that should be scripts
 
 **E1. Scripts written anew each time.** Signal: `E1`, inline `python -`/`node -e`/heredoc scripts per session; `--scripts <id>` prints their first lines. Look for the same purpose across sessions (reading the same JSON, the same API call, the same page script). Fix: one script in the skill's `scripts/` (or a `make` target), and the skill step names it.
@@ -78,7 +80,7 @@ Price a fix before proposing it: a change worth $5 a month is not worth a rule e
 
 **F1. Tool errors and retries.** Signal: `F1`. Read a few errors: a command that fails the same way across sessions needs a fixed script or a rule at that step.
 
-**F2. Permission prompts and denials.** Signal: `F2`. Fix: an allowlist for safe read-only commands (the `fewer-permission-prompts` skill), never loosening rules about deleting or publishing.
+**F2. Permission prompts and denials.** Signal: `F2`, calls refused by a permission rule, the auto-mode classifier or a hook, or rejected by the user. A user's rejection is often a correction: read it as F4. Fix: an allowlist for safe read-only commands (the `fewer-permission-prompts` skill), never loosening rules about deleting or publishing.
 
 **F3. Slow or blocking hooks.** Signal: `F3`, Stop-hook minutes and blocks. Why: a Stop hook that re-runs full checks, or blocks on someone else's red test, adds minutes and an extra turn to every reply. Fix: skip when nothing changed or the code already passed; block once per set of failures; run only affected tests.
 
