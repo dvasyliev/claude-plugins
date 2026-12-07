@@ -154,11 +154,6 @@ test("the first prompt is kept raw", () => {
   assert.equal(parseFile(join(dir, "s.jsonl")).firstPrompt, "<task>Review X</task>\nmore");
 });
 
-test("a subagent keeps its parent from the meta", () => {
-  const dir = fixture();
-  writeFileSync(join(dir, "aaaaaaaa-1", "subagents", "agent-x.meta.json"), JSON.stringify({ agentType: "checker", description: "d", parentAgentId: "p1" }));
-  assert.equal(loadSessions(dir, new Date(0))[0].agents[0].parent, "p1");
-});
 
 test("--agents prints per type and compares periods", () => {
   const home = mkdtempSync(join(tmpdir(), "home-"));
@@ -182,6 +177,11 @@ test("--agents prints per type and compares periods", () => {
   assert.match(text.stdout, /checker/);
   assert.match(text.stdout, /→/);
   assert.match(text.stdout, /\(few\)/);
+  assert.match(text.stdout, /Compared with 2026-11-01\.\.2026-11-01/);
+  const bad = run("--compare", "2026-11-01");
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /--compare/);
+  assert.equal(run("--task-key", "(").status, 2);
   const json = JSON.parse(run("--json").stdout);
   assert.ok(json.rows.some((r) => r.type === "checker" && r.firstPass === 1));
 });

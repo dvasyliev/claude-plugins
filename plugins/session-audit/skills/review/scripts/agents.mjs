@@ -25,7 +25,11 @@ export function taskKeyOf(run, re) {
   return { key: (run.firstPrompt ?? "").split("\n")[0].trim(), by: "prompt" };
 }
 
-const strip = (line) => line.trim().replace(/^[\s*_#>`-]+|[\s*_`]+$/g, "");
+const strip = (line) => line.replace(/[*_`]/g, "").trim().replace(/^[\s#>-]+/, "").trim();
+// An item key longer than this, or with a sentence break in it, is prose that happens to end in "pass".
+const MAX_KEY = 80;
+// A type shows first pass only when at least this share of its runs gave verdicts (a writer quoting "check: PASS" is not a reviewer).
+const VERDICT_RUNS = 0.5;
 const RUN_VERDICT = /^verdict\s*[:—–-]\s*(pass|fail)\b/i;
 const ITEM_VERDICT = /^(.+?):\s*(pass|fail)$/i;
 
@@ -36,7 +40,7 @@ export function verdictsOf(report = "") {
     const m = l.match(RUN_VERDICT);
     if (m) return { kind: "run", items: [{ key: null, pass: m[1].toLowerCase() === "pass" }] };
   }
-  const items = lines.map((l) => l.match(ITEM_VERDICT)).filter(Boolean).map((m) => ({ key: m[1].trim(), pass: m[2].toLowerCase() === "pass" }));
+  const items = lines.map((l) => l.match(ITEM_VERDICT)).filter((m) => m && m[1].length <= MAX_KEY && !/[.!?]\s/.test(m[1])).map((m) => ({ key: m[1].trim(), pass: m[2].toLowerCase() === "pass" }));
   return items.length ? { kind: "items", items } : { kind: null, items: [] };
 }
 
@@ -67,11 +71,13 @@ export function agentMetrics(sessions, { since, until, taskKey = null }) {
   for (const [type, runs] of byType) {
     const row = baseRow(type, runs);
     const tasks = new Map(), verdicts = new Map();
+    let verdictRuns = 0;
     for (const run of [...runs].sort((a, b) => startOf(a) - startOf(b))) {
       const id = `${run.session}|${run.key}`;
       if (!tasks.has(id)) tasks.set(id, []);
       tasks.get(id).push(run);
       const v = verdictsOf(run.report);
+      if (v.kind) verdictRuns++;
       for (const item of v.items) {
         const itemKey = item.key === null ? run.key : (taskKey && item.key.match(taskKey)?.[1]) || item.key;
         const vid = `${run.session}|${item.key === null ? "run" : "item"}|${itemKey}`;
@@ -87,7 +93,7 @@ export function agentMetrics(sessions, { since, until, taskKey = null }) {
       rework.push({ type, key: id.slice(id.indexOf("|") + 1), runs: list.length, cost: sum(list, costOf) });
     }
     row.reworkShare = row.total ? row.rework / row.total : 0;
-    if (verdicts.size) {
+    if (verdicts.size && verdictRuns >= VERDICT_RUNS * runs.length) {
       row.tasks = verdicts.size;
       row.firstPass = [...verdicts.values()].filter((v) => v[0]).length / verdicts.size;
       row.rounds = sum([...verdicts.values()], (v) => v.length) / verdicts.size;

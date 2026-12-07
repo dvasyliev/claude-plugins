@@ -217,7 +217,7 @@ export function loadSessions(projectDir, since) {
         const subFile = join(subDir, sub);
         if (statSync(subFile).mtime < since) continue;
         const meta = readMeta(subFile);
-        session.agents.push({ type: meta.agentType ?? "unknown", requested: meta.model ?? null, description: meta.description ?? "", parent: meta.parentAgentId ?? null, ...parseFile(subFile) });
+        session.agents.push({ type: meta.agentType ?? "unknown", requested: meta.model ?? null, description: meta.description ?? "", ...parseFile(subFile) });
       }
     }
     sessions.push(session);

@@ -335,10 +335,9 @@ function printScripts(sessions) {
   }
 }
 
-const day = (d) => d.toISOString().slice(0, 10);
-const FEW = 5;
-const num = (v, f) => (v === null || v === undefined ? "—" : f(v));
-const share = (v) => `${Math.round(100 * v)}%`;
+const day = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const fail = (msg) => { console.error(msg); process.exit(2); };
+const FEW = 5, num = (v, f) => (v === null || v === undefined ? "—" : f(v)), share = (v) => `${Math.round(100 * v)}%`;
 const CELLS = [
   ["runs", (r) => r.runs, String], ["$/run", (r) => r.perRun, usd], ["min/run", (r) => r.minutes, (v) => v.toFixed(1)],
   ["total $", (r) => r.total, usd], ["rework $", (r) => r.rework, usd], ["rework share", (r) => r.reworkShare, share],
@@ -348,11 +347,9 @@ const CELLS = [
 const change = (a, b) => (a === null || b === null || a === undefined || b === undefined ? "" : a ? ` (${b >= a ? "+" : ""}${Math.round((100 * (b - a)) / a)}%)` : "");
 
 function printAgents(main, before) {
-  const L = [];
-  const k = main.metrics.keys;
+  const L = [], k = main.metrics.keys;
   L.push(`Agents ${main.window} · ${main.metrics.rows.filter((r) => r.type !== "(main sessions)").reduce((s, r) => s + r.runs, 0)} runs · task keys: regex ${k.regex}, description ${k.description}, prompt ${k.prompt}`);
-  if (before) L.push(`Compared with ${before.window}: each cell is before → now`);
-  L.push("", ["type", ...CELLS.map((c) => c[0])].join(" | "));
+  L.push(...(before ? [`Compared with ${before.window}: each cell is before → now`] : []), "", ["type", ...CELLS.map((c) => c[0])].join(" | "));
   const types = [...new Set([...main.metrics.rows, ...(before?.metrics.rows ?? [])].map((r) => r.type))];
   for (const type of types) {
     const now = main.metrics.rows.find((r) => r.type === type), was = before?.metrics.rows.find((r) => r.type === type);
@@ -375,11 +372,13 @@ function printAgents(main, before) {
 
 function agentsMode() {
   const { since, until } = window();
-  const cmp = typeof opt("compare") === "string" ? opt("compare").split("..") : null;
-  const before = cmp ? { since: new Date(`${cmp[0]}T00:00:00`), until: new Date(`${cmp[1] ?? cmp[0]}T23:59:59`) } : null;
+  const cmp = opt("compare") === undefined ? null : String(opt("compare")).split("..");
+  if (cmp && (cmp.length !== 2 || cmp.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d)))) fail("--compare wants YYYY-MM-DD..YYYY-MM-DD");
+  const before = cmp ? { since: new Date(`${cmp[0]}T00:00:00`), until: new Date(`${cmp[1]}T23:59:59`) } : null;
   const earliest = before && before.since < since ? before.since : since;
   const sessions = projectDirs().flatMap((dir) => loadSessions(dir, earliest));
-  const taskKey = typeof opt("task-key") === "string" ? new RegExp(opt("task-key")) : null;
+  let taskKey = null;
+  try { taskKey = typeof opt("task-key") === "string" ? new RegExp(opt("task-key")) : null; } catch (e) { fail(`Invalid --task-key: ${e.message}`); }
   const of = (w) => ({ window: `${day(w.since)}..${day(w.until)}`, metrics: agentMetrics(sessions, { ...w, taskKey }) });
   const main = of({ since, until }), prev = before ? of(before) : null;
   if (opt("json")) console.log(JSON.stringify({ window: main.window, ...main.metrics, compare: prev && { window: prev.window, ...prev.metrics } }));
