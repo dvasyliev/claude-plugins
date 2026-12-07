@@ -1,0 +1,60 @@
+---
+name: review
+description: Use when the user asks why Claude Code sessions cost so much, are slow or compact often, wants their sessions, token use, context, cache, subagents, skills or MCP servers reviewed for a period or project, or wants a finished run of a skill, subagent or script reviewed for what to improve (аналіз сесій, токени, витрати, швидкість, контекст, кеш, компакт, субагенти, як оптимізувати скіл, що покращити, ретро).
+---
+
+# Review Claude Code sessions
+
+Finds where sessions lose money, time and context, and proposes concrete fixes, ranked. A script measures; you judge. Change nothing until the user picks.
+
+## Choose the mode
+
+- **A run that just finished in this conversation** (a skill, subagent or pipeline on real data): measure only this session with `--session current`, then add what you saw yourself (catalogue group G, author corrections). Short report: Findings and Fixes only.
+- **Sessions over a period:** default the current project, last 7 days. The user may name another period (`--days 14`, `--since 2026-11-20 --until 2026-11-30`), another project (`--project <path>`), all projects (`--all`) or sessions (`--session <id prefix>`). Full report from the template.
+
+## 1. Measure
+
+`<skill dir>` is the base directory shown when this skill loads.
+
+```bash
+node "<skill dir>/scripts/measure.mjs" [--project <path> | --all] [--days 7 | --since <date> --until <date>] [--session <prefix>|current] [--json]
+```
+
+One pass over the transcripts in `~/.claude/projects/`; a week of one busy project takes under 10 s. It prints the cost, shares, sessions, subagent types, tool results, costliest responses, start context per entrypoint (VS Code, terminal, Desktop) and the signals (`A1`…`F5`) with counts and the worst examples.
+
+To look closer at a flagged session, only these:
+
+```bash
+node "<skill dir>/scripts/measure.mjs" --prompts <id>   # the author's messages and the session's subagents
+node "<skill dir>/scripts/measure.mjs" --scripts <id>   # the first lines of each inline script
+```
+
+Keep the review itself cheap:
+
+- Never read raw `.jsonl` transcripts with Read, cat or grep: one session is megabytes. Use the script's modes; if something is missing, add a mode to the script rather than reading transcripts by hand.
+- Use `--prompts` and `--scripts` only on the 3–5 sessions the signals point to. `--prompts` prints each author message cut to 300 chars, so a long session gives a few thousand tokens.
+- When the user wants a quick look, skip the **Read** items and name them under Limits instead.
+- When the period needs reading many sessions (author corrections over a month), give it to one subagent on Sonnet with the session ids and the questions; it returns text, not dumps.
+
+## 2. Judge
+
+Read [references/catalogue.md](references/catalogue.md). For each signal, find its entry: why it costs, the fix, and when it is not a problem. Then:
+
+1. Check the project's instructions (CLAUDE.md, `.claude/rules/`, agent frontmatter) before calling something a problem: an agent kept on Opus or a step done in the main session may be a deliberate rule. Name such cases under "Not a problem" in one line.
+2. Find the cause, not the symptom: 40 compactions are a symptom; a big start context, several tasks in one session or wide reading on Opus are causes.
+3. Look for what the script cannot see (catalogue items marked **Read**): author corrections (F4), prose rules a check could enforce (E3), mechanical work on the main model (C3), jobs to split or merge (D6), and for a run, group G.
+4. Price each fix: the saving per week from the script's numbers, or the minutes saved. Drop fixes worth less than they cost to keep.
+
+## 3. Report
+
+Fill [references/report-template.md](references/report-template.md). Every fact carries its number; every fix names the file and the edit. Rank fixes by saving per effort, at most 7, and end with the 1–2 to do first.
+
+Save the period report where the project's instructions put reports (for example `docs/superpowers/reports/…`); without such a place, give it in chat. A run review goes in chat.
+
+Ask the user which fixes to apply (multi-select). Make no changes before that.
+
+## Do not propose
+
+- Loosening rules on deleting, publishing or permissions.
+- Edits to vendored or third-party skills and plugins (suggest them upstream).
+- Generic advice ("write shorter prompts") without a concrete edit and a number.

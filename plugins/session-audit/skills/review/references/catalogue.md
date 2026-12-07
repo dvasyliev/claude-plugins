@@ -1,0 +1,97 @@
+# Problem catalogue
+
+Each entry: the **signal** (a line of `measure.mjs`, or what to read when the script cannot see it), **why** it costs, the **fix** and where it goes, and **skip when** (cases that are not a problem). IDs match the script's signal lines. Before proposing a settings key, env variable or frontmatter field, check its name and effect in the current Claude Code docs: these change between versions.
+
+Price a fix before proposing it: a change worth $5 a month is not worth a rule every session reads.
+
+## A. Start context (paid on every step of every session)
+
+**A1. Big start context.** Signal: `A1`, first request of a session over 80k. Why: every step re-reads it from cache, and every compaction can free only what is above it. Fix: the parts below (A2–A6). A session whose first request in the window is far above the rest (150k+) is a resumed old session, not a big start: that is B3/C2.
+
+**A2. Long work in Claude Desktop.** Signal: `A2`, entry `claude-desktop`. Why: Desktop loads its own tools, connectors and system prompt (seen: 126k start against 70k in VS Code), so it compacts several times as often (seen: 44 compactions in one session). Fix: long sessions run in VS Code or the terminal, with Remote Control (`/rc`) for the phone; a line in the project's CLAUDE.md. Skip when: the session is short.
+
+**A3. MCP servers or connectors that are loaded and not used, or not working.** Signal: `A3` (0 calls in the window, `needs auth`, `failed`). Why: their instructions and tool names sit in every session; a server waiting for auth also leaves rules about it that cannot run. Fix: turn the server off where it is not used (project `.mcp.json` / `enabledMcpjsonServers`, `permissions.deny` with `mcp__<server>__*`, `disableClaudeAiConnectors`, or the claude.ai connector settings for account connectors); authorize it, or remove the rule that relies on it. Skip when: another project needs an account-level connector; then disable it per project, not on claude.ai.
+
+**A4. Large tool schemas never called.** Signal: `A4`, tools loaded in full (not deferred) with 0 calls (e.g. Artifact, Workflow, ScheduleWakeup, remote or simulator tools in Desktop). Fix: deny the tool by its bare name in `permissions.deny`, or its own switch (`enableArtifact: false`). Skip when: it is used in other projects; then deny it per project.
+
+**A5. Skills listed and never invoked.** Signal: `A5`. Why: the skill list has a fixed budget; unused descriptions crowd out the useful ones and cost tokens every step. Fix: `skillOverrides` (`"off"`, `"name-only"` or `"user-invocable-only"`) for skills no one invokes; turn off a whole plugin per project in `enabledPlugins`; hide or turn off skills synced from claude.ai. Skip when: a skill is invoked by the user with `/name` only (keep it `user-invocable-only`).
+
+**A6. CLAUDE.md and rules too long.** Signal: `A6`, memory files loaded in every session over ~4k tokens, largest first. Fix: move what one area needs into `.claude/rules/<topic>.md` with `paths:`, what one process needs into its skill, and mechanical rules into checks (E3). Skip when: the rule is used in most sessions.
+
+**A7. Skill or plugin text paid on every step.** Signal: `A7`, cost while each skill was active, with output per $. Why: a loaded skill stays in context until compaction; a long process skill (plans, reviews) run in the main session multiplies its size by every later step. Fix: run the heavy part in a subagent or `context: fork`; cut the skill to what its steps read; turn off a plugin globally and enable it per project. Skip when: the skill does the work it is for (high output per $).
+
+## B. Context during a session
+
+**B1. Frequent compaction.** Signal: `B1`, 3+ compactions (with minutes spent). Why: each takes ~40–50 s, rewrites the cache, frees only what is above the start context, and loses mechanical state (open browser tabs, loaded tool schemas, whose uncommitted edit). Fix: one task or batch per session (`/clear` between tasks); move wide reading or long mechanical sub-jobs to subagents; cut the start context (A); a `SessionStart` hook with matcher `compact` that prints the mechanical state. Skip when: one compaction in a long task.
+
+**B2. Working near the limit.** Signal: `B2` (over 30% of a session's cost at context >150k) and the `Shares` line. Why: every step pays for the whole context; a step at 190k costs ~3× one at 70k. Causes: auto-compact window set too high (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`), a long session that should have been split. Fix: lower the window (seen: 500k → 200k dropped the mean step from ~190k to ~130k); `/compact` with a focus between phases; a new session per task. Skip when: a short burst at the end of a task.
+
+**B3. Cache rewritten after a pause.** Signal: `B3` and `Cache rewrites: pauses`. Why: the prompt cache expires (subagents ~5 min, main session ~1 h); the first message after the pause writes the whole context again (seen: the 10 costliest messages of a month were all first messages after a pause over 1 h, $3–6 each at 350–600k). Typical in IDE sessions left open and resumed hours later. Fix: start a new session for a new task after a long pause instead of resuming; `/compact` before leaving a long session; `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` so an idle large session compacts before the cache is rewritten. Skip when: the context was small.
+
+**B4. Model switches in the main session.** Signal: `B4` and `Cache rewrites: model switches`. Why: each model has its own cache, so a switch rewrites the context. Causes: `model:` in a skill's frontmatter, `/model` back and forth. Fix: run such skills with `context: fork` or as a subagent; switch the model at a session's start, not mid-task.
+
+**B5. Big tool results.** Signal: `B5` (results over 20k chars, by tool) and `Tool results by tool`. Why: a result stays in context for every later step. Fix: read files by range, scripts that print counts and only failing rows, page snapshots to a file (`filePath`) instead of into context, `head`/filters on logs; for MCP, a lower `MAX_MCP_OUTPUT_TOKENS` only when results really exceed it.
+
+**B6. The same file read again and again.** Signal: `B6`. Why: each read adds the file again (seen: 45% of all reads were repeats; one preferences file read 605 times in a month). Fix: split the big file so steps read only their part; an index the agent greps; keep the needed values in the plan or ledger. Skip when: the file changed between reads.
+
+**B7. Images in the main session.** Signal: `B7` (Read of png/jpg, screenshots). Why: images are large and stay in the main context. Fix: a subagent on Sonnet looks and answers in text; a rule in CLAUDE.md.
+
+**B8. Tool schemas loaded twice.** Signal: `B8`, the same ToolSearch query again (usually after a compaction). Fix: part of the compaction state hook (B1); minor alone.
+
+**B9. Big one-shot responses.** Signal: `B9` and the `Shares` line (output in responses over 4k tokens). Why: output costs 5× input, and a long wrong answer is caught late. Fix: write long files in parts with checks between; skip when the output is a deliverable the author asked for.
+
+## C. The main session's own steps
+
+**C1. Many small reads on the main model.** Signal: `C1`, 150+ grep/sed/cat/Read steps, with the share on Opus. Why: each step costs the whole context (seen: ~$0.065 a step at 142k; 5,900 small reads ≈ $380 in a week). Fix: batch reads into one command; give wide searches to an `Explore` agent; delegate code plans to implementer subagents on Sonnet; `/model sonnet` for long mechanical stretches; Sonnet as the main model in projects where Opus judgment is not needed.
+
+**C2. Long sessions.** Signal: `C2`, 400+ steps or 8+ active hours, with the number of author messages. Read `--prompts`: several unrelated tasks in one session is the usual cause. Fix: one course, feature or batch per session; a handoff file or plan ledger for continuity.
+
+**C3. Main model doing mechanical work.** Read: what the costliest stretches of C1/C2 sessions were doing (`--prompts`). If it was following a plan, re-running checks or moving files, the fix is a subagent on Sonnet or a script, not more rules.
+
+## D. Subagents
+
+**D1. general-purpose where an own agent fits.** Signal: `D1` and its median start context against the project's own agents (seen: 54–59k against 8–46k). Fix: a project agent with only the tools and rules the job needs; `Explore` for read-only searches; `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` for the default model.
+
+**D2. Agents on Opus.** Signal: `D2`, by type, with the model asked for. Compare `asked:` with the `model:` in the agent's frontmatter: when they differ, the caller (an orchestrator agent, a skill's Agent call) overrides the frontmatter, and the fix goes into that caller, not the agent file. Fix: Sonnet for writers, uploaders, collectors; Opus only where judgment pays (seen: a second review still found FAIL in 31% of labs). Skip when: the project's instructions keep that agent on Opus on purpose; say so in one line.
+
+**D3. Agents for tiny jobs.** Signal: `D3`, 3 steps or fewer. Why: an agent's start costs its whole base context (seen: 61k tokens for a one-call check, 60k for one docs question). Fix: do one- or two-call checks in the main session.
+
+**D4. Many agents of one type in one session.** Signal: `D4`. Why: each reloads the same rules (seen: one item per agent $0.26, five per agent $0.11). Fix: give one agent 2–5 items of the same kind; batch reviews of adjacent tasks. Skip when: the items are big (a whole video, a whole lab) or the saving is a few dollars a month.
+
+**D5. Outlier agent runs.** Signal: `D5`, 3× the median steps of their type, or compacting inside. Read the agent's description: repeated work (re-trying a page, re-reading the same rules) means a missing script or rule; a job too big for one agent means split it. Fix: a script for the repeated part; a turn limit; split the job.
+
+**D6. A job that should be split into subagents, or merged back.** Read: a main session with C1 + B1 that spent long stretches on one separable sub-job (a code plan, a batch of uploads) should hand it to subagents; a session with many D3/D4 agents doing what one agent or the main session could do should merge them.
+
+## E. Instructions that should be scripts
+
+**E1. Scripts written anew each time.** Signal: `E1`, inline `python -`/`node -e`/heredoc scripts per session; `--scripts <id>` prints their first lines. Look for the same purpose across sessions (reading the same JSON, the same API call, the same page script). Fix: one script in the skill's `scripts/` (or a `make` target), and the skill step names it.
+
+**E2. The same commands over and over.** Signal: `E2`, command shapes used 15+ times in 2+ sessions. A sequence always run together (sync, then check, then upload) belongs in one command.
+
+**E3. Rules a check could enforce.** Read: author corrections (`--prompts`) and repeated tool errors (F1) about format, naming, paths, forbidden calls. Fix: a linter rule, a check script or a hook instead of prose; remove the prose.
+
+**E4. Browser work done by clicking or snapshots.** Signal: `E4`, 30+ page snapshots in a session, and large `take_snapshot`/`evaluate_script` results. Fix: an API call, or one page script that does the whole step and returns only the needed values; snapshots to a file.
+
+**E5. Mechanical steps written as prose in a skill.** Read: the skills in A7 and the steps the sessions spent most calls on. Counting, comparing, renaming, checking every item are script jobs; the skill keeps only the judgment.
+
+## F. Friction and reliability
+
+**F1. Tool errors and retries.** Signal: `F1`. Read a few errors: a command that fails the same way across sessions needs a fixed script or a rule at that step.
+
+**F2. Permission prompts and denials.** Signal: `F2`. Fix: an allowlist for safe read-only commands (the `fewer-permission-prompts` skill), never loosening rules about deleting or publishing.
+
+**F3. Slow or blocking hooks.** Signal: `F3`, Stop-hook minutes and blocks. Why: a Stop hook that re-runs full checks, or blocks on someone else's red test, adds minutes and an extra turn to every reply. Fix: skip when nothing changed or the code already passed; block once per set of failures; run only affected tests.
+
+**F4. Author corrections.** Read: `--prompts` of the sessions with the most author messages per step. A correction repeated across sessions is a missing rule: one sentence in the skill or agent at the step where it applies. Group by kind (format of answers, what to ask, what not to do).
+
+**F5. Waiting by polling.** Signal: `F5`, `sleep` and wait loops. Fix: background runs with completion notices, a monitor tool, or one script that waits.
+
+## G. One run (the run that just finished in this conversation)
+
+**G1. Missing or weak verification.** Something reported done turned out wrong, or only a sample was checked. Fix: a check step covering every item, with its expected result.
+
+**G2. Serial work that could run in parallel, or parallel work that collided** (a shared browser, the same files, the same course order).
+
+**G3. Steps redone.** The same action on the same item more than once: find why (a missing state, a flaky page) and fix that.
+
+Do not propose: loosening rules on deleting, publishing or permissions; edits to vendored or third-party skills (propose them upstream); generic advice without a concrete edit.

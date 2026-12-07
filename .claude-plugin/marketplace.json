@@ -4,7 +4,9 @@
   "owner": {
     "name": "Dmytro Vasyliev"
   },
-  "allowCrossMarketplaceDependenciesOn": ["claude-plugins-official"],
+  "allowCrossMarketplaceDependenciesOn": [
+    "claude-plugins-official"
+  ],
   "plugins": [
     {
       "name": "codebase-harness",
@@ -15,6 +17,11 @@
       "name": "promo-video",
       "source": "./plugins/promo-video",
       "description": "Makes a promo video of any product: a HyperFrames composition and an ffmpeg soundtrack mix."
+    },
+    {
+      "name": "session-audit",
+      "source": "./plugins/session-audit",
+      "description": "Reviews your Claude Code sessions: where tokens, money and time go, and what to change to spend less."
     }
   ]
 }
