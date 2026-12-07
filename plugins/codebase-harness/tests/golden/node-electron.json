@@ -1,5 +1,5 @@
 {
-  ".claude/harness.json": "4c8cbde49174886ad94ca537ca18b3bd445c2b212ecbca40048cd106f4c7bfac",
+  ".claude/harness.json": "ec1b2c87f84885557228d109976ce2478e0bcd5ddb667eb47655919e26a0aaa1",
   ".claude/hooks/check-all.sh": "0e0b6c996906b78a9136c2bd2513716fe213a8f90ede61321dcef16cf017a539",
   ".claude/hooks/node-version.sh": "2ddd41403657b3cbd6bfa4bd99d08ff602a5ed12720c8b5f3f5e3dcd0a6cb333",
   ".claude/rules/harness/claude-config.md": "17a99552fc2af1df89a7e698b61af183146a6d95a7ed2e0ea8759fc54778bfa8",
@@ -14,6 +14,7 @@
   ".claude/rules/harness/libraries.md": "1fa82fdae49486a0b27aeac13b95a44599472cb43630b9749d1e8a9f0db644e6",
   ".claude/rules/harness/package-audit-js.md": "86869618dad1a5490d4b3009f43f5bc49ce996b2e2cedfd347ca01f3b39ad8d2",
   ".claude/rules/harness/plan-execution.md": "6751225ad3313cdda472783540c11f8f7608ccf0969364e1a8773be6f42c3cbd",
+  ".claude/rules/harness/security-node.md": "524a0a1a0da7fcd51aa90c3724c19bd05d02ee56adfc577169e7bf761112373f",
   ".claude/rules/harness/skills-electron.md": "458d918ea03d50ac0e8278abb1a1466acd3801617751a7844896d0fd42174d02",
   ".claude/rules/harness/skills-react.md": "3bb83ce31320fa27dcb47fc6e063aa86ac963f2a061e6549a9fcae9b2f6a0aa3",
   ".claude/rules/harness/structure-electron.md": "4850981cccea3f105c9bb5f616676ae3c2d90b6964653d18b4415dac09714f6d",

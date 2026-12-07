@@ -1,5 +1,5 @@
 {
-  ".claude/harness.json": "8ae9c187aaac8f079401dc8bf4afb5dd943bdd8ac994e11ab2d4ee7536ecfee2",
+  ".claude/harness.json": "2afeb6eabc4a7d24ff1e2f38ac8ab73135a5c5c6e9da799d864a1ea27890174d",
   ".claude/hooks/check-all.sh": "0e0b6c996906b78a9136c2bd2513716fe213a8f90ede61321dcef16cf017a539",
   ".claude/hooks/node-version.sh": "2ddd41403657b3cbd6bfa4bd99d08ff602a5ed12720c8b5f3f5e3dcd0a6cb333",
   ".claude/rules/harness/browser-check.md": "6dbe7f48f0ecf4f31a4681321416cc17586c3ca92400daeb6833ab4c82d2c28f",
@@ -17,6 +17,7 @@
   ".claude/rules/harness/package-audit-js.md": "86869618dad1a5490d4b3009f43f5bc49ce996b2e2cedfd347ca01f3b39ad8d2",
   ".claude/rules/harness/page-loading.md": "8273feb26338a4c011951f130d351be38b1ffe547f11056ef1e87f2ca97d572d",
   ".claude/rules/harness/plan-execution.md": "6751225ad3313cdda472783540c11f8f7608ccf0969364e1a8773be6f42c3cbd",
+  ".claude/rules/harness/security-nextjs.md": "329ff2f150d77a9b6f2cc366f56c96a5d787f9c640440f038b20beb8a2ff1c7a",
   ".claude/rules/harness/skills-react.md": "3bb83ce31320fa27dcb47fc6e063aa86ac963f2a061e6549a9fcae9b2f6a0aa3",
   ".claude/rules/harness/structure-nextjs.md": "08223e41359e11437e35e91496498dcb68a7849741afb8023fe214400129b09a",
   ".claude/rules/harness/structure.md": "36f6b6e45d8320e16ed647a1981612eeceaab5282398b892bf126a5ab078e1f1",

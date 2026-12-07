@@ -26,6 +26,9 @@ test('security on JavaScript writes the workflow and npm steps and rules, no Pyt
   assert.ok(has(dir, '.claude/rules/harness/package-audit-js.md'));
   assert.ok(!has(dir, '.githooks/pre-push.d/audit-packages-python'));
   assert.ok(!has(dir, '.claude/rules/harness/package-audit-python.md'));
+  assert.ok(has(dir, '.claude/rules/harness/security-react.md'));
+  assert.ok(!has(dir, '.claude/rules/harness/security-nextjs.md'));
+  assert.ok(!has(dir, '.claude/rules/harness/security-node.md'));
   const settings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
   assert.equal(settings.enabledPlugins['claude-security@claude-plugins-official'], true);
 });
@@ -39,6 +42,21 @@ test('security on Python writes the workflow and uv steps and rules, no JavaScri
   assert.ok(has(dir, '.claude/rules/harness/package-audit-python.md'));
   assert.ok(!has(dir, '.githooks/pre-push.d/audit-packages-js'));
   assert.ok(!has(dir, '.claude/rules/harness/package-audit-js.md'));
+  for (const stack of ['react', 'nextjs', 'node']) assert.ok(!has(dir, `.claude/rules/harness/security-${stack}.md`), stack);
+});
+
+test('security writes the rule of each JavaScript stack, and lists it for the audit', () => {
+  for (const [stack, pkg] of [
+    ['nextjs', { dependencies: { next: '16.0.0', react: '19.0.0' } }],
+    ['node', { dependencies: { express: '5.0.0' } }],
+  ]) {
+    const dir = makeProject({ 'package.json': JSON.stringify(pkg) });
+    const r = apply(dir, { stacks: [stack], modules: ['core', stack === 'nextjs' ? 'eslint' : 'oxlint', 'security'] });
+    assert.equal(r.status, 0, r.stderr);
+    for (const other of ['react', 'nextjs', 'node']) assert.equal(has(dir, `.claude/rules/harness/security-${other}.md`), other === stack, `${stack}: ${other}`);
+  }
+  const security = JSON.parse(readFileSync(join(MODULE, '../../../modules.json'), 'utf8')).modules.security;
+  for (const stack of ['react', 'nextjs', 'node']) assert.deepEqual(security.by[stack].audit, [`.claude/rules/harness/security-${stack}.md`]);
 });
 
 // Runs a step in a folder with these files, with uvx, uv, npm and pnpm replaced by stubs that log

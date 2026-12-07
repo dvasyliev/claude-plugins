@@ -934,7 +934,7 @@
       "category": "ci"
     },
     "security": {
-      "description": "Before a push and in CI: zizmor and actionlint on the GitHub workflows, and the app's packages checked for known vulnerabilities (npm or pnpm audit on JavaScript, uv audit on Python); with the claude-security plugin for a deep scan when you ask.",
+      "description": "Before a push and in CI: zizmor and actionlint on the GitHub workflows, and the app's packages checked for known vulnerabilities (npm or pnpm audit on JavaScript, uv audit on Python); with the claude-security plugin for a deep scan when you ask. Gives Claude a security rule for Next.js, React (Vite) or a Node server.",
       "group": "shared",
       "category": "security",
       "recommended": true,
@@ -947,7 +947,10 @@
               "description": "turns on the git hooks in .githooks/ (the install runs it)"
             }
           }
-        }
+        },
+        "nextjs": { "audit": [".claude/rules/harness/security-nextjs.md"] },
+        "node": { "audit": [".claude/rules/harness/security-node.md"] },
+        "react": { "audit": [".claude/rules/harness/security-react.md"] }
       }
     },
     "react-practices": {
