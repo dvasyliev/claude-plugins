@@ -3,8 +3,15 @@ line-length = 120
 extend-exclude = ["*.md"]
 
 [lint]
-select = ["E4", "E7", "E9", "F", "S113", "S110", "BLE001"]
-ignore = ["E402", "E731", "E741"]
+# S: the security rules (Bandit's). Hardcoded passwords (S105-S107) are secretlint's job before a commit; S603 and S607
+# flag every subprocess call with a variable or a bare program name ("git"), which scripts need.
+select = ["E4", "E7", "E9", "F", "S", "BLE001"]
+ignore = ["E402", "E731", "E741", "S105", "S106", "S107", "S603", "S607"]
+
+[lint.per-file-ignores]
+# Tests check with assert.
+"**/{tests,test}/**" = ["S101"]
+"**/{test_*,*_test,conftest}.py" = ["S101"]
 
 [lint.mccabe]
 max-complexity = 10

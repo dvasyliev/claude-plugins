@@ -502,11 +502,12 @@ test('javascript.md is written on react, nextjs and node, and not on python alon
   }
 });
 
-test('ruff.toml selects S110 and BLE001', () => {
+test('ruff.toml selects the security rules and BLE001, and lets tests assert', () => {
   const here = dirname(fileURLToPath(import.meta.url));
   const text = readFileSync(join(here, '..', 'modules', 'python', 'ruff', 'all', 'ruff.toml'), 'utf8');
   const select = text.match(/^select = \[(.*)\]$/m)[1];
-  for (const code of ['S110', 'BLE001']) assert.ok(select.includes(`"${code}"`), code);
+  for (const code of ['S', 'BLE001']) assert.ok(select.includes(`"${code}"`), code);
+  assert.match(text, /^"\*\*\/\{tests,test\}\/\*\*" = \["S101"\]$/m);
 });
 
 test('a Next.js project with src/app gets src as its folder, one without gets the root folders', () => {
