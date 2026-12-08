@@ -8,6 +8,7 @@ import { readJson } from "./io.mjs";
 // An answer is an option id, `none`, or a library the user named. A section with no answer yet gets its first option
 // (`none` when it has none), or the one whose `firstWhen` matches an earlier section's answer.
 // A section with `modules` comes only when one of them is installed (`wanted`).
+const FOLDER_INTRO = "In this app, these choices win over `libraries.md` for the same job.";
 const sectionsOf = (root, catalog, stackIds, wanted) => {
   const dir = join(root, "modules", catalog.modules.libraries.group, "libraries");
   const onStack = (section) => stackIds.some((id) => section.stacks.includes(id) || section.stacks.includes(catalog.stacks[id].language));
@@ -28,7 +29,8 @@ export function fillLibraryAnswers(root, catalog, stackIds, wanted, answers, not
   for (const section of sectionsOf(root, catalog, stackIds, wanted).sections) fillAnswer(section, answers, notes);
 }
 
-export function librariesRule(root, catalog, stackIds, wanted, answers, notes) {
+// With a `folder`, the rule is the one of the stack placed there: its paths are the folder's, and its choices win over the root rule's.
+export function librariesRule(root, catalog, stackIds, wanted, answers, notes, folder = "") {
   const hasJs = stackIds.some((id) => catalog.stacks[id].language === "js");
   const { dir, sections } = sectionsOf(root, catalog, stackIds, wanted);
   const render = (section) => {
@@ -48,7 +50,8 @@ export function librariesRule(root, catalog, stackIds, wanted, answers, notes) {
   const react = node && stackIds.some((id) => id !== "node" && catalog.stacks[id].language === "js");
   const text = fill(node ? "libraries-node.md" : "libraries.md", sections.filter((section) => !python.includes(section)));
   const intro = react ? text.replace(" One library per job.", " In React code, such as a desktop app's window, it means the browser and React. One library per job.") : text;
-  const js = intro.replace(/^(paths:\n(?: {2}- .*\n)*)/m, (head) => head + globs.map((glob) => `  - "${glob}"\n`).join(""));
+  const js = intro.replace(/^(paths:\n(?: {2}- .*\n)*)/m, (head) => (folder ? `paths:\n  - "${folder}/**"\n` : head + globs.map((glob) => `  - "${glob}"\n`).join("")));
+  if (folder) return js.replace("\n# Libraries\n", () => `\n# Libraries\n\n${FOLDER_INTRO}\n`);
   if (!python.length) return js;
   return js + "\n" + fill("libraries-python-after-js.md", python);
 }

@@ -792,3 +792,19 @@ test('an update with both the old and the new rule file keeps both and says so',
   assert.equal(readFileSync(join(dir, '.claude/rules/harness/structure.md'), 'utf8'), fresh);
   assert.ok(r.stdout.includes('.claude/rules/structure.md: the harness rule is now .claude/rules/harness/structure.md, which exists too'), r.stdout);
 });
+
+test('pnpm with a folder app fails', () => {
+  const dir = makeProject({ 'package.json': '{"name":"x","private":true}', 'pnpm-lock.yaml': '', 'apps/reports/package.json': NEXT_PKG });
+  const r = apply(dir, { stacks: ['node', 'nextjs'], stackFolders: { nextjs: 'apps/reports' }, modules: ['core'] });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /pnpm is not supported/);
+  assert.equal(existsSync(join(dir, '.claude/harness.json')), false);
+});
+
+test('a folder without package.json fails', () => {
+  const dir = makeProject({ 'package.json': '{"name":"x","private":true}' });
+  const r = apply(dir, { stacks: ['node', 'nextjs'], stackFolders: { nextjs: 'apps/reports' }, modules: ['core'] });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /apps\/reports\/package\.json not found/);
+  assert.equal(existsSync(join(dir, '.claude/harness.json')), false);
+});

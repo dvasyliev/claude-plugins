@@ -1,13 +1,14 @@
 // The Dependabot config: a weekly grouped pull request for GitHub Actions and for each package manager the stacks use.
 // The `chore(deps)` commit messages pass commitlint.
-export function dependabotConfig(catalog, stackIds) {
+// With folder apps their package.json folders join the npm entry (`directories`).
+export function dependabotConfig(catalog, stackIds, folders = []) {
   const isJs = (stackId) => catalog.stacks[stackId].language === "js";
   const hasJs = stackIds.some(isJs);
   const ecosystems = ["github-actions", ...(hasJs ? ["npm"] : []), ...(stackIds.some((id) => !isJs(id)) ? ["uv"] : [])];
   const update = (ecosystem) =>
     [
       `  - package-ecosystem: ${ecosystem}`,
-      "    directory: /",
+      ...(ecosystem === "npm" && folders.length ? ["    directories:", "      - /", ...folders.map((f) => `      - /${f}`)] : ["    directory: /"]),
       "    schedule:",
       "      interval: weekly",
       "    cooldown:",

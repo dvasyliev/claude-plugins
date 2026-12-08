@@ -27,7 +27,8 @@ rel=${path#"$PWD/"}
 
 # Run each file check from .claude/harness.json that covers this extension.
 # A blocking check (lint) makes Claude fix the errors right away; the others (format) run silently.
-# A check with paths runs only on files whose path in the project (or worktree) starts with one of them.
+# A check with paths runs only on files whose path in the project (or worktree) starts with one of them,
+# and a check with exclude not on files that start with one of those (a root check skips the folder app, which has its own).
 # One JSON record per line, so a command keeps its backslashes and newlines.
 while IFS= read -r check; do
   name=$(jq -r '.name' <<<"$check")
@@ -40,7 +41,7 @@ while IFS= read -r check; do
     } >&2
     exit 2
   fi
-done < <(jq -c --arg ext "$ext" --arg rel "$rel" '.fileChecks[] | select(.extensions | index($ext)) | select((.paths // null) == null or any(.paths[]; . as $p | $rel | startswith($p)))' .claude/harness.json)
+done < <(jq -c --arg ext "$ext" --arg rel "$rel" '.fileChecks[] | select(.extensions | index($ext)) | select((.paths // null) == null or any(.paths[]; . as $p | $rel | startswith($p))) | select((.exclude // null) == null or (any(.exclude[]; . as $p | $rel | startswith($p)) | not))' .claude/harness.json)
 
 # Keep CLAUDE.md and the rules short: past the limit, Claude moves the extra out
 # to where it is loaded only when a task needs it.

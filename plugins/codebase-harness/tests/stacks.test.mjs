@@ -1,5 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chooseModules } from '../tasks/lib/choose.mjs';
 import { applies, checkStacks, combine, effective, mergeBy, renameModules } from '../tasks/lib/stacks.mjs';
 
 const cat = {
@@ -23,6 +27,35 @@ test('checkStacks', () => {
   checkStacks(cat, ['nextjs', 'python']);
   assert.throws(() => checkStacks(cat, ['vue']), /unknown stack/);
   assert.throws(() => checkStacks(cat, []));
+});
+
+test('checkStacks allows node with a folder nextjs', () => {
+  assert.doesNotThrow(() => checkStacks(cat, ['node', 'python', 'nextjs'], { nextjs: 'apps/reports' }));
+});
+
+test('checkStacks still refuses node and nextjs at the root', () => {
+  assert.throws(() => checkStacks(cat, ['node', 'nextjs']), /stack "node" excludes "nextjs"/);
+});
+
+test('stackFolders on another stack fails', () => {
+  assert.throws(() => checkStacks(cat, ['node', 'nextjs'], { node: 'x' }), /only nextjs may have a folder, not "node"/);
+});
+
+test('stackFolders on a stack that is not chosen fails', () => {
+  assert.throws(() => checkStacks(cat, ['node'], { nextjs: 'apps/r' }), /"nextjs" is not a chosen stack/);
+});
+
+test('a bad folder path fails', () => {
+  for (const folder of ['./apps/r', 'apps/r/', '/abs', 'a/../b', '.', 'a//b', 'apps/./x'])
+    assert.throws(() => checkStacks(cat, ['node', 'nextjs'], { nextjs: folder }), /must be a path inside the repo/);
+});
+
+test('a folder app needs a js stack at the root', () => {
+  assert.throws(() => checkStacks(cat, ['python', 'nextjs'], { nextjs: 'apps/r' }), /a folder app needs node at the root/);
+});
+
+test('electron with a folder app fails', () => {
+  assert.throws(() => checkStacks(cat, ['node', 'nextjs', 'electron'], { nextjs: 'apps/r' }), /electron cannot be used with a folder app/);
 });
 
 test('applies', () => {
@@ -101,4 +134,38 @@ test('combine', () => {
   assert.throws(() => combine([{ scripts: { t: { command: 'tsc' } } }, { scripts: { t: { command: 'pyright' } } }]), /script "t" differs/);
   assert.throws(() => combine([{ checks: [{ name: 'c', command: 'a' }] }, { checks: [{ name: 'c', command: 'b' }] }]), /check "c" differs/);
   assert.deepEqual(combine([{ checks: [{ name: 'c' }] }, { checks: [{ name: 'c' }, { name: 'd' }] }]).checks, [{ name: 'c' }, { name: 'd' }]);
+});
+
+const real = JSON.parse(readFileSync(new URL('../modules.json', import.meta.url), 'utf8'));
+
+test('a root module in the folder brings only its nextjs layer', () => {
+  const r = effective(real.modules.core, 'nextjs', real, { nextjs: ['app'] }, { onlyStack: true });
+  assert.deepEqual(r.audit, ['.claude/rules/harness/structure-nextjs.md']);
+  assert.equal(r.checks, undefined);
+  assert.equal(r.scripts, undefined);
+});
+
+test('chooseModules in a folder detects next-docs from the folder', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'harness-folder-'));
+  mkdirSync(join(dir, 'apps/reports/node_modules/next/dist/docs'), { recursive: true });
+  const has = (name) => existsSync(join(dir, 'apps/reports', name));
+  const { modules } = chooseModules({ catalog: real, answers: { modules: ['oxlint'] }, stackIds: ['nextjs'],
+    srcDirs: { nextjs: ['app'] }, pkg: {}, has, folder: 'apps/reports' });
+  assert.ok(modules.some(([id]) => id === 'next-docs'));
+});
+
+test('dupes at the root covers the folder dirs', () => {
+  const { modules } = chooseModules({ catalog: real, answers: { modules: ['dupes', 'oxlint'] }, stackIds: ['node'],
+    srcDirs: { node: ['src'] }, pkg: {}, extraDirs: ['apps/reports/app'] });
+  const dupes = modules.find(([id]) => id === 'dupes')[1];
+  assert.match(dupes.scripts.dupes.command, /apps\/reports\/app/);
+});
+
+test('prettier is not a folder module', () => {
+  const { modules } = chooseModules({ catalog: real, answers: { modules: ['prettier', 'oxlint'] }, stackIds: ['nextjs'],
+    srcDirs: { nextjs: ['app'] }, pkg: {}, has: () => false, folder: 'apps/reports' });
+  const prettier = modules.find(([id]) => id === 'prettier')[1];
+  assert.equal(prettier.scripts, undefined);
+  assert.equal(prettier.checks, undefined);
+  assert.equal(prettier.devDependencies, undefined);
 });

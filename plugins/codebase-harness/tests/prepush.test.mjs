@@ -6,7 +6,7 @@ import { createServer } from 'node:net';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { apply, cleanEnv, makeProject } from './helpers.mjs';
+import { ALL_FOLDER, FOLDER_PKG, apply, cleanEnv, makeProject } from './helpers.mjs';
 
 const OLD_HOOK = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'old-pre-push'), 'utf8');
 const REFS = 'refs/heads/main aaaa refs/heads/main bbbb';
@@ -227,4 +227,18 @@ test('playwright fails when an end-to-end port stays busy past the limit', async
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /still busy after 2s/);
   assert.equal(r.verify, false);
+});
+
+test('the root e2e step runs the folder app', () => {
+  const dir = makeProject({
+    'package.json': '{"name":"smoke","private":true,"type":"module"}',
+    'pyproject.toml': '[project]\nname = "smoke"\nversion = "0.0.1"\n',
+    'apps/reports/package.json': FOLDER_PKG,
+  });
+  const r = apply(dir, { stacks: ['node', 'python', 'nextjs'], stackFolders: { nextjs: 'apps/reports' }, modules: [...ALL_FOLDER, 'playwright'] });
+  assert.equal(r.status, 0, r.stderr);
+  const step = readFileSync(join(dir, '.githooks/pre-push.d/playwright'), 'utf8');
+  assert.ok(step.includes('npm --prefix apps/reports run -s verify'));
+  assert.ok(step.includes('apps/reports/playwright.config.mjs 2>/dev/null'));
+  assert.ok(step.includes('.claude/harness.json'));
 });

@@ -40,6 +40,12 @@ if [ -n "$port" ]; then
   fi
 fi
 
+# A stack in a folder has its own dev server port (`stackPorts` in .claude/harness.json); PORT overrides only the root port.
+jq -r '(.stackFolders // {}) as $f | (.stackPorts // {}) | to_entries[] | "\(.key) \($f[.key] // ".") \(.value)"' .claude/harness.json 2>/dev/null | while read -r stack folder stackport; do
+  if nc -z localhost "$stackport" >/dev/null 2>&1; then state=running; else state="not running"; fi
+  echo "- $stack dev server ($folder): port $stackport, $state."
+done
+
 # In `user` scope the harness skills live in ~/.claude/skills: name the ones this machine lacks.
 if [ "$(jq -r '.skillsScope // empty' .claude/harness.json 2>/dev/null)" = user ]; then
   missing=$(jq -r '.skills[]?' .claude/harness.json | while read -r skill; do [ -d "$HOME/.claude/skills/$skill" ] || echo "$skill"; done | paste -sd, - | sed 's/,/, /g')
