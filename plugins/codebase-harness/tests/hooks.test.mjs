@@ -321,3 +321,34 @@ test('hooks.json registers each hook through run.sh, and every name it passes is
   assert.deepEqual(names.sort(), ['check-all', 'context-size', 'format-lint-file', 'guard', 'session-start']);
   for (const name of names) assert.ok(existsSync(join(root, 'hooks', `${name}.sh`)) || existsSync(join(root, 'modules/shared/core/all/.claude/hooks', `${name}.sh`)), name);
 });
+
+test('the root lint file check skips a folder file', () => {
+  const dir = project({
+    checks: [],
+    fileChecks: [
+      { name: 'lint', command: 'echo root >> ran.log; true', extensions: ['ts', 'tsx'], blocking: true, exclude: ['apps/reports/'] },
+      { name: 'lint-nextjs', command: 'echo folder >> ran.log; true', extensions: ['ts', 'tsx'], blocking: true, paths: ['apps/reports/'] },
+    ],
+  });
+  const edit = (name) => {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), 'x\n');
+    writeFileSync(join(dir, 'ran.log'), '');
+    const r = run(dir, 'format-lint-file.sh', [], JSON.stringify({ tool_input: { file_path: join(dir, name) } }));
+    assert.equal(r.status, 0, r.stderr);
+    return readFileSync(join(dir, 'ran.log'), 'utf8').trim();
+  };
+  assert.equal(edit('apps/reports/app/page.tsx'), 'folder');
+  assert.equal(edit('src/a.ts'), 'root');
+});
+
+test('session start reports the folder port', () => {
+  const dir = project({ checks: [], fileChecks: [], port: 3000, stackFolders: { nextjs: 'apps/reports' }, stackPorts: { nextjs: 4123 } });
+  const r = run(dir, 'session-start.sh', []);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /nextjs dev server \(apps\/reports\): port 4123, not running/);
+  assert.match(r.stdout, /port 3000/);
+  const over = run(dir, 'session-start.sh', [], '', { PORT: '3999' });
+  assert.match(over.stdout, /port 3999/);
+  assert.match(over.stdout, /port 4123/);
+});

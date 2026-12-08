@@ -10,6 +10,8 @@ The harness rules are for new code; code written before the harness stays as it 
 
 **Template:** `$HARNESS_TEMPLATE` if set, else this plugin's folder: two folders up from this skill's base directory. `<template>/modules.json` gives each module's `audit`: the rule files and skill folders, at their paths in the project, it checks code against. When `.claude/harness.json` has `"skillsScope": "user"`, a `.claude/skills/<skill>` path is read from `~/.claude/skills/<skill>`. Each path is one **area** (such as `structure.md`); in `.claude/rules/harness/libraries.md` each job section is an area of its own (the `title`s in `<template>/modules/shared/libraries/sections.json`, such as "Forms"), and its other sections are read as context.
 
+**A folder app** (`stackFolders` in `.claude/harness.json`, such as `{"nextjs": "apps/reports"}`): the folder stack's rule files are at `.claude/rules/harness/<stack>/<name>.md`, not at the `.claude/rules/harness/<name>.md` the catalog names (its `structure-nextjs.md` is `.claude/rules/harness/nextjs/structure-nextjs.md`), and its libraries sections are in `.claude/rules/harness/<stack>/libraries.md`. Read the folder stack's `audit` paths there, and check the code in the folder (its `srcDirs` already have it in front), not the root's. The root stacks' paths stay where they are.
+
 ## Questions
 
 Ask as `../../references/questions.md` (from this skill's base directory) says. Here each question names its area (shortened to fit the header) and each option its finding number and folder.

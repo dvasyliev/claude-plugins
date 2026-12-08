@@ -24,6 +24,9 @@ export const ALL_NEXT = COMMON.map((m) => (m === 'LINTER' ? 'eslint' : m));
 const NODE_ONLY = ['tailwind', 'playwright', 'next-docs', 'page-speed'];
 export const ALL_NODE_ELECTRON = [...ALL_REACT.filter((m) => !NODE_ONLY.includes(m)), 'electron-vitest'];
 export const ALL_NEXT_ELECTRON = [...ALL_NEXT, 'electron-vitest'];
+// A Next.js app in apps/reports beside Node and Python at the root (ruff: the one Python linter).
+export const FOLDER_PKG = '{"name":"reports","private":true,"scripts":{"dev":"next dev","build":"next build"},"dependencies":{"next":"16.0.0","react":"19.2.0","react-dom":"19.2.0"}}';
+export const ALL_FOLDER = ['oxlint', 'tsc', 'vitest', 'knip', 'react-practices', 'page-speed', 'libraries', 'ruff'];
 
 // The environment for child processes: without GIT_* variables (GIT_INDEX_FILE, GIT_DIR ...) that a
 // running git hook sets, so the commands here never touch the repository that runs the tests.

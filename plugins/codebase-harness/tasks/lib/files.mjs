@@ -8,18 +8,26 @@ import { merge3 } from "./json-merge.mjs";
 
 // Files: modules/<group>/<module>/all/, <language>/ and <stack>/ for each stack the module applies to, each written at
 // the same path in the project (an add-on stack reads only its own <stack>/); a later folder replaces the same path. Two stacks, or two modules, give one path only with the same text.
-export function moduleFiles(root, catalog, modules, stacksOf) {
+// For the stack placed in a folder (place.stackId, place.folder), <stack>-folder/ comes last: files only the folder app needs, or its own version of a root file.
+export function moduleFiles(root, catalog, modules, stacksOf, place = { folder: "", stackId: null }) {
   const files = {};
   const owner = {};
   for (const [id, m] of modules) {
     const from = {};
     for (const stackId of stacksOf[id]) {
       const mine = {};
-      for (const dir of catalog.stacks[stackId].addon ? [stackId] : ["all", catalog.stacks[stackId].language, stackId]) {
+      // A whole-repo module (`root: true`) in the folder brings only the rules of its <stack>/ files (a root file such as
+      // prettier's .prettierignore is not the folder's) and every file of its <stack>-folder/ layer (core's .npmrc: npm
+      // reads the one next to the app's package.json); an add-on stack brings its <stack>/ files.
+      const wholeRepo = place.folder && catalog.modules?.[id]?.root;
+      const layers = wholeRepo || catalog.stacks[stackId].addon ? [stackId] : ["all", catalog.stacks[stackId].language, stackId];
+      if (place.folder && place.stackId === stackId) layers.push(`${stackId}-folder`);
+      for (const dir of layers) {
         const base = join(root, "modules", m.group, id, dir);
         if (!existsSync(base)) continue;
         for (const d of readdirSync(base, { recursive: true, withFileTypes: true })) {
-          if (d.isFile() && d.name !== ".DS_Store") mine[relative(base, join(d.parentPath, d.name))] = join(d.parentPath, d.name);
+          const path = relative(base, join(d.parentPath, d.name));
+          if (d.isFile() && d.name !== ".DS_Store" && (!wholeRepo || dir.endsWith("-folder") || path.startsWith(".claude/rules/"))) mine[path] = join(d.parentPath, d.name);
         }
       }
       for (const [path, source] of Object.entries(mine)) {
@@ -77,7 +85,8 @@ const parseAll = (texts) => {
 // Each file keeps the project's edits: `base` holds what the harness wrote last,
 // and the harness changes since then are merged into the project's version, as git merges branches.
 // `render(path)` gives the text of a file with no source file.
-export function writeFiles(files, base, previousPaths, render, notes) {
+// `transform(path, text)` changes a module file's text before it is merged and kept as the base (the folder place's generated lines).
+export function writeFiles(files, base, previousPaths, render, notes, transform = (_path, text) => text) {
   const tmp = mkdtempSync(join(tmpdir(), "harness-"));
   // The same config under another extension (eslint.config.js for eslint.config.mjs, .prettierrc for .prettierrc.json):
   // its tool reads only one. A script under another extension (a project's check-all.py next to check-all.sh) is another file.
@@ -88,7 +97,7 @@ export function writeFiles(files, base, previousPaths, render, notes) {
       ? readdirSync(dirname(path)).find((f) => f !== basename(path) && stem(f) === stem(basename(path)) && configFormat(f))
       : undefined;
   for (const [path, source] of Object.entries(files)) {
-    const next = source ? readFileSync(source, "utf8") : render(path);
+    const next = source ? transform(path, readFileSync(source, "utf8")) : render(path);
     const other = sibling(path) && join(dirname(path), sibling(path));
     if (other && !existsSync(path)) {
       // The project has this file under another name: leave it for the skill to merge and rename.

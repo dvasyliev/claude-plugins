@@ -6,7 +6,7 @@ import { execSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
-import { devPort, loadAnswers, packageManager, sourceDirs } from "./lib/answers.mjs";
+import { checkFolders, devPort, loadAnswers, packageManager, sourceDirs } from "./lib/answers.mjs";
 import { chooseModules } from "./lib/choose.mjs";
 import { dependabotConfig } from "./lib/dependabot.mjs";
 import { editorSettings } from "./lib/editor.mjs";
@@ -17,6 +17,7 @@ import { installPackages, installPython, runInstalls } from "./lib/install.mjs";
 import { merge, unmerge } from "./lib/json-merge.mjs";
 import { attempt, fail, readJson, write, writeJson } from "./lib/io.mjs";
 import { fillLibraryAnswers, librariesRule } from "./lib/libraries.mjs";
+import { addDevPort, addPlaceFiles, choosePlace, folderIgnore, placeChecks, placeTransform, skipFolder, unionModules } from "./lib/places.mjs";
 import { pluginPlan } from "./lib/plugins.mjs";
 import { withReleaseAge } from "./lib/python.mjs";
 import { auditedSkills, chosenSkills, ownedSkills, skillCommand, skillDir, userScope } from "./lib/skills.mjs";
@@ -30,10 +31,15 @@ const catalog = readJson(join(root, "modules.json"));
 const answers = loadAnswers(catalog, old, passed);
 const { version } = readJson(join(root, ".claude-plugin", "plugin.json"));
 const stackIds = answers.stacks ?? [];
-attempt(() => checkStacks(catalog, stackIds));
+attempt(() => checkStacks(catalog, stackIds, answers.stackFolders));
+checkFolders(answers.stackFolders);
 // package.json is needed only on a `js` stack.
 const isJs = (stackId) => catalog.stacks[stackId].language === "js";
-const hasJs = stackIds.some(isJs);
+// A stack in a folder is a second place: it gets its own modules, files, scripts and checks (see lib/places.mjs); the root place
+// holds the other stacks.
+const [folderStack, folder] = Object.entries(answers.stackFolders)[0] ?? [];
+const rootIds = stackIds.filter((id) => id !== folderStack);
+const hasJs = rootIds.some(isJs);
 // Checked before anything is written, so a failed run leaves the folder as it was.
 if (stackIds.some((id) => catalog.stacks[id].language === "python") && !existsSync("pyproject.toml"))
   fail("pyproject.toml is missing; run this in the project folder");
@@ -47,45 +53,72 @@ if (stackIds.includes("node") && !existsSync("package.json")) {
 }
 if (hasJs && !existsSync("package.json")) fail("no package.json here; run this in the project folder");
 const pkg = readJson("package.json", {});
-const srcDirs = sourceDirs(catalog, stackIds, old, passed);
+const srcDirs = sourceDirs(catalog, stackIds, old, passed, answers.stackFolders);
 const { port, devPort: scriptPort } = devPort(pkg, hasJs);
 const skip = new Set(answers.skipChecks);
 const noInstall = Boolean(process.env.HARNESS_NO_INSTALL);
 const pm = packageManager(pkg);
 
-const { modules, stacksOf, perStack, wanted } = chooseModules({ catalog, answers, stackIds, srcDirs, pkg });
+const rootPlace = chooseModules({ catalog, answers, stackIds: rootIds, srcDirs, pkg, extraDirs: folder ? srcDirs[folderStack] : [] });
+const { stacksOf, perStack, wanted } = rootPlace;
+const place = folder && choosePlace({ catalog, answers, stackId: folderStack, folder, srcDirs });
+const folderModules = place ? place.modules : [];
+const modules = unionModules(catalog, rootPlace.modules, folderModules);
+const entries = [...rootPlace.modules, ...folderModules];
+if (place && rootPlace.modules.some(([id]) => id === "playwright") && folderModules.some(([id]) => id === "playwright"))
+  fail(`playwright in both the root and ${folder} is not supported`);
+const folderPort = place ? devPort(place.pkg, true, basename(folder)) : {};
 const onLanguage = (language) => perStack.filter(([stackId]) => catalog.stacks[stackId].language === language).map(([, result]) => result);
-const collect = (key) => modules.flatMap(([, m]) => m[key] ?? []);
+const collectIn = (list, key) => list.flatMap(([, m]) => m[key] ?? []);
+const collect = (key) => collectIn(rootPlace.modules, key);
+const collectAll = (key) => collectIn(entries, key);
 
 const notes = [];
-const files = moduleFiles(root, catalog, modules, stacksOf);
+const files = moduleFiles(root, catalog, rootPlace.modules, stacksOf);
+if (place) addPlaceFiles(files, root, catalog, place);
 // Two files have no source file: the libraries rule comes from the `libraries` answers, and the Dependabot config from the
 // stacks (one file can name only package managers the project has, which per-language files cannot do for JS + Python).
 if (wanted.has("libraries")) {
   files[".claude/rules/harness/libraries.md"] = null;
-  fillLibraryAnswers(root, catalog, stackIds, wanted, answers, notes);
+  fillLibraryAnswers(root, catalog, rootIds, wanted, answers, notes);
+}
+if (place?.wanted.has("libraries")) {
+  files[`.claude/rules/harness/${folderStack}/libraries.md`] = null;
+  fillLibraryAnswers(root, catalog, [folderStack], place.wanted, answers, notes);
 }
 if (wanted.has("dependency-updates")) files[".github/dependabot.yml"] = null;
 // An install or skill with `when` comes only when one of its `files` exists or the named `libraries` answer names its value
 // (an answer may be a library the user typed, such as "shadcn/ui").
+// In the folder place the files are the folder's.
 const named = (section, name) => String(answers.libraries[section] ?? "").toLowerCase().includes(name);
-const matches = (when) => (when.files ?? []).some((path) => existsSync(path)) || Object.entries(when.libraries ?? {}).some(([section, name]) => named(section, name));
+const matchesIn = (has) => (when) => (when.files ?? []).some((path) => has(path)) || Object.entries(when.libraries ?? {}).some(([section, name]) => named(section, name));
+const matches = matchesIn((path) => existsSync(path));
+const folderMatches = place ? matchesIn(place.has) : () => false;
+const keep = (list, ok) => list.filter((e) => !e.when || ok(e.when));
 // Other authors' skills go into the project (`project` scope) or once per machine into ~/.claude/skills (`user`).
 const scope = answers.skillsScope;
 const home = homedir();
 // A skill not installed yet installs only when no skills.sh audit fails it.
-const chosen = chosenSkills(collect("skills"), matches, answers.skipSkills);
+const chosen = chosenSkills([...keep(collect("skills"), matches), ...keep(collectIn(folderModules, "skills"), folderMatches)], () => true, answers.skipSkills);
 const skills = noInstall ? chosen : await auditedSkills(chosen, { installed: (e) => existsSync(skillDir(e.skill, scope, home)), notes });
 // Plugins: installed once for the user, enabled in the project.
 const userPlugins = readJson(join(home, ".claude/plugins/installed_plugins.json"), { plugins: {} }).plugins;
 const installedPlugins = new Set(Object.keys(userPlugins).filter((id) => userPlugins[id].some((p) => p.scope === "user")));
-const plugins = pluginPlan([...new Set(collect("plugins"))], answers.pluginIds, installedPlugins);
+const plugins = pluginPlan([...new Set(collectAll("plugins"))], answers.pluginIds, installedPlugins);
 const installs = [
   ...collect("install").filter(({ when }) => !when || matches(when)),
   ...plugins.commands.map((command) => ({ command })),
   ...skills.map((e) => ({ command: skillCommand(e, scope), creates: [skillDir(e.skill, scope, home)] })),
 ];
-const paths = [...new Set([...Object.keys(files), ...installs.flatMap((i) => i.creates ?? []).filter((path) => !isAbsolute(path))])];
+// The folder place's installs run in the folder: what they create is listed with the folder in front.
+const folderInstalls = keep(collectIn(folderModules, "install"), folderMatches);
+const paths = [
+  ...new Set([
+    ...Object.keys(files),
+    ...installs.flatMap((i) => i.creates ?? []).filter((path) => !isAbsolute(path)),
+    ...folderInstalls.flatMap((i) => i.creates ?? []).map((path) => join(folder, path)),
+  ]),
+];
 // In `user` scope a project copy of a chosen skill stays until setup asks: the personal copy wins over it.
 const projectCopies = scope === "user" ? skills.map((e) => `.claude/skills/${e.skill}`).filter((path) => existsSync(path)) : [];
 
@@ -148,7 +181,11 @@ for (const path of projectCopies) notes.push(`${path}: the copy in ~/.claude/ski
 if (scope === "user") userScope({ skills: skills.map((e) => e.skill), known: old.skillsScope === "user" ? (old.skills ?? []) : [], home, notes });
 else if (old.skillsScope === "user" && ownedSkills(home).length)
   notes.push(`machine skills the harness owns: ${ownedSkills(home).join(", ")}; setup offers to remove them`);
-writeFiles(files, base, previous.paths, (path) => (path === ".github/dependabot.yml" ? dependabotConfig(catalog, stackIds) : librariesRule(root, catalog, stackIds, wanted, answers, notes)), notes);
+const renderFile = (path) =>
+  path === ".github/dependabot.yml" ? dependabotConfig(catalog, rootIds, folder ? [folder] : [])
+  : place && path === `.claude/rules/harness/${folderStack}/libraries.md` ? librariesRule(root, catalog, [folderStack], place.wanted, answers, notes, folder)
+  : librariesRule(root, catalog, rootIds, wanted, answers, notes);
+writeFiles(files, base, previous.paths, renderFile, notes, placeTransform(folder, folderStack));
 
 // Scripts: one a module brings on a `js` stack goes into its package's package.json (the root's, or an add-on stack's
 // workspace's) and runs through the package manager; the rest (on `python` only) run their `command` as written, its
@@ -162,17 +199,19 @@ const commandsOf = (pkgScripts = {}) => Object.fromEntries(Object.entries(pkgScr
 for (const dir of workspaces) if (ensureWorkspacePackage(dir, pkg)) notes.push(`created ${dir}/package.json`);
 // package.json scripts (and the workspaces), .claude/settings.json, .mcp.json servers and the editor settings: the modules'
 // keys are set, the project's own are kept. A project with no package.json and no `js` stack gets none.
-const editor = modules.find(([id]) => id === "editor")?.[1];
+const editor = rootPlace.modules.find(([id]) => id === "editor")?.[1];
+const folderScripts = place ? scriptsByPackage(catalog, place.perStack)["."] : {};
 const merged = {
   ...((hasJs || existsSync("package.json")) && {
     "package.json": { scripts: commandsOf(byPackage["."]), ...(workspaces.length && { workspaces }) },
   }),
   ...Object.fromEntries(workspaces.map((dir) => [`${dir}/package.json`, { scripts: commandsOf(byPackage[dir]) }])),
+  ...(place && { [`${folder}/package.json`]: { scripts: commandsOf(folderScripts) } }),
   ".claude/settings.json": merge(
-    modules.reduce((settings, [, m]) => merge(settings, m.settings ?? {}), {}),
+    entries.reduce((settings, [, m]) => merge(settings, m.settings ?? {}), {}),
     { ...(Object.keys(plugins.enabled).length && { enabledPlugins: plugins.enabled }), ...(skills.length && { skillOverrides: Object.fromEntries(skills.map((e) => [e.skill, "on"])) }) },
   ),
-  ".mcp.json": { mcpServers: Object.assign({}, ...modules.map(([, m]) => m.mcpServers ?? {})) },
+  ".mcp.json": { mcpServers: Object.assign({}, ...entries.map(([, m]) => m.mcpServers ?? {})) },
   ...(editor && { ".vscode/settings.json": editorSettings(editor.editor, answers.editor) }),
 };
 // A file the previous run merged into and this one does not (an add-on stack's workspace that went, the editor module) is
@@ -205,20 +244,23 @@ if (port && !scriptPort) {
   notes.push(`package.json: the dev script now serves on port ${port}: ${json.scripts.dev}`);
 }
 
+if (folderPort.port && !folderPort.devPort) addDevPort(folder, folderPort.port, notes);
+
 // .mcp.json: a server an install added goes with its module too; with no servers left, the file goes.
-const mcpNames = [...collect("mcp"), ...Object.keys(merged[".mcp.json"].mcpServers)];
+const mcpNames = [...collectAll("mcp"), ...Object.keys(merged[".mcp.json"].mcpServers)];
 const mcp = { mcpServers: {}, ...readJson(".mcp.json", {}) };
 for (const name of previous.mcp) if (!mcpNames.includes(name)) delete mcp.mcpServers[name];
 if (Object.keys(mcp.mcpServers).length) writeJson(".mcp.json", mcp);
 else rmSync(".mcp.json", { force: true });
 
-const ignoresAdded = updateGitignore([...new Set(collect("gitignore"))], previous.gitignore);
+const ignoresAdded = updateGitignore([...new Set([...collect("gitignore"), ...collectIn(folderModules, "gitignore").map((line) => folderIgnore(line, folder))])], previous.gitignore);
 
 // .claude/harness.json: what the hooks read, and what this run wrote.
 // The hooks run `command` as written: a package.json script through the project's package manager, else the script's own command
 // (a file check gets the file as its last argument).
-const checks = checksWithCommands(catalog, perStack, "checks", pm, direct, skip);
-const fileChecks = checksWithCommands(catalog, perStack, "fileChecks", pm, direct, skip);
+const checks = [...checksWithCommands(catalog, perStack, "checks", pm, direct, skip), ...(place ? placeChecks(place, "checks", skip) : [])];
+const folderFileChecks = place ? placeChecks(place, "fileChecks", skip) : [];
+const fileChecks = [...skipFolder(checksWithCommands(catalog, perStack, "fileChecks", pm, direct, skip), folderFileChecks, folder), ...folderFileChecks];
 // Reports are commands for audits; the hooks do not run them. The key is there only when a module brings one.
 const reports = collect("reports");
 writeHarnessJson({
@@ -241,6 +283,7 @@ writeHarnessJson({
   // Which parts of the editor settings the editor module writes: "nest" (config files grouped) and "hide" (caches hidden).
   ...(editor && { editor: answers.editor }),
   port,
+  ...(place && { stackFolders: answers.stackFolders, ...(folderPort.port && { stackPorts: { [folderStack]: folderPort.port } }) }),
   checks,
   fileChecks,
   ...(reports.length && { reports }),
@@ -262,9 +305,11 @@ write(
     paths,
     port,
     pm,
+    ...(place && { stackFolders: answers.stackFolders, stackPorts: { [folderStack]: folderPort.port } }),
     commands: [
       ...Object.entries(scripts).map(([name, s]) => (inPackage.has(name) ? `${pm} run ${name}`.padEnd(24) : `${direct(name)}  `) + `# ${s.description}`),
       ...workspaces.flatMap((dir) => Object.entries(byPackage[dir] ?? {}).map(([name, s]) => `${pm} run -w ${dir} ${name}  `.padEnd(24) + `# ${s.description}`)),
+      ...Object.entries(folderScripts).map(([name, s]) => `npm --prefix ${folder} run ${name}  `.padEnd(24) + `# ${s.description}`),
     ],
   }),
 );
@@ -301,15 +346,21 @@ if (stackIds.some((id) => catalog.stacks[id].language === "python")) {
 }
 
 console.log(`harness ${version}: ${modules.map(([id]) => id).join(", ")} on ${stackIds.join(", ")}`);
+if (place && modules.some(([id]) => id === "ci")) notes.push(`CI does not run the checks of ${folder} yet`);
 for (const note of notes) console.log(`harness: ${note}`);
 
 // Packages last, so every file above is written even when the install fails.
 // Each package's dev dependencies: the root's from the `js` stacks that are not add-ons, a workspace's from its stack.
 const devDependenciesOf = (has) => perStack.filter(([stackId]) => has(stackId)).flatMap(([, result]) => result.devDependencies ?? []);
 installPackages({ pm, pkg, devDependencies: devDependenciesOf((id) => isJs(id) && !catalog.stacks[id].addon), noInstall });
+if (place) {
+  const devDependencies = place.perStack.flatMap(([, result]) => result.devDependencies ?? []);
+  installPackages({ pm: "npm", pkg: readJson(`${folder}/package.json`), devDependencies, noInstall, prefix: folder });
+}
 for (const id of addons) {
   const dir = catalog.stacks[id].package;
   installPackages({ pm, pkg: readJson(`${dir}/package.json`), devDependencies: devDependenciesOf((stackId) => stackId === id), noInstall, workspace: dir });
 }
 installPython({ stackIds, catalog, pyDevDependencies: onLanguage("python").flatMap((m) => m.devDependencies ?? []), noInstall });
 runInstalls(installs, noInstall);
+runInstalls(folderInstalls, noInstall, folder);

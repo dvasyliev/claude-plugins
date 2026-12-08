@@ -14,6 +14,10 @@ A project can have several stacks. Setup offers the ones it detects, and you get
 | `python` | Python, with uv | Ruff | basedpyright, vulture, deptry, pytest |
 | `electron` | Electron desktop app in `desktop/`, beside `react`, `nextjs` or `node` (setup adds `node` when none is chosen); npm only | oxlint (its own) | electron-vite, electron-builder, `tsc -b`, oxlint, Vitest |
 
+### A Next.js app in a folder
+
+`nextjs` can also live in a folder (`apps/web`) of a `node` or `python` project, which then keeps its own root. Setup asks when it finds a `package.json` with `next` in a folder, and keeps the answer as `stackFolders` in `.claude/harness.json`. The folder gets the Next.js modules' files, scripts, dev dependencies and checks (`<check>-nextjs`, run in the folder), and its rules go to `.claude/rules/harness/nextjs/`, applying to files under the folder; the app's own code and scripts stay. The root checks leave the folder out, and modules for the whole repository (formatting, commits, security, releases) stay at the root. It does not work with `electron` or pnpm, and CI does not run the folder's checks yet.
+
 ## Modules
 
 Each module is one tool or one set of rules. Modules are grouped by the stacks they are for, and setup asks about one group at a time, only for the groups your stacks use. In the tables:

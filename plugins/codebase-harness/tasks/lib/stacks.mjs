@@ -7,12 +7,23 @@ const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
 // What a module brings to a stack; an add-on stack gets these only from the module's `by.<stack>`.
 export const BROUGHT = ["scripts", "checks", "fileChecks", "reports", "settings", "mcpServers", "gitignore", "editor", "devDependencies", "install", "skills", "plugins", "mcp", "audit"];
 
-export function checkStacks(catalog, stackIds) {
+// `stackFolders` puts a stack (only nextjs) in a folder; two stacks exclude each other only in the same place.
+export function checkStacks(catalog, stackIds, stackFolders = {}) {
   if (!stackIds.length) throw new Error("no stack chosen");
   for (const id of stackIds) if (!catalog.stacks?.[id]) throw new Error(`unknown stack "${id}"`);
+  for (const [id, folder] of Object.entries(stackFolders)) {
+    if (id !== "nextjs") throw new Error(`stackFolders: only nextjs may have a folder, not "${id}"`);
+    if (!stackIds.includes(id)) throw new Error(`stackFolders: "${id}" is not a chosen stack`);
+    if (typeof folder !== "string" || !folder || folder.startsWith("./") || folder.startsWith("/") || folder.endsWith("/") || folder.split("/").some((part) => !part || part === "." || part === ".."))
+      throw new Error(`stackFolders: "${folder}" must be a path inside the repo, without "./" or a trailing "/"`);
+    if (stackIds.includes("electron")) throw new Error("electron cannot be used with a folder app");
+    // The root tools (format, hooks, the package audit) cover the folder only with a root package.json to run them.
+    if (!stackIds.some((other) => !(other in stackFolders) && catalog.stacks[other].language === "js")) throw new Error("a folder app needs node at the root");
+  }
   for (const a of stackIds)
     for (const b of stackIds)
-      if (catalog.stacks[a].excludes?.includes(b)) throw new Error(`stack "${a}" excludes "${b}"`);
+      if (catalog.stacks[a].excludes?.includes(b) && (stackFolders[a] ?? "") === (stackFolders[b] ?? ""))
+        throw new Error(`stack "${a}" excludes "${b}"`);
   for (const id of stackIds) {
     const { addon, language } = catalog.stacks[id];
     if (addon && !stackIds.some((other) => !catalog.stacks[other].addon && catalog.stacks[other].language === language))
@@ -76,11 +87,16 @@ const substitute = (node, dirs) => {
 
 const joinDirs = (list) => [...new Set(list)].join(" ") || ".";
 
-export function effective(module, stackId, catalog, srcDirs) {
-  const { by, stacks, detect, ...own } = module;
-  const { addon, language } = catalog.stacks[stackId];
+// `onlyStack` treats the stack as an add-on: only its `by.<stack>` fields, none of the module's own (a whole-repo module in a folder).
+// `extraDirs` join the `{srcDirs}` list of the module's own fields (a whole-repo module at the root covers a folder's dirs).
+export function effective(module, stackId, catalog, srcDirs, { onlyStack = false, extraDirs = [] } = {}) {
+  const { by, stacks, detect, root, ...own } = module;
+  const { language } = catalog.stacks[stackId];
+  const addon = catalog.stacks[stackId].addon || onlyStack;
   if (addon) for (const key of BROUGHT) delete own[key];
-  const all = joinDirs(Object.values(srcDirs).flat());
+  // A stack with no folders covers the whole root, the folder included, so extra folders add nothing then.
+  const listed = Object.values(srcDirs).flat();
+  const all = joinDirs([...listed, ...(listed.length ? extraDirs : [])]);
   const mine = joinDirs(srcDirs[stackId] ?? []);
   let out = substitute(own, all);
   for (const layer of addon ? [by?.[stackId]] : [by?.[language], by?.[stackId]]) {
