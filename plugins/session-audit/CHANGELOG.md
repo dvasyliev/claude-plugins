@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.0 (2026-12-08)
+
+### Features
+
+- --agents mode with period comparison (37b7f9b)
+- agent metrics per type from transcripts (86beb87)
+- keep each run's report and first prompt (6ca02e0)
+
+### Fixes
+
+- stricter verdicts, local window dates, flag checks (506aeb4)
+
+### Other
+
+- agents mode in the review skill (7e2a431)
+
 ## 1.0.0 (2026-12-07)
 
 ### Features
