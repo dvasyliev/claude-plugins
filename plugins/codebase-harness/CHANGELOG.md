@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.8.0 (2026-12-08)
+
+### Features
+
+- sqlite module for Node, Next.js and Python (ed20fde)
+
+### Fixes
+
+- commit with explicit paths so another agent's staged files stay out (7bd0bbc)
+
+### Other
+
+- pass skills.sh audits in apply runs (383d0e7)
+
 ## 3.7.0 (2026-12-07)
 
 ### Features
