@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.9.0 (2026-12-08)
+
+### Features
+
+- set up a Next.js app in a folder beside root stacks (8ff768e)
+
 ## 3.8.0 (2026-12-08)
 
 ### Features
