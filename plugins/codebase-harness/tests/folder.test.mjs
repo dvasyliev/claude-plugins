@@ -1,7 +1,7 @@
 // apply.mjs with a stack in a folder: node + python at the root, Next.js in apps/reports.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { ALL_FOLDER, FOLDER_PKG, NEXT_PKG, NODE_PKG, apply, makeProject, snapshot } from './helpers.mjs';
@@ -244,4 +244,12 @@ test('root node rules point to the folder app only when there is one', () => {
   run(dir, answers('apps/reports', { modules: [...ALL_FOLDER, 'security'] }));
   for (const rule of rules) assert.equal(read(dir, `.claude/rules/harness/${rule}`).split('Next.js app in a folder').length - 1, 1, rule);
   run(dir, {});
+});
+
+test('the folder app git hooks are executable', () => {
+  const dir = project();
+  run(dir, answers('apps/reports', { modules: [...ALL_FOLDER, 'playwright'] }));
+  const verify = join(dir, 'apps/reports/.githooks/verify.sh');
+  assert.ok(existsSync(verify));
+  assert.ok(statSync(verify).mode & 0o100);
 });

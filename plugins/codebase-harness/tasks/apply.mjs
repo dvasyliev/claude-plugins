@@ -318,7 +318,7 @@ write(
 // .githooks/ (when a module brings git hooks) even before the next install; without them, git goes back to the
 // project's own hooks. A project whose git hooks live elsewhere (husky) keeps them there.
 for (const path of Object.keys(files)) {
-  if (/^(\.claude\/hooks|\.githooks)\//.test(path) && existsSync(path)) chmodSync(path, 0o755);
+  if (/(^|\/)(\.claude\/hooks|\.githooks)\//.test(path) && existsSync(path)) chmodSync(path, 0o755);
 }
 try {
   const hooksPath = execSync("git config core.hooksPath || true", { encoding: "utf8" }).trim();
@@ -351,8 +351,10 @@ for (const note of notes) console.log(`harness: ${note}`);
 
 // Packages last, so every file above is written even when the install fails.
 // Each package's dev dependencies: the root's from the `js` stacks that are not add-ons, a workspace's from its stack.
+// Prettier runs from the root, also on a folder app's files, so the folder's Prettier plugins go to the root too.
 const devDependenciesOf = (has) => perStack.filter(([stackId]) => has(stackId)).flatMap(([, result]) => result.devDependencies ?? []);
-installPackages({ pm, pkg, devDependencies: devDependenciesOf((id) => isJs(id) && !catalog.stacks[id].addon), noInstall });
+const folderPrettierPlugins = (place?.perStack ?? []).flatMap(([, result]) => result.devDependencies ?? []).filter((name) => name.startsWith("prettier-plugin-"));
+installPackages({ pm, pkg, devDependencies: [...new Set([...devDependenciesOf((id) => isJs(id) && !catalog.stacks[id].addon), ...folderPrettierPlugins])], noInstall });
 if (place) {
   const devDependencies = place.perStack.flatMap(([, result]) => result.devDependencies ?? []);
   installPackages({ pm: "npm", pkg: readJson(`${folder}/package.json`), devDependencies, noInstall, prefix: folder });
