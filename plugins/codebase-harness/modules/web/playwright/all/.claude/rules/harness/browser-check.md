@@ -4,7 +4,7 @@
 
 Drive a feature on the running dev server with the `playwright-cli` skill and confirm the `- expect:` outcomes.
 
-`@playwright/cli` is a devDependency of the project: run every command as `npx playwright-cli <command>`, where the skill writes `playwright-cli <command>`. Never install it globally, even when the skill says to.
+`@playwright/cli` is a devDependency of the project: run every command as `npx playwright-cli <command>`, where the skill writes `playwright-cli <command>`. Never install it globally, even when the skill says to. In an app that sits in a folder of the project, the package is installed in that folder, not at the root: run the commands from there (`npm --prefix <folder> exec -- playwright-cli <command>`); from the root `npx playwright-cli` finds nothing.
 
 Open a browser of your own, named after the feature (`npx playwright-cli -s=<feature> open`), and pass the same `-s` to every command; the default session is shared with every other agent and with the user. Close it when done (`npx playwright-cli -s=<feature> close`).
 
