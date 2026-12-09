@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.9.1 (2026-12-09)
+
+### Fixes
+
+- security review of the feature's own diff, browser check from a folder app (67952c4)
+- folder app git hooks and prettier plugins (0a78e24)
+- run the libraries skill beside other uncommitted files (68faadf)
+
 ## 3.9.0 (2026-12-08)
 
 ### Features
