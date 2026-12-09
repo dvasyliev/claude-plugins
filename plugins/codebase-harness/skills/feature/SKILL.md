@@ -61,6 +61,8 @@ While working, run only the feature's own spec files (`npx playwright test tests
 
 With `security`: once the feature's code is committed, invoke the `security-review` skill (built into Claude Code), which reviews the changes not yet pushed. Fix each finding it reports, or tell the user why one does not apply.
 
+It reviews every commit not yet pushed. When those hold more than this feature (the project works on `main` without pushing, or other agents commit there), first write the feature's own diff to a file in the scratchpad (`git log` of the feature's commits, then `git diff -U10 <first>~1 HEAD -- <the paths they touched>`), and pass `args` to the skill naming that file and saying to review only it. Otherwise it gets every other change too.
+
 ## Improve the harness
 
 Invoke the `codebase-harness:self-improve` skill.
