@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.9.2 (2026-12-10)
+
+### Fixes
+
+- give implementers the plan's constraints and review focus (3913078)
+
 ## 3.9.1 (2026-12-09)
 
 ### Fixes
