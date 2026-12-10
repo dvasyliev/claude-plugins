@@ -29,3 +29,5 @@ Do not ask how to carry out the plan; choose:
 ## Subagents
 
 Subagents that implement a task do not run `npm run check`; the Stop hook does. With `vitest` or `pytest`, they run only the unit tests of the files they touch (`npx vitest run <files>` or `uv run pytest <files>`). With `dupes`, they run `npm run dupes` before committing, and with `knip`, `npm run knip`: these find duplicates and unused exports across files, which a review of one task misses. With `playwright`, the subagent on the end-to-end task runs only its spec files, never `npm run verify`, which runs once after the last task.
+
+An implementer gets every requirement its reviewer will check. The skill's `task-brief` script extracts only the task's own text, so the dispatch also carries the plan's Global Constraints and every Review Focus (or similar) line that names the task. A requirement only the reviewer sees comes back as a fix round: both fix rounds of one plan were Review Focus lines its implementers never got (2026-12-10).
