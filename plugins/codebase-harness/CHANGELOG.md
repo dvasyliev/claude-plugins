@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.14.1 (2026-12-11)
+
+### Fixes
+
+- check that new CSS loaded and say how to push after a release (27bb064)
+
 ## 3.14.0 (2026-12-11)
 
 ### Features
