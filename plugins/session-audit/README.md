@@ -12,14 +12,13 @@ Ask Claude "why did this week cost so much?" or run `/session-audit:cost`. Claud
 - **Subagents:** general-purpose agents where a narrower one fits, agents on Opus, agents started for a one-call check, many agents of one type, runaway runs, sessions where subagents are most of the cost.
 - **Instructions that should be scripts:** scripts written anew in every session, the same commands over and over, rules a linter could check, browser work done by clicks.
 - **Friction:** tool errors, permission denials, slow Stop hooks, wait loops.
-- **Issues:** every mistake the agent made that you had to catch, across all sessions of the period: corrections, things you said more than once, rules from your instructions that the agent broke, mistakes it repeated itself, calls you rejected.
-- **Rework:** the same subagent task run again and its cost, first-pass review verdicts, rounds per task, by subagent type and before/after a change.
+- **Issues:** every mistake the agent made that you or a reviewer had to catch, across all sessions of the period: corrections, things you said more than once, rules from your instructions that the agent broke, mistakes it repeated itself, calls you rejected, and rework (the same subagent task run again and its cost, first-pass review verdicts, rounds per task, by subagent type).
 
-It also reviews a single run that just finished in the conversation (a skill, a subagent, a pipeline) and says what to improve in it.
+Both skills can review a single run that just finished in the conversation (say "this run" or "this session") and compare before and after a change.
 
 ## What you get
 
-You choose a group by choosing the skill: `cost`, `issues`, `rework` or `all` (the three in one report). The report comes from a fixed template. `cost`: summary, cost and shares, where tokens go, sessions, subagents, skills, cache, costliest responses and findings. `issues`: each mistake with your quoted message, the sessions and how often. `rework`: per subagent type, worst first. Every group ends with fixes in three levels, Critical, Important and Minor (each with the file to change and the expected saving or why it matters). Nothing is dropped for being small; small items go to Minor. Claude saves the report where your project keeps reports, or gives it in chat, then asks which fixes to apply. It changes nothing before you pick.
+You choose by choosing the skill: `cost` or `issues`. The report comes from a fixed template. `cost`: summary, cost and shares, where tokens go, sessions, subagents, skills, cache, costliest responses and findings. `issues`: each mistake with your quoted message or the reviewer's verdict, the sessions and how often, and a short rework table per subagent type. Every report ends with fixes in three levels, Critical, Important and Minor (each with the file to change and the expected saving or why it matters). Nothing is dropped for being small; small items go to Minor. Claude saves the report where your project keeps reports, or gives it in chat, then asks which fixes to apply. It changes nothing before you pick.
 
 For `issues`, the script writes every message you sent, every call you rejected and every repeated tool error of the period to a file. Claude never reads that file itself: subagents read it in batches and report the mistakes.
 
@@ -38,19 +37,17 @@ claude plugin install session-audit@dvasyliev
 
 ## Use
 
-Four commands, each for the current project with its worktrees and subfolders, last 7 days:
+Two commands, each for the current project with its worktrees and subfolders, last 7 days (or one run, when you say "this run"):
 
-- `/session-audit:cost`: money, time, context and cache of sessions, and a run that just finished.
-- `/session-audit:issues`: every mistake the agent made that you had to catch.
-- `/session-audit:rework`: rework and first-pass review verdicts of subagents.
-- `/session-audit:all`: the three in one report.
+- `/session-audit:cost`: money, time, context and cache of sessions.
+- `/session-audit:issues`: every mistake the agent made that you or a reviewer had to catch, with rework and first-pass review verdicts of subagents.
 
 You can also just ask in words; Claude picks the matching skill.
 
 - Name another selection in words: "last 14 days", "all projects", "from 20 to 30 November", "the session about the Django course".
 - After a run: "review this run, what can be improved".
 - Mistakes: "what did I have to correct this week", "what do I keep repeating".
-- Rework: "how well do my agents do", "did the change to the reviewer on 1 December help". Per subagent type: cost and minutes per run, what rework costs (the same task run again), how often work passes review the first time (from `VERDICT: PASS|FAIL` or `<item>: PASS|FAIL` lines in the agent's report), and the same numbers for an earlier period side by side.
+- Rework (also `issues`): "how well do my agents do", "did the change to the reviewer on 1 December help". Per subagent type: cost and minutes per run, what rework costs (the same task run again), how often work passes review the first time (from `VERDICT: PASS|FAIL` or `<item>: PASS|FAIL` lines in the agent's report), and the same numbers for an earlier period side by side.
 
 The script also runs on its own:
 

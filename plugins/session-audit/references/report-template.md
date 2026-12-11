@@ -2,21 +2,18 @@
 
 Fill every section from `measure.mjs` output and your reading; drop a section only when it has nothing (say "none" in Summary instead). Numbers come from the script, never estimated. Write in the language the user speaks; keep ids, file names and commands as they are. Name sessions by their first prompt with the short id after it; when that prompt says nothing ("go", a pasted JSON), use the id and what the session did, from `--prompts` if you read it. The window is the script's `Window` line: `--days N` counts back N×24 h from now, so it spans N+1 dates.
 
-Every group ends with a "Findings and fixes" section in three levels, **Critical**, **Important** and **Minor**, with the thresholds of the group's skill. Nothing is dropped for being small: small items go to Minor. A level with no items says "none". Every table has these columns:
+Every report ends with a "Findings and fixes" section in three levels, **Critical**, **Important** and **Minor**, with the thresholds of the skill. Nothing is dropped for being small: small items go to Minor. A level with no items says "none". Every table has these columns:
 
 | # | Issue/Fix | Sessions (count) | Change (file and edit) | Saving or why |
 |--:|:--|:--|:--|:--|
 
 - `cost`: Issue/Fix = the fix, with its finding ID; Saving = ~$/week or minutes.
-- `issues`: Issue/Fix = the mistake, with the quoted author message; Saving or why = the rule it broke, or why it matters (damage, wasted paid step, said N times).
-- `rework`: Issue/Fix = the type and its numbers; Saving = the rework $ the fix would remove.
+- `issues`: Issue/Fix = the mistake, with the quoted author message (for rework: the type and its numbers); Saving or why = the rule it broke, or why it matters (damage, wasted paid step, said N times, the rework $ the fix would remove).
 
-## Layout by group
+## Layout
 
 - `cost`: the Cost template below (sections 1–10).
 - `issues`: the Issues template below.
-- `rework`: the Rework template below.
-- `all`: one report: Summary (cost, issues and rework lines, then "Do first"), then Cost (sections 2–9, with its Findings and fixes), Issues, Rework, and one Limits at the end.
 
 ## Cost
 
@@ -27,7 +24,6 @@ Every group ends with a "Findings and fixes" section in three levels, **Critical
 
 - Cost: $<total> API-equivalent (main $<main>, subagents $<agents>), <N> sessions, <N> subagents, <N> steps.
 - Biggest loss: <one line: the finding that costs most, with $>.
-- Issues: <N> mistakes (<N> Critical), <N> rejections; rework: <N> types with 30%+ rework. (In `all` only.)
 - Do first: <the 1–2 fixes from Critical, with expected saving>.
 - Against the last report (<date>): <cost per day then and now, signals that went away or grew, which proposed fixes show in the numbers>. Drop this line when there is no earlier report.
 
@@ -122,11 +118,20 @@ Then the fixes, by saving per week (thresholds in the `cost` skill):
 
 - Read: <N> sessions with author messages, <N> author messages, <N> rejections, <N> repeated errors (the `Total:` line), in <N> batches.
 - Mistakes: <N> Critical, <N> Important, <N> Minor; <N> of them break a rule that already exists.
+- Rework: <N> subagent types with 30%+ rework or first pass under 60% (the table below).
 - Do first: <the 1–2 Critical fixes>.
+- Against the earlier period (only on a before/after request): <rework share and first pass of each affected type, and mistakes per level, before → now>.
+
+## Rework (evidence)
+
+Rows as `--agents` prints them, worst rework first; with `--compare`, before → now. Task keys: <how tasks were matched, from the header>.
+
+| Type | Runs | $/run | Total $ | Rework $ (share) | First pass (tasks) | Rounds |
+|:--|--:|--:|--:|--:|--:|--:|
 
 ## Findings and fixes
 
-For every item: the catalogue ID (I1–I6), the quoted author message (or the rejection or the error), the session ids with the count, what the agent did wrong, and the rule it broke if one exists.
+One list for both kinds of mistake. For an author-caught item: the catalogue ID (I1–I6), the quoted author message (or the rejection or the error), the session ids with the count, what the agent did wrong, and the rule it broke if one exists. For a rework item: D8/D9, the type with its numbers, and the reason from a FAIL report.
 
 ### Critical
 
@@ -141,36 +146,5 @@ For every item: the catalogue ID (I1–I6), the quoted author message (or the re
 ### Minor
 
 <same table: answer format, language, style, wording>
-```
-
-## Rework
-
-```markdown
-# Rework: <project>, <window> [compared with <window>]
-
-| Type | Runs | $/run | Min/run | Total $ | Rework $ (share) | First pass (tasks) | Rounds | Tool errors |
-|:--|--:|--:|--:|--:|--:|--:|--:|--:|
-<rows as the script prints them, worst rework first; with --compare, before → now>
-
-- Task keys: <how tasks were matched, from the header>.
-- Top rework: <the tasks, with runs and $, and whether they were failures or asked-for re-runs>.
-
-## Findings and fixes
-
-D8/D9 per type, with numbers; for a comparison, what moved and whether the change explains it. Types worst first, in the three levels:
-
-### Critical
-
-| # | Fix | Sessions (count) | Change (file and edit) | Saving |
-|--:|:--|:--|:--|--:|
-| 1 | <type: rework share, first pass> | <ids> (<N>) | <`path`: the rule the writer lacks, or the reviewer's rule to fix> | ~$<x> rework |
-
-### Important
-
-<same table>
-
-### Minor
-
-<same table>
 ```
 

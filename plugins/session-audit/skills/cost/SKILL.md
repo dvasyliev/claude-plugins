@@ -1,16 +1,11 @@
 ---
 name: cost
-description: Use when the user asks why Claude Code sessions cost so much, are slow or compact often, or wants tokens, context, cache, subagents, skills or MCP servers reviewed for a period or project, or a finished run of a skill, subagent or script reviewed (чому дорого, токени, витрати, кеш, контекст, компакт, швидкість, як оптимізувати скіл, ретро).
+description: Use when the user asks why Claude Code sessions cost so much, are slow or compact often, or wants tokens, context, cache, subagents, skills or MCP servers reviewed for a period or project, or a finished run of a skill, subagent or script reviewed or a skill change compared before/after by cost (чому дорого, токени, витрати, кеш, контекст, компакт, швидкість, як оптимізувати скіл, порівняти до і після, ретро).
 ---
 
 # Cost: where sessions lose money, time and context
 
-First read [common rules](${CLAUDE_PLUGIN_ROOT}/references/common.md): period options, levels, report, cost of the review itself. This skill covers the money, time, context and cache of sessions, and one run that just finished.
-
-## Mode
-
-- **A run that just finished in this conversation** (a skill, subagent or pipeline on real data): measure only this session with `--session ${CLAUDE_SESSION_ID}`, then add what you saw yourself (catalogue group G, and what the author had to correct). Short report in chat: findings and fixes only.
-- **Sessions over a period:** the steps below, full report.
+First read [common rules](${CLAUDE_PLUGIN_ROOT}/references/common.md): period or one-run scope, before/after compare, levels, report, cost of the review itself. This skill covers the money, time, context and cache of sessions. For a one run, use the scope rule there (group G).
 
 ## 1. Measure
 
@@ -27,6 +22,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --prompts <id>   # the author's
 node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --scripts <id>   # the first lines of each inline script
 node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --hook <text>    # F6: 5 fires of one hook with the step after each
 ```
+
+Before/after: run the command over each period (`--since`/`--until`) and compare the cost per day and the signal counts.
 
 ## 2. Judge
 
