@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.13.0 (2026-12-11)
+
+### Features
+
+- env-sync reads only srcDirs and skips .harness-env-sync-ignore (5862f2b)
+
+### Fixes
+
+- ask which optional skills to remove on update (8a9a349)
+
 ## 3.12.0 (2026-12-11)
 
 ### Features
