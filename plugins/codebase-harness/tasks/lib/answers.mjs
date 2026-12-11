@@ -9,8 +9,10 @@ const withStacks = ({ framework, ...a }) => (framework && !a.stacks ? { ...a, st
 export function loadAnswers(catalog, old, passed) {
   // srcDirs are settled per stack in sourceDirs: an update that passes one stack's folders keeps the others'.
   // libraries are kept per section: an update that passes the new sections' answers keeps the others'.
-  const answers = { modules: [], skipChecks: [], docsLanguage: "English", libraries: {}, releaseOn: "push", e2eOn: "push", editor: ["nest", "hide"], skillsScope: "project", skipSkills: [], pluginIds: {}, stackFolders: {}, ...withStacks(old), ...withStacks(passed) };
+  const answers = { modules: [], skipChecks: [], docsLanguage: "English", libraries: {}, releaseOn: "push", e2eOn: "push", editor: ["nest", "hide"], skillsScope: "project", skipSkills: [], optionalSkills: [], removedSkills: [], pluginIds: {}, stackFolders: {}, ...withStacks(old), ...withStacks(passed) };
   answers.libraries = { ...old.libraries, ...passed.libraries };
+  // A module that waits for the code to use its tool (`waiting` in harness.json) stays chosen until then.
+  if (!passed.modules && old.waiting) answers.modules = [...answers.modules, ...old.waiting];
   // Modules renamed since the project's last run (`renamed` in modules.json) go by their new names; a new name that
   // applies to none of the chosen stacks is not installed (in chooseModules), like any such module.
   answers.modules = renameModules(answers.modules, catalog.renamed);

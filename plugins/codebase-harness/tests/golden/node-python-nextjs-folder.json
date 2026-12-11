@@ -1,6 +1,6 @@
 {
   ".claude/checks/file-size.sh": "8a737e4d7f7109a15acdd7e210f3c7dcbd654a39b9cfaddc6f02138fc41cfdb8",
-  ".claude/harness.json": "a6780847c080822b665ffce83a31bd0055628b6218d442d8de75ca93535da615",
+  ".claude/harness.json": "0294c1c1d7af4494bde614755580f715843e4a0590b1784e70c3d1517efd310a",
   ".claude/hooks/check-all.sh": "fb3d394c0830545b5527cf0757e8beae361d33c59f356bd3d6e3c9b2bfe5fd7b",
   ".claude/hooks/node-version.sh": "2ddd41403657b3cbd6bfa4bd99d08ff602a5ed12720c8b5f3f5e3dcd0a6cb333",
   ".claude/hooks/on-changed.sh": "0f41a86e9c513f05b3d598ac8121312a9fdd7c2ca225d14a822566274d77a607",

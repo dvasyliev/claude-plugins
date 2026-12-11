@@ -10,14 +10,16 @@ import { NODE_PKG, REACT_PKG, apply, makeProject } from './helpers.mjs';
 
 const plugin = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (dir, path) => readFileSync(join(dir, path), 'utf8');
-const PYPROJECT = '[project]\nname = "app"\nversion = "0.1.0"\n';
+// With an HTTP client, so python-resilience comes too.
+const PYPROJECT = '[project]\nname = "app"\nversion = "0.1.0"\ndependencies = ["requests>=2"]\n';
 
 test('each practices module writes its skills rule on its stacks', () => {
   const py = makeProject({ 'pyproject.toml': PYPROJECT });
   let r = apply(py, { stacks: ['python'], modules: ['core', 'ruff', 'python-practices'] });
   assert.equal(r.status, 0, r.stderr);
   assert.match(read(py, '.claude/rules/harness/skills-python.md'), /^---\npaths:\n {2}- "\*\*\/\*\.py"\n---\n/);
-  assert.match(read(py, '.claude/rules/harness/skills-python.md'), /`python-error-handling`/);
+  assert.match(read(py, '.claude/rules/harness/skills-python.md'), /`python-resilience`/);
+  assert.doesNotMatch(read(py, '.claude/rules/harness/skills-python.md'), /python-error-handling|python-anti-patterns|python-project-structure/);
 
   const web = makeProject({ 'package.json': REACT_PKG });
   r = apply(web, { stacks: ['react'], modules: ['core', 'oxlint', 'react-practices'] });
@@ -68,7 +70,7 @@ test('chosenSkills drops an unmatched when, a skipped name and a duplicate', () 
   assert.deepEqual(chosenSkills(entries, () => true, []).map((e) => e.skill), ['one', 'two', 'three']);
 });
 
-const PY_SKILLS = ['python-anti-patterns', 'python-code-style', 'python-error-handling', 'python-project-structure', 'python-resilience', 'python-testing-patterns'];
+const PY_SKILLS = ['python-code-style', 'python-resilience', 'python-testing-patterns'];
 const PY_USER = { stacks: ['python'], modules: ['core', 'ruff', 'python-practices'], skillsScope: 'user' };
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const tmpHome = (files = {}) => {

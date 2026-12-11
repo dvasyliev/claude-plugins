@@ -1,5 +1,5 @@
 {
-  "$comment": "Every stack and module the harness can install. A project chooses one or more `stacks`; each has a `language` (stacks of one language share tools), `srcDirs` (its source folders, the default answer; `srcLayouts` gives other defaults, each used when its `when` path exists, and `pastSrcDirs` the defaults of earlier versions, which a stored answer equal to them follows), `detect`, a default `linter`, and the stacks it `excludes`. An `addon` stack (`electron`) sits beside a stack of its language and takes only a module's <stack>/ files and `by.<stack>` fields; its scripts, checks and npm dev dependencies go into the workspace in its `package` folder, except a script with `root: true`, which stays in the root package.json, and apply.mjs gives its file checks `paths` (the folders they run on). Each module is in a `group` (`groups`: the stacks its modules apply to, every stack when `null`); a module narrows it with its own `stacks` (stack or language names). Its files are in modules/<group>/<module>/: all/ for every stack it applies to, then <language>/, then <stack>/, a later folder replacing the same path; each is written at the same path in the project and merged with the project's edits. A module also brings: `scripts` (in package.json when the module brings the script on a `js` stack; otherwise, such as a `by.python` script even with a `js` stack chosen, the hooks run its `command` as written, its first word from `npx -y <npx>` when the script has an `npx` field), `checks` and `fileChecks` (what the hooks run, read from .claude/harness.json), `reports` (commands for audits, not run by the hooks), `settings` (merged into .claude/settings.json), `mcpServers` (merged into .mcp.json), `editor` (the editor module's `nest` lists and `hide` globs, merged into .vscode/settings.json for the parts in the `editor` answer), `install` (commands, each run when one of the paths it `creates` is missing; with none, every time; one with `when` only when one of its `files` exists or a `libraries` answer names its value), `mcp` (the .mcp.json servers its install adds), npm `devDependencies` (a name, or `name@version` for packages that must match each other), and `audit` (the rule files and skill folders, at their paths in the project, that the audit skill checks existing code against). `by.<language or stack>` holds any of these fields for one language or stack, merged over the module's own for each chosen stack (language first, then stack; a `detect` in it limits the module to stacks where it matches). `{srcDirs}` in a command is the folders of every chosen stack the module applies to, or inside `by` those of its language or stack. `required` modules are always installed, `auto` ones exactly when their `detect` matches (package.json fields, or `files` that exist), and exactly one `linter` module per chosen stack that has one is. The setup skill suggests modules by `detect` and `recommended`, and asks about them by `group`, then by `category` (the kind of check). Modules are listed in the order their checks run. `renamed` maps a module's old name to its new one or ones, for projects that still list the old; a new name that applies to none of the chosen stacks is dropped. A module with `root: true` works on the whole repo: when a stack sits in a folder, it is installed once at the root (its `{srcDirs}` also list the folder's source dirs) and in the folder it brings only its <stack>-folder/ and <stack>/ files and `by.<stack>` fields.",
+  "$comment": "Every stack and module the harness can install. A project chooses one or more `stacks`; each has a `language` (stacks of one language share tools), `srcDirs` (its source folders, the default answer; `srcLayouts` gives other defaults, each used when its `when` path exists, and `pastSrcDirs` the defaults of earlier versions, which a stored answer equal to them follows), `detect`, a default `linter`, and the stacks it `excludes`. An `addon` stack (`electron`) sits beside a stack of its language and takes only a module's <stack>/ files and `by.<stack>` fields; its scripts, checks and npm dev dependencies go into the workspace in its `package` folder, except a script with `root: true`, which stays in the root package.json, and apply.mjs gives its file checks `paths` (the folders they run on). Each module is in a `group` (`groups`: the stacks its modules apply to, every stack when `null`); a module narrows it with its own `stacks` (stack or language names). Its files are in modules/<group>/<module>/: all/ for every stack it applies to, then <language>/, then <stack>/, a later folder replacing the same path; each is written at the same path in the project and merged with the project's edits. A module also brings: `scripts` (in package.json when the module brings the script on a `js` stack; otherwise, such as a `by.python` script even with a `js` stack chosen, the hooks run its `command` as written, its first word from `npx -y <npx>` when the script has an `npx` field), `checks` and `fileChecks` (what the hooks run, read from .claude/harness.json), `reports` (commands for audits, not run by the hooks), `settings` (merged into .claude/settings.json), `mcpServers` (merged into .mcp.json), `editor` (the editor module's `nest` lists and `hide` globs, merged into .vscode/settings.json for the parts in the `editor` answer), `install` (commands, each run when one of the paths it `creates` is missing; with none, every time; one with `when` only when one of its `files` exists or a `libraries` answer names its value), `mcp` (the .mcp.json servers its install adds), npm `devDependencies` (a name, or `name@version` for packages that must match each other), and `audit` (the rule files and skill folders, at their paths in the project, that the audit skill checks existing code against). A `skills` entry is `{ repo, skill }` with: `when` (comes only when one condition holds: `files` exist, a `libraries` answer names a value, a package.json lists one of `dependencies`, pyproject.toml or a requirements file lists one of `pythonDependencies`), `unless: { libraries: [section ids] }` (dropped when one of those sections names a library), and `optional: true` (offered unticked, installed only when its name is in the `optionalSkills` answer). A `by.<language or stack>.detect` may list `imports`: the module applies to that stack only while its source folders import one of the names (so SQLite rules come only to code that uses SQLite), and `scopedRules` lists the rule files whose `paths` then narrow to the folders that do. `by.<language or stack>` holds any of these fields for one language or stack, merged over the module's own for each chosen stack (language first, then stack; a `detect` in it limits the module to stacks where it matches). `{srcDirs}` in a command is the folders of every chosen stack the module applies to, or inside `by` those of its language or stack. `required` modules are always installed, `auto` ones exactly when their `detect` matches (package.json fields, or `files` that exist), and exactly one `linter` module per chosen stack that has one is. The setup skill suggests modules by `detect` and `recommended`, and asks about them by `group`, then by `category` (the kind of check). Modules are listed in the order their checks run. `renamed` maps a module's old name to its new one or ones, for projects that still list the old; a new name that applies to none of the chosen stacks is dropped. A module with `root: true` works on the whole repo: when a stack sits in a folder, it is installed once at the root (its `{srcDirs}` also list the folder's source dirs) and in the folder it brings only its <stack>-folder/ and <stack>/ files and `by.<stack>` fields.",
   "stacks": {
     "nextjs": {
       "description": "Next.js App Router",
@@ -1012,7 +1012,7 @@
       }
     },
     "node-practices": {
-      "description": "wshobson's backend, modern JavaScript and testing pattern skills, and a rule for calls to outside services: timeouts, retries only inside a service's client, HTTP mocked in tests.",
+      "description": "wshobson's modern JavaScript and testing pattern skills, his backend skill when a package.json lists a server framework (express, fastify, koa, hono, @nestjs/core), and a rule for calls to outside services: timeouts, retries only inside a service's client, HTTP mocked in tests.",
       "group": "node",
       "category": "best-practices",
       "recommended": true,
@@ -1023,13 +1023,13 @@
         ".claude/rules/harness/external-requests.md"
       ],
       "skills": [
-        { "repo": "wshobson/agents", "skill": "nodejs-backend-patterns" },
+        { "repo": "wshobson/agents", "skill": "nodejs-backend-patterns", "when": { "dependencies": ["express", "fastify", "koa", "hono", "@nestjs/core"] } },
         { "repo": "wshobson/agents", "skill": "modern-javascript-patterns" },
         { "repo": "wshobson/agents", "skill": "javascript-testing-patterns" }
       ]
     },
     "python-practices": {
-      "description": "wshobson's anti-patterns, code style, error handling, project structure, resilience and testing pattern skills, and a rule for calls to outside services: timeouts, retries only inside a service's client, HTTP mocked in tests.",
+      "description": "wshobson's code style and testing pattern skills; his resilience skill when the project depends on an HTTP client (requests, httpx, aiohttp) and the libraries rule names no retry library; his anti-patterns, error handling and project structure skills only when ticked (optional); and a rule for calls to outside services: timeouts, retries only inside a service's client, HTTP mocked in tests.",
       "group": "python",
       "category": "best-practices",
       "recommended": true,
@@ -1043,16 +1043,16 @@
         ".claude/rules/harness/external-requests-python.md"
       ],
       "skills": [
-        { "repo": "wshobson/agents", "skill": "python-anti-patterns" },
+        { "repo": "wshobson/agents", "skill": "python-anti-patterns", "optional": true },
         { "repo": "wshobson/agents", "skill": "python-code-style" },
-        { "repo": "wshobson/agents", "skill": "python-error-handling" },
-        { "repo": "wshobson/agents", "skill": "python-project-structure" },
-        { "repo": "wshobson/agents", "skill": "python-resilience" },
+        { "repo": "wshobson/agents", "skill": "python-error-handling", "optional": true },
+        { "repo": "wshobson/agents", "skill": "python-project-structure", "optional": true },
+        { "repo": "wshobson/agents", "skill": "python-resilience", "when": { "pythonDependencies": ["requests", "httpx", "aiohttp"] }, "unless": { "libraries": ["retry"] } },
         { "repo": "wshobson/agents", "skill": "python-testing-patterns" }
       ]
     },
     "sqlite": {
-      "description": "SQLite with node:sqlite or better-sqlite3 (Node, Next.js) or the stdlib sqlite3 (Python): rules for connections, transactions, migrations, backups and tests, the node-sqlite skill with node:sqlite, a check against SQL built from strings in JavaScript, and .gitignore lines for the database's side files.",
+      "description": "SQLite with node:sqlite or better-sqlite3 (Node, Next.js) or the stdlib sqlite3 (Python): rules for connections, transactions, migrations, backups and tests, the node-sqlite skill with node:sqlite, a check against SQL built from strings in JavaScript, and .gitignore lines for the database's side files. A stack gets them only while its code imports SQLite (`detect.imports`), and its rule covers only the folders that do.",
       "group": "shared",
       "category": "best-practices",
       "stacks": ["node", "nextjs", "python"],
@@ -1062,9 +1062,15 @@
         { "repo": "jasnell/node-skills", "skill": "node-sqlite", "when": { "libraries": { "database-node": "node-sqlite" } } }
       ],
       "by": {
-        "python": { "audit": [".claude/rules/harness/sqlite-python.md"] },
+        "python": {
+          "detect": { "imports": ["sqlite3"] },
+          "scopedRules": [".claude/rules/harness/sqlite-python.md"],
+          "audit": [".claude/rules/harness/sqlite-python.md"]
+        },
         "nextjs": { "audit": [".claude/rules/harness/sqlite-nextjs.md"] },
         "js": {
+          "detect": { "imports": ["node:sqlite", "better-sqlite3"], "dependencies": ["better-sqlite3"] },
+          "scopedRules": [".claude/rules/harness/sqlite-node.md"],
           "audit": [".claude/rules/harness/sqlite-node.md", ".claude/skills/node-sqlite"],
           "scripts": {
             "sql:file": {

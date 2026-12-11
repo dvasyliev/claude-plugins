@@ -99,13 +99,13 @@ export function rootIgnores(path, text, folders) {
 // scripts run inside the folder, so the place gets them without it. Detection reads the folder's files and package.json.
 // The place picks its own linter: the one answers list holds the root's linter and the folder's (oxlint for node, eslint for
 // nextjs), so of several linters that apply to the stack the folder keeps the stack's default.
-export function choosePlace({ catalog, answers, stackId, folder, srcDirs }) {
+export function choosePlace({ catalog, answers, stackId, folder, srcDirs, imports }) {
   const pkg = readJson(join(folder, "package.json"), {});
   const has = (path) => existsSync(join(folder, path));
   const here = answers.modules.filter((id) => catalog.modules[id]?.linter && applies(catalog.modules[id], stackId, catalog, has, pkg));
   const chosen = here.length > 1 && here.includes(catalog.stacks[stackId].linter) ? answers.modules.filter((id) => !here.includes(id) || id === catalog.stacks[stackId].linter) : answers.modules;
   const dirs = { [stackId]: srcDirs[stackId].map((dir) => relative(folder, dir)) };
-  return { folder, stackId, pkg, has, ...chooseModules({ catalog, answers: { ...answers, modules: chosen }, stackIds: [stackId], srcDirs: dirs, pkg, has, folder }) };
+  return { folder, stackId, pkg, has, ...chooseModules({ catalog, answers: { ...answers, modules: chosen }, stackIds: [stackId], srcDirs: dirs, pkg, has, folder, imports }) };
 }
 
 // The modules of both places in catalog order, the root's entry where both have one.

@@ -21,7 +21,8 @@ import { addDevPort, addPlaceFiles, choosePlace, folderIgnore, placeChecks, plac
 import { pluginPlan } from "./lib/plugins.mjs";
 import { withReleaseAge } from "./lib/python.mjs";
 import { auditedSkills, chosenSkills, ownedSkills, skillCommand, skillDir, userScope } from "./lib/skills.mjs";
-import { checkStacks } from "./lib/stacks.mjs";
+import { applies, checkStacks } from "./lib/stacks.mjs";
+import { makeUsage, onlyInstalledSkills, packageDependencies, pythonDepends, ruleScopes, scopeRule } from "./lib/usage.mjs";
 import { checksWithCommands, ensureWorkspacePackage, packageOf, scriptsByPackage } from "./lib/workspace.mjs";
 
 const root = join(import.meta.dirname, "..");
@@ -59,15 +60,24 @@ const skip = new Set(answers.skipChecks);
 const noInstall = Boolean(process.env.HARNESS_NO_INSTALL);
 const pm = packageManager(pkg);
 
-const rootPlace = chooseModules({ catalog, answers, stackIds: rootIds, srcDirs, pkg, extraDirs: folder ? srcDirs[folderStack] : [] });
+// A module with `detect.imports` (SQLite) applies to a stack only when its code imports the tool; the root stacks' code leaves the folder app out.
+const usage = makeUsage({ srcDirs, languageOf: (id) => catalog.stacks[id].language, exclude: folder ? [folder] : [] });
+const rootPlace = chooseModules({ catalog, answers, stackIds: rootIds, srcDirs, pkg, extraDirs: folder ? srcDirs[folderStack] : [], imports: usage });
 const { stacksOf, perStack, wanted } = rootPlace;
-const place = folder && choosePlace({ catalog, answers, stackId: folderStack, folder, srcDirs });
+const place = folder && choosePlace({ catalog, answers, stackId: folderStack, folder, srcDirs, imports: usage });
 const folderModules = place ? place.modules : [];
 const modules = unionModules(catalog, rootPlace.modules, folderModules);
 const entries = [...rootPlace.modules, ...folderModules];
 if (place && rootPlace.modules.some(([id]) => id === "playwright") && folderModules.some(([id]) => id === "playwright"))
   fail(`playwright in both the root and ${folder} is not supported`);
 const folderPort = place ? devPort(place.pkg, true, basename(folder)) : {};
+// A chosen module that applies to no stack only because the code does not use its tool yet writes nothing and is kept in `waiting`.
+const waiting = [...new Set([...rootPlace.wanted, ...(place?.wanted ?? [])])].filter(
+  (id) =>
+    !modules.some(([m]) => m === id) &&
+    Object.values(catalog.modules[id].by ?? {}).some((layer) => layer.detect?.imports) &&
+    stackIds.some((stackId) => applies(catalog.modules[id], stackId, catalog, existsSync, pkg, () => [stackId])),
+);
 const onLanguage = (language) => perStack.filter(([stackId]) => catalog.stacks[stackId].language === language).map(([, result]) => result);
 const collectIn = (list, key) => list.flatMap(([, m]) => m[key] ?? []);
 const collect = (key) => collectIn(rootPlace.modules, key);
@@ -91,16 +101,31 @@ if (wanted.has("dependency-updates")) files[".github/dependabot.yml"] = null;
 // (an answer may be a library the user typed, such as "shadcn/ui").
 // In the folder place the files are the folder's.
 const named = (section, name) => String(answers.libraries[section] ?? "").toLowerCase().includes(name);
-const matchesIn = (has) => (when) => (when.files ?? []).some((path) => has(path)) || Object.entries(when.libraries ?? {}).some(([section, name]) => named(section, name));
+// `when` also takes `dependencies` (a package.json of the project lists one) and `pythonDependencies` (pyproject.toml or a
+// requirements file does); one of its conditions is enough. An entry's `unless: { libraries: [section, ...] }` drops it when
+// one of those sections already names a library (the libraries rule covers it), and an `optional` one comes only when answered in `optionalSkills`.
+// A skill in `removedSkills` (the user removed it as unused) never comes back until the answer drops it.
+const packageNames = packageDependencies();
+const matchesIn = (has) => (when) =>
+  (when.files ?? []).some((path) => has(path)) ||
+  Object.entries(when.libraries ?? {}).some(([section, name]) => named(section, name)) ||
+  (when.dependencies ?? []).some((name) => packageNames.has(name)) ||
+  pythonDepends(when.pythonDependencies ?? []);
 const matches = matchesIn((path) => existsSync(path));
 const folderMatches = place ? matchesIn(place.has) : () => false;
-const keep = (list, ok) => list.filter((e) => !e.when || ok(e.when));
+const chosenLibrary = (section) => !["", "none"].includes(String(answers.libraries[section] ?? "none"));
+const keep = (list, ok) =>
+  list.filter((e) => (!e.when || ok(e.when)) && !(e.unless?.libraries ?? []).some(chosenLibrary) && (!e.optional || answers.optionalSkills.includes(e.skill)) && !answers.removedSkills.includes(e.skill));
 // Other authors' skills go into the project (`project` scope) or once per machine into ~/.claude/skills (`user`).
 const scope = answers.skillsScope;
 const home = homedir();
 // A skill not installed yet installs only when no skills.sh audit fails it.
 const chosen = chosenSkills([...keep(collect("skills"), matches), ...keep(collectIn(folderModules, "skills"), folderMatches)], () => true, answers.skipSkills);
 const skills = noInstall ? chosen : await auditedSkills(chosen, { installed: (e) => existsSync(skillDir(e.skill, scope, home)), notes });
+for (const id of waiting) notes.push(`${id}: no code uses its tool yet, so it writes nothing; run the update again once the code does`);
+// A project from before a skill became optional keeps it only when the update passes it in `optionalSkills`.
+if (!old.optionalSkills && !passed.optionalSkills)
+  for (const e of collect("skills").filter((e) => e.optional && (old.skills ?? []).includes(e.skill))) notes.push(`${e.skill}: now an optional skill, so it is not kept; pass it in optionalSkills to keep it`);
 // Plugins: installed once for the user, enabled in the project.
 const userPlugins = readJson(join(home, ".claude/plugins/installed_plugins.json"), { plugins: {} }).plugins;
 const installedPlugins = new Set(Object.keys(userPlugins).filter((id) => userPlugins[id].some((p) => p.scope === "user")));
@@ -185,7 +210,17 @@ const renderFile = (path) =>
   path === ".github/dependabot.yml" ? dependabotConfig(catalog, rootIds, folder ? [folder] : [])
   : place && path === `.claude/rules/harness/${folderStack}/libraries.md` ? librariesRule(root, catalog, [folderStack], place.wanted, answers, notes, folder)
   : librariesRule(root, catalog, rootIds, wanted, answers, notes);
-writeFiles(files, base, previous.paths, renderFile, notes, placeTransform(folder, folderStack));
+// A rule's `paths` narrow to the folders that use its tool (`scopedRules`), and a skills rule lists only the skills installed
+// (a skill the user took from a plugin instead counts as installed).
+const scopes = ruleScopes(catalog, rootPlace, usage);
+const knownSkills = new Set(Object.values(catalog.modules).flatMap((m) => [m, ...Object.values(m.by ?? {})].flatMap((part) => (part.skills ?? []).map((e) => e.skill))));
+const installedSkills = new Set([...skills.map((e) => e.skill), ...answers.skipSkills]);
+const placed = placeTransform(folder, folderStack);
+const transform = (path, text) => {
+  const out = path in scopes ? scopeRule(placed(path, text), scopes[path]) : placed(path, text);
+  return path.startsWith(".claude/rules/") ? onlyInstalledSkills(out, knownSkills, installedSkills) : out;
+};
+writeFiles(files, base, previous.paths, renderFile, notes, transform);
 
 // Scripts: one a module brings on a `js` stack goes into its package's package.json (the root's, or an add-on stack's
 // workspace's) and runs through the package manager; the rest (on `python` only) run their `command` as written, its
@@ -271,6 +306,10 @@ writeHarnessJson({
   skills: skills.map((e) => e.skill),
   skillsScope: scope,
   skipSkills: answers.skipSkills,
+  // The optional skills the user ticked; the key's presence tells the update skill it asked already.
+  optionalSkills: answers.optionalSkills,
+  ...(answers.removedSkills.length && { removedSkills: answers.removedSkills }),
+  ...(waiting.length && { waiting }),
   pluginIds: answers.pluginIds,
   skipChecks: [...skip],
   docsLanguage: answers.docsLanguage,

@@ -69,7 +69,7 @@ claude plugin marketplace add dvasyliev/claude-plugins
 claude plugin install codebase-harness@dvasyliev --scope local
 ```
 
-Then run `/codebase-harness:setup` in Claude Code. It asks which stacks and [modules](docs/modules.md) you want, and whether other authors' skills go into the project or once on this computer (a skill whose security audit on skills.sh fails is not installed), then adds the files, runs the checks and commits.
+Then run `/codebase-harness:setup` in Claude Code. It asks which stacks and [modules](docs/modules.md) you want, and whether other authors' skills go into the project or once on this computer (a skill whose security audit on skills.sh fails is not installed). A practice skill comes only when the project needs it (`nodejs-backend-patterns` with a server framework, `python-resilience` with an HTTP client and no retry library), three Python skills are optional and offered unticked, and the SQLite rules come only to a stack whose code uses SQLite. Then it adds the files, runs the checks and commits.
 
 `--scope local` turns it on only for you in this project, `--scope project` for everyone on the project, `--scope user` in all your projects.
 
@@ -93,7 +93,7 @@ Install it once with `--scope user`, turn it off for all projects in `~/.claude/
 | Command | What it does |
 |---|---|
 | `/codebase-harness:setup` | Sets up the harness. Run it again to add or remove modules, or just ask: "add end-to-end tests". |
-| `/codebase-harness:update` | Updates the plugin and the harness files, keeping your own edits. Then run `/reload-plugins`. |
+| `/codebase-harness:update` | Updates the plugin and the harness files, keeping your own edits. Then it offers to remove installed skills that no session on this computer invoked in 30 days (a script counts them from Claude Code's transcripts; nothing is removed without your tick, and a removed skill is not installed again). Then run `/reload-plugins`. |
 | `/codebase-harness:libraries` | Picks one library for each job: forms, data, dates and so on. |
 | `/codebase-harness:audit` | Checks older code against the rules and fixes what you pick. |
 | `/codebase-harness:security-audit` | Runs the security checks on the whole project (the project's installed skills included), fixes what you pick, and offers a deep AI scan of the code. |

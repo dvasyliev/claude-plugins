@@ -7,7 +7,8 @@ import { applies, combine, effective } from "./stacks.mjs";
 // Also returns `wanted`, the ids chosen before the stacks narrow them (a module with no stack to apply to is still wanted).
 // In a stack's `folder`, detection reads `has` and the folder's `pkg`, and a `root: true` module brings only its `by.<stack>` fields.
 // At the root, a `root: true` module also lists the folder's `extraDirs` in its `{srcDirs}`.
-export function chooseModules({ catalog, answers, stackIds, srcDirs, pkg, has = existsSync, folder = "", extraDirs = [] }) {
+// `imports(stackId, names)` says which folders of the stack's code import a name, for a module with `detect.imports`.
+export function chooseModules({ catalog, answers, stackIds, srcDirs, pkg, has = existsSync, folder = "", extraDirs = [], imports }) {
   const detected = (m) =>
     Object.entries(m.detect ?? {}).some(([field, names]) => names.some((name) => (field === "files" ? has(name) : name in (pkg[field] ?? {}))));
   const wanted = new Set(answers.modules);
@@ -22,7 +23,7 @@ export function chooseModules({ catalog, answers, stackIds, srcDirs, pkg, has = 
   // Each module on the chosen stacks it applies to: its own fields with `by.<language>` and `by.<stack>` merged over them,
   // for each of those stacks. A module that applies to none of them is not installed.
   // What a module brings on a `js` stack and on a `python` one is kept apart too: scripts and dev dependencies.
-  const appliesTo = (m, stackId) => applies(m, stackId, catalog, has, pkg);
+  const appliesTo = (m, stackId) => applies(m, stackId, catalog, has, pkg, imports);
   const stacksOf = {};
   const modules = [];
   const perStack = [];

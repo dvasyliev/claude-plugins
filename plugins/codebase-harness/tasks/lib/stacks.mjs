@@ -31,19 +31,20 @@ export function checkStacks(catalog, stackIds, stackFolders = {}) {
   }
 }
 
-const detectMatches = (detect, has, pkg) =>
+// `imports`: the names the stack's code imports (`imports(stackId, names)` lists the folders that do); without it, none do.
+const detectMatches = (detect, has, pkg, stackId, imports) =>
   Object.entries(detect).some(([field, names]) =>
-    names.some((name) => (field === "files" ? has(name) : name in (pkg[field] ?? {}))),
+    field === "imports" ? imports(stackId, names).length > 0 : names.some((name) => (field === "files" ? has(name) : name in (pkg[field] ?? {}))),
   );
 
 // A module's stacks: its own `stacks`, else its group's (`null`: every stack).
-export function applies(module, stackId, catalog, has, pkg) {
+export function applies(module, stackId, catalog, has, pkg, imports = () => []) {
   const language = catalog.stacks[stackId].language;
   const stacks = module.stacks ?? catalog.groups?.[module.group]?.stacks;
   if (stacks && !stacks.includes(stackId) && !stacks.includes(language)) return false;
   const layers = catalog.stacks[stackId].addon ? [stackId] : [language, stackId];
   return layers.map((layer) => module.by?.[layer]?.detect).every(
-    (detect) => !detect || detectMatches(detect, has, pkg),
+    (detect) => !detect || detectMatches(detect, has, pkg, stackId, imports),
   );
 }
 
