@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Finds the harness skills a project installed more than N days ago that no Claude Code session on this machine invoked
 // in the last N days. Counts only; no model reads a transcript.
-// Usage: node skill-usage.mjs <project folder> [--days 30] [--json]
-// Prints one line (`unused 30 days: name (installed YYYY-MM-DD), ...` or `all skills used`), nothing when the project has
+// Usage: node skill-usage.mjs <project folder> [--days 14] [--json]
+// Prints one line (`unused 14 days: name (installed YYYY-MM-DD), ...` or `all skills used`), nothing when the project has
 // no transcripts or no skill is old enough to judge. With --json: { transcripts, days, unused: [{ skill, installed }], used: [...] }.
 import { spawnSync } from "node:child_process";
 import { createReadStream, existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -120,7 +120,7 @@ export function installedAt(project, skill) {
   return first ? Date.parse(first) : null;
 }
 
-export async function skillUsage(project, { days = 30, home = homedir(), now = Date.now() } = {}) {
+export async function skillUsage(project, { days = 14, home = homedir(), now = Date.now() } = {}) {
   const dirs = transcriptDirs(project, home);
   if (!dirs.length) return { transcripts: false, days, unused: [], used: [] };
   let skills = [];
@@ -139,7 +139,7 @@ export async function skillUsage(project, { days = 30, home = homedir(), now = D
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   const flag = (name) => args.indexOf(name);
-  const days = flag("--days") >= 0 ? Number(args[flag("--days") + 1]) : 30;
+  const days = flag("--days") >= 0 ? Number(args[flag("--days") + 1]) : 14;
   const project = resolve(args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--days") ?? ".");
   const result = await skillUsage(project, { days });
   if (flag("--json") >= 0) console.log(JSON.stringify(result));

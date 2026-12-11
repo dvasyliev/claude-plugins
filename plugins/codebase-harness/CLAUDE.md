@@ -21,7 +21,7 @@ modules/<group>/<module>/<stack>/          its files for one stack (react, nextj
 modules/shared/libraries/                  the libraries rule and its sections.json, written by apply.mjs from the answers
 tasks/apply.mjs                            writes the chosen modules into the project in the current folder
 tasks/skills-audit.mjs                     the security-audit skill's check of the installed skills the project uses on skills.sh
-tasks/skill-usage.mjs                      the update skill's count of installed skills no session invoked in 30 days (reads ~/.claude/projects transcripts; offers removal, never removes)
+tasks/skill-usage.mjs                      the update skill's count of installed skills no session invoked in 14 days (reads ~/.claude/projects transcripts; offers removal, never removes)
 tasks/lib/                                 the parts apply.mjs runs, one job per file (answers, choosing modules, files, JSON merge, libraries, installs, ...)
 ```
 

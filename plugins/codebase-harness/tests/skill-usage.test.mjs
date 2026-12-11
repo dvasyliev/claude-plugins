@@ -1,4 +1,4 @@
-// tasks/skill-usage.mjs: which harness skills no session invoked in the last 30 days, from fixture transcripts in a temp HOME.
+// tasks/skill-usage.mjs: which harness skills no session invoked in the last 14 days, from fixture transcripts in a temp HOME.
 // And that a skill removed as unused (`removedSkills`) stays removed on the next apply.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -76,7 +76,7 @@ test('prints one line, or all skills used, or JSON', () => {
   const dir = project([['old-used', 90], ['old-unused', 80]], now);
   const run = (...args) => spawnSync('node', [SCRIPT, dir, ...args], { encoding: 'utf8', env: cleanEnv({ HOME: home }) }).stdout.trim();
   transcripts(home, dir, { 'a.jsonl': [toolUse('old-used', 1, now)] });
-  assert.match(run(), /^unused 30 days: old-unused \(installed \d{4}-\d\d-\d\d\)$/);
+  assert.match(run(), /^unused 14 days: old-unused \(installed \d{4}-\d\d-\d\d\)$/);
   assert.deepEqual(JSON.parse(run('--json')).unused.map((u) => u.skill), ['old-unused']);
   transcripts(home, dir, { 'b.jsonl': [slash('old-unused', 2, now)] });
   assert.equal(run(), 'all skills used');

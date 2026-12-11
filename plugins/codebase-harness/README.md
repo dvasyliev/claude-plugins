@@ -93,7 +93,7 @@ Install it once with `--scope user`, turn it off for all projects in `~/.claude/
 | Command | What it does |
 |---|---|
 | `/codebase-harness:setup` | Sets up the harness. Run it again to add or remove modules, or just ask: "add end-to-end tests". |
-| `/codebase-harness:update` | Updates the plugin and the harness files, keeping your own edits. Then it offers to remove installed skills that no session on this computer invoked in 30 days (a script counts them from Claude Code's transcripts; nothing is removed without your tick, and a removed skill is not installed again). Then run `/reload-plugins`. |
+| `/codebase-harness:update` | Updates the plugin and the harness files, keeping your own edits. Then it offers to remove installed skills that no session on this computer invoked in 14 days (a script counts them from Claude Code's transcripts; nothing is removed without your tick, and a removed skill is not installed again). Then run `/reload-plugins`. |
 | `/codebase-harness:libraries` | Picks one library for each job: forms, data, dates and so on. |
 | `/codebase-harness:audit` | Checks older code against the rules and fixes what you pick. |
 | `/codebase-harness:security-audit` | Runs the security checks on the whole project (the project's installed skills included), fixes what you pick, and offers a deep AI scan of the code. |

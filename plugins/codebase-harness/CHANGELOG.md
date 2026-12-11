@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.11.0 (2026-12-11)
+
+### Features
+
+- install only the skills and rules a project uses (e62547b)
+
 ## 3.10.0 (2026-12-11)
 
 ### Features
