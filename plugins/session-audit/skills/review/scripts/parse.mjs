@@ -92,12 +92,15 @@ const INLINE_SCRIPT = /\b(python3?|node|bun|uv run python|deno)\b[^\n|;]*?(\s-c\
  */
 export function parseFile(file) {
   const out = {
-    file, requests: [], calls: [], prompts: [], compactions: [], hooks: { stop: [], blocks: [] }, unpriced: new Set(), claudeCost: null,
+    file, requests: [], calls: [], prompts: [], compactions: [], hooks: { stop: [], blocks: [], fires: [] }, unpriced: new Set(), claudeCost: null,
     shape: null, listing: null, deferred: { needsAuth: new Set(), failed: new Set() }, mcpServers: new Set(),
     entrypoint: null, cwd: null, version: null, firstPrompt: "", report: "",
   };
   const seen = new Map();
   const callById = new Map();
+  const hookRuns = new Map();
+  // Hook fires still waiting for the assistant step that follows them, and that step (shared by those fires).
+  let openFires = [], step = null;
   let prompt = "";
   let afterCompact = false;
   let handback = "", lastText = "";
@@ -118,6 +121,21 @@ export function parseFile(file) {
       }
       if (a.type === "mcp_instructions_delta") for (const s of a.addedNames ?? []) out.mcpServers.add(s);
       if (a.type === "hook_blocking_error") out.hooks.blocks.push({ ts: d.timestamp });
+      // A hook's stdout is recorded in hook_success (with its command); the text it injected into the context
+      // follows as hook_additional_context. Both carry the same toolUseID for tool hooks.
+      if (a.type === "hook_success" && a.stdout) {
+        let ctx = a.stdout;
+        try { ctx = JSON.parse(a.stdout)?.hookSpecificOutput?.additionalContext ?? ctx; } catch { /* plain text output */ }
+        (hookRuns.get(a.toolUseID) ?? hookRuns.set(a.toolUseID, []).get(a.toolUseID)).push({ command: a.command ?? "", ctx: String(ctx) });
+      }
+      if (a.type === "hook_additional_context") {
+        const text = (Array.isArray(a.content) ? a.content : [a.content ?? ""]).join("\n");
+        const lead = text.slice(0, 40);
+        const run = (hookRuns.get(a.toolUseID) ?? []).find((r) => r.ctx.includes(lead));
+        const fire = { ts: d.timestamp, event: a.hookEvent ?? "", name: a.hookName ?? "", command: run?.command ?? "", chars: text.length, text: text.slice(0, 1500), next: null, skip: callById.get(a.toolUseID)?.req.key ?? null };
+        out.hooks.fires.push(fire);
+        openFires.push(fire);
+      }
       continue;
     }
     if (d.type === "system" && d.subtype === "compact_boundary") {
@@ -159,6 +177,19 @@ export function parseFile(file) {
     if (!msg.model || msg.model === "<synthetic>") continue;
     const key = `${msg.id}|${d.requestId ?? ""}`;
     let req = seen.get(key);
+    // The step after a hook fire: the next response that is not the one holding the tool call the hook ran before.
+    const fires = openFires.filter((f) => f.skip !== key);
+    if (fires.length) {
+      step = { key, text: "", tools: [] };
+      for (const f of fires) f.next = step;
+      openFires = openFires.filter((f) => f.skip === key);
+    }
+    if (step?.key === key) {
+      for (const c of Array.isArray(msg.content) ? msg.content : []) {
+        if (c.type === "text" && !step.text) step.text = (c.text ?? "").slice(0, 400);
+        if (c.type === "tool_use") step.tools.push({ name: c.name, input: JSON.stringify(c.input ?? {}).slice(0, 400) });
+      }
+    }
     if (!req) {
       const u = msg.usage ?? {};
       const cw = u.cache_creation_input_tokens ?? 0;
@@ -174,7 +205,7 @@ export function parseFile(file) {
         cost: (input * pin + output * pout + cw5m * p5 + cw1h * p1 + read * pread) / 1e6,
         writeCost: (cw5m * p5 + cw1h * p1) / 1e6,
         skill: d.attributionSkill ?? null, mcp: d.attributionMcpServer ?? null,
-        prompt, afterCompact, textChars: 0,
+        prompt, afterCompact, textChars: 0, key,
       };
       afterCompact = false;
       seen.set(key, req);

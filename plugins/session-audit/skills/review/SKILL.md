@@ -28,6 +28,7 @@ To look closer at a flagged session, only these:
 ```bash
 node "${CLAUDE_SKILL_DIR}/scripts/measure.mjs" --prompts <id>   # the author's messages and the session's subagents
 node "${CLAUDE_SKILL_DIR}/scripts/measure.mjs" --scripts <id>   # the first lines of each inline script
+node "${CLAUDE_SKILL_DIR}/scripts/measure.mjs" --hook <text>    # F6: 5 fires of one hook with the step after each
 ```
 
 Keep the review itself cheap:

@@ -92,6 +92,8 @@ Price a fix before proposing it: a change worth $5 a month is not worth a rule e
 
 **F5. Waiting by polling.** Signal: `F5`, `sleep` and wait loops. Fix: background runs with completion notices, a monitor tool, or one script that waits.
 
+**F6. Hooks that inject text and change nothing.** Signal: `F6`, a hook (event, name, command, start of its text) that put text into the context 50+ times in the period, with fires, ~tokens and sessions; sorted by tokens. Blocks and denials are not counted (F2, F3). Why: every fire adds the text to the context, where it is re-sent on every later step until compaction; a hint Claude never acts on is pure cost. Read: run `--hook <text>` (a part of the hook's name, command or text) for up to 5 fires spread over the period: the injected text and the very next step (text, tool calls). Did the step follow the hint (a different tool, a shorter command, a question to the author), or would it be the same without it? The script does not judge; the same step in all samples means the hook is ignored. Fix: if never acted on, remove it, shorten it, or fire it only where it is meant for (a narrower matcher, a condition in the script, once per session); turn it into a block when the thing must not happen. Skip when: the text is what Claude needs at that moment (a rule for this exact tool, a one-time session setup) and the samples show it is followed.
+
 ## G. One run (the run that just finished in this conversation)
 
 **G1. Missing or weak verification.** Something reported done turned out wrong, or only a sample was checked. Fix: a check step covering every item, with its expected result.

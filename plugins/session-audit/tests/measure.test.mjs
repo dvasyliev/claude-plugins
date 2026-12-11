@@ -155,6 +155,57 @@ test("the first prompt is kept raw", () => {
 });
 
 
+// A PreToolUse hook that injects text on every Bash call, shaped like the real entries: hook_success (command,
+// stdout JSON) then hook_additional_context (same toolUseID), both after the tool call, before its result.
+function hookSession(home, fires) {
+  const proj = join(home, ".claude", "projects", "-p");
+  mkdirSync(proj, { recursive: true });
+  const text = "Cost check (cost-guard hook): you ran many shell reads, use the Explore agent.";
+  const lines = [];
+  for (let i = 0; i < fires; i++) {
+    const id = `toolu_${i}`, m = i * 2;
+    lines.push(assistant(m, `c${i}`, usage(0, 10), [bash(id, `grep -rn foo src/${i}`)]));
+    lines.push({ type: "attachment", timestamp: at(m), attachment: { type: "hook_success", hookEvent: "PreToolUse", hookName: "PreToolUse:Bash", toolUseID: id, command: "command hook 3", exitCode: 0, stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: text } }) } });
+    lines.push({ type: "attachment", timestamp: at(m), attachment: { type: "hook_additional_context", hookEvent: "PreToolUse", hookName: "PreToolUse:Bash", toolUseID: id, content: [text] } });
+    lines.push(result(m, id, "ok"));
+    lines.push(assistant(m + 1, `n${i}`, usage(0, 10), [{ type: "text", text: `Next step ${i}` }, { type: "tool_use", id: `x${i}`, name: "Read", input: { file_path: `/a/${i}.py` } }]));
+    lines.push(result(m + 1, `x${i}`, "ok"));
+  }
+  // A blocking hook and a plain system message are not injected text.
+  lines.push({ type: "attachment", timestamp: at(0), attachment: { type: "hook_blocking_error", hookEvent: "PreToolUse", hookName: "PreToolUse:Bash" } });
+  lines.push({ type: "attachment", timestamp: at(0), attachment: { type: "hook_system_message", hookEvent: "Stop", hookName: "Stop", content: "Running checks" } });
+  write(join(proj, "s1.jsonl"), lines);
+}
+
+test("a hook that injects text many times is flagged F6 and sampled with the step after each fire", () => {
+  const home = mkdtempSync(join(tmpdir(), "home-"));
+  hookSession(home, 60);
+  const sessions = loadSessions(join(home, ".claude", "projects", "-p"), new Date(0));
+  const fires = sessions[0].main.hooks.fires;
+  assert.equal(fires.length, 60, "blocks and system messages are not fires");
+  assert.equal(fires[0].command, "command hook 3");
+  assert.equal(fires[0].next.text, "Next step 0", "the step after the tool call's own response");
+  assert.equal(fires[0].next.tools[0].name, "Read");
+  const r = measure({ since: new Date(at(-60)), until: new Date(at(500)), sessions });
+  const f6 = r.signals.find((s) => s.id === "F6");
+  assert.ok(f6, "F6");
+  assert.match(f6.examples[0], /PreToolUse:Bash.*60 fires, \d+k? tokens, 1 sessions/);
+  const run = spawnSync(process.execPath, [join(SCRIPTS, "measure.mjs"), "--hook", "cost-guard", "--project", "/p", "--days", "36500"], { encoding: "utf8", env: { ...process.env, HOME: home } });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /60 fires/);
+  assert.match(run.stdout, /injected: Cost check/);
+  assert.match(run.stdout, /next tool: Read/);
+  assert.equal(run.stdout.match(/^--- /gm).length, 5);
+});
+
+test("a hook with few fires is not flagged", () => {
+  const home = mkdtempSync(join(tmpdir(), "home-"));
+  hookSession(home, 10);
+  const sessions = loadSessions(join(home, ".claude", "projects", "-p"), new Date(0));
+  const r = measure({ since: new Date(at(-60)), until: new Date(at(500)), sessions });
+  assert.ok(!r.signals.some((s) => s.id === "F6"));
+});
+
 test("--agents prints per type and compares periods", () => {
   const home = mkdtempSync(join(tmpdir(), "home-"));
   const proj = join(home, ".claude", "projects", "-p");
