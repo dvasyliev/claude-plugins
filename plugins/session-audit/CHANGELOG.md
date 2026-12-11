@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (2026-12-11)
+
+### Features
+
+- flag hooks that inject text many times and sample them with --hook (d78f002)
+
 ## 1.1.0 (2026-12-08)
 
 ### Features
