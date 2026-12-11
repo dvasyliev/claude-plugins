@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.0 (2026-12-11)
+
+### Features
+
+- add all skill running cost and issues in one report (2fe785c)
+
 ## 3.0.0 (2026-12-11)
 
 ### Breaking
