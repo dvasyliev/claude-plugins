@@ -40,7 +40,9 @@ Last, measure what the review itself cost and put it under Limits:
 node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --session ${CLAUDE_SESSION_ID} --days 1 --total
 ```
 
-Ask the user which fixes to apply (multi-select). Make no changes before that.
+Before asking, give a short summary in chat, even when the full report went to a file (the question dialog hides what is above it): per group (Cost, Issues), the counts of Critical, Important and Minor, then one line per Critical and Important item (what happened, how often or how much, the fix) and the Minor items as one line, with the link to the saved report.
+
+Then ask the user which fixes to apply (multi-select). Make no changes before that.
 
 ## Do not propose
 
