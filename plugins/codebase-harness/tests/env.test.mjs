@@ -94,7 +94,26 @@ test('env-sync skips the paths in .harness-env-sync-ignore', () => {
   assert.doesNotMatch(r.out, /VENDOR_KEY/);
 });
 
-test('env-sync does not ask for the variables Claude Code sets', () => {
-  const r = check({ '.env.example': 'APP_URL=\n', 'app/a.ts': 'process.env.APP_URL; process.env.CLAUDE_PROJECT_DIR;\n' });
+test('env-sync does not ask for the variables Claude Code or the system sets', () => {
+  const r = check({
+    '.env.example': 'APP_URL=\n',
+    'app/a.ts': 'process.env.APP_URL; process.env.CLAUDE_PROJECT_DIR; process.env.USER; process.env.TMPDIR;\n',
+  });
   assert.equal(r.status, 0, r.out);
+});
+
+test('env-sync needs no entry for a $NAME in .harness-env-sync-ignore, even with no .env.example', () => {
+  const r = check({
+    '.harness-env-sync-ignore': '$APP_TEST_FLAG  # set by the tests\n',
+    'app/a.py': 'import os\nos.environ.get("APP_TEST_FLAG")\n',
+  });
+  assert.equal(r.status, 0, r.out);
+  const missing = check({
+    '.harness-env-sync-ignore': '$APP_TEST_FLAG\n',
+    '.env.example': 'APP_URL=\n',
+    'app/a.py': 'import os\nos.getenv("APP_TEST_FLAG")\nos.getenv("APP_OTHER")\n',
+  });
+  assert.equal(missing.status, 1);
+  assert.match(missing.out, /The code reads APP_OTHER/);
+  assert.doesNotMatch(missing.out, /APP_TEST_FLAG/);
 });
