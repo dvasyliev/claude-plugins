@@ -2,7 +2,7 @@
 
 Each entry: the **signal** (a line of `measure.mjs`, or what to read when the script cannot see it), **why** it costs, the **fix** and where it goes, and **skip when** (cases that are not a problem). IDs match the script's signal lines. Before proposing a settings key, env variable or frontmatter field, check its name and effect in the current Claude Code docs: these change between versions.
 
-Price a fix before proposing it: a change worth $5 a month is not worth a rule every session reads.
+Price a fix before proposing it. A change worth $5 a month is not worth a rule every session reads: it still goes to Minor, with that said.
 
 ## A. Start context (paid on every step of every session)
 
@@ -74,7 +74,7 @@ Price a fix before proposing it: a change worth $5 a month is not worth a rule e
 
 **E2. The same commands over and over.** Signal: `E2`, command shapes used 15+ times in 2+ sessions. A sequence always run together (sync, then check, then upload) belongs in one command.
 
-**E3. Rules a check could enforce.** Read: author corrections (`--prompts`) and repeated tool errors (F1) about format, naming, paths, forbidden calls. Fix: a linter rule, a check script or a hook instead of prose; remove the prose.
+**E3. Rules a check could enforce.** Read: author corrections (group I) and repeated tool errors (F1) about format, naming, paths, forbidden calls. Fix: a linter rule, a check script or a hook instead of prose; remove the prose.
 
 **E4. Browser work done by clicking or snapshots.** Signal: `E4`, 30+ page snapshots in a session, and large `take_snapshot`/`evaluate_script` results. Fix: an API call, or one page script that does the whole step and returns only the needed values; snapshots to a file.
 
@@ -84,15 +84,33 @@ Price a fix before proposing it: a change worth $5 a month is not worth a rule e
 
 **F1. Tool errors and retries.** Signal: `F1`. Read a few errors: a command that fails the same way across sessions needs a fixed script or a rule at that step.
 
-**F2. Permission prompts and denials.** Signal: `F2`, calls refused by a permission rule, the auto-mode classifier or a hook, or rejected by the user. A user's rejection is often a correction: read it as F4. Fix: an allowlist for safe read-only commands (the `fewer-permission-prompts` skill), never loosening rules about deleting or publishing.
+**F2. Permission prompts and denials.** Signal: `F2`, calls refused by a permission rule, the auto-mode classifier or a hook, or rejected by the user. A user's rejection is often a correction: read it as I5. Fix: an allowlist for safe read-only commands (the `fewer-permission-prompts` skill), never loosening rules about deleting or publishing.
 
 **F3. Slow or blocking hooks.** Signal: `F3`, Stop-hook minutes and blocks. Why: a Stop hook that re-runs full checks, or blocks on someone else's red test, adds minutes and an extra turn to every reply. Fix: skip when nothing changed or the code already passed; block once per set of failures; run only affected tests.
 
-**F4. Author corrections.** Read: `--prompts` of the sessions with the most author messages per step. A correction repeated across sessions is a missing rule: one sentence in the skill or agent at the step where it applies. Group by kind (format of answers, what to ask, what not to do).
+**F4. Author corrections.** Moved to the `issues` group: see group I.
 
 **F5. Waiting by polling.** Signal: `F5`, `sleep` and wait loops. Fix: background runs with completion notices, a monitor tool, or one script that waits.
 
 **F6. Hooks that inject text and change nothing.** Signal: `F6`, a hook (event, name, command, start of its text) that put text into the context 50+ times in the period, with fires, ~tokens and sessions; sorted by tokens. Blocks and denials are not counted (F2, F3). Why: every fire adds the text to the context, where it is re-sent on every later step until compaction; a hint Claude never acts on is pure cost. Read: run `--hook <text>` (a part of the hook's name, command or text) for up to 5 fires spread over the period: the injected text and the very next step (text, tool calls). Did the step follow the hint (a different tool, a shorter command, a question to the author), or would it be the same without it? The script does not judge; the same step in all samples means the hook is ignored. Fix: if never acted on, remove it, shorten it, or fire it only where it is meant for (a narrower matcher, a condition in the script, once per session); turn it into a block when the thing must not happen. Skip when: the text is what Claude needs at that moment (a rule for this exact tool, a one-time session setup) and the samples show it is followed.
+
+## I. Issues (the `issues` group: mistakes the author had to catch)
+
+Source: `measure.mjs --issues`, read by batch subagents (see SKILL.md section 4). Every item names a session id and the quoted message. Levels: Critical, Important, Minor, set as in SKILL.md. Skip when: the author changed their mind or gave a new requirement (a re-run they asked for is not a mistake).
+
+**I1. Correction.** The author says the agent did something wrong or not as wanted ("no, ...", "I said ...", "why did you ..."). Fix: one sentence in the skill, agent or rule at the step where it applies; a check or hook when a tool can enforce it (E3).
+
+**I2. Repeated instruction.** The same thing said 2+ times, in one session or several ("don't ...", "always ..."), even without "fix it". Always Critical. Fix: the rule goes where the agent reads it at that step (the skill or agent file, not a long CLAUDE.md), and a check when possible.
+
+**I3. Broken existing rule.** The agent did what a rule in CLAUDE.md, `.claude/rules/`, a skill or an agent file forbids, or skipped what it requires. Always Critical. Two causes, find which: the rule is not where the agent reads it at that step (move it), or it is too long or buried (shorten it, or make a check or hook).
+
+**I4. The agent repeats its own mistake.** The same failing command, the same rejected approach or the same tool error 2+ times in a session (`error N×:` lines, repeated rejections), with no author message about it. Fix: a fixed script or one sentence at that step.
+
+**I5. User rejection.** A tool call the user rejected (`REJECTED` lines), with their reason when given. The reason is a correction: read it as I1/I2. A rejection with no reason: read the author's next message. A call refused by a rule or hook is not a user rejection: say so, and ask whether the rule or the agent is wrong (F2).
+
+**I6. Damage.** The mistake broke, deleted or published something, or wasted a paid step. Always Critical, even when said once. Fix: a check or hook before the action, or a confirmation step.
+
+Format, language, style and wording corrections are Minor.
 
 ## G. One run (the run that just finished in this conversation)
 

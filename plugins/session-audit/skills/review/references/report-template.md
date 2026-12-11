@@ -2,6 +2,24 @@
 
 Fill every section from `measure.mjs` output and your reading; drop a section only when it has nothing (say "none" in Summary instead). Numbers come from the script, never estimated. Write in the language the user speaks; keep ids, file names and commands as they are. Name sessions by their first prompt with the short id after it; when that prompt says nothing ("go", a pasted JSON), use the id and what the session did, from `--prompts` if you read it. The window is the script's `Window` line: `--days N` counts back N×24 h from now, so it spans N+1 dates.
 
+Every group ends with a "Findings and fixes" section in three levels, **Critical**, **Important** and **Minor**, with the thresholds from SKILL.md. Nothing is dropped for being small: small items go to Minor. A level with no items says "none". Every table has these columns:
+
+| # | Issue/Fix | Sessions (count) | Change (file and edit) | Saving or why |
+|--:|:--|:--|:--|:--|
+
+- `cost`: Issue/Fix = the fix, with its finding ID; Saving = ~$/week or minutes.
+- `issues`: Issue/Fix = the mistake, with the quoted author message; Saving or why = the rule it broke, or why it matters (damage, wasted paid step, said N times).
+- `rework`: Issue/Fix = the type and its numbers; Saving = the rework $ the fix would remove.
+
+## Layout by group
+
+- `cost`: the Cost template below (sections 1–10).
+- `issues`: the Issues template below.
+- `rework`: the Rework template below.
+- `all`: one report: Summary (cost, issues and rework lines, then "Do first"), then Cost (sections 2–9, with its Findings and fixes), Issues, Rework, and one Limits at the end.
+
+## Cost
+
 ```markdown
 # Claude Code sessions: <project or "all projects">, <from> – <to>
 
@@ -9,7 +27,8 @@ Fill every section from `measure.mjs` output and your reading; drop a section on
 
 - Cost: $<total> API-equivalent (main $<main>, subagents $<agents>), <N> sessions, <N> subagents, <N> steps.
 - Biggest loss: <one line: the finding that costs most, with $>.
-- Do first: <the 1–2 fixes from section 10, with expected saving>.
+- Issues: <N> mistakes (<N> Critical), <N> rejections; rework: <N> types with 30%+ rework. (In `all` only.)
+- Do first: <the 1–2 fixes from Critical, with expected saving>.
 - Against the last report (<date>): <cost per day then and now, signals that went away or grew, which proposed fixes show in the numbers>. Drop this line when there is no earlier report.
 
 ## 2. Cost and shares
@@ -60,9 +79,9 @@ From the `Cache rewrites` line and B1/B3/B4.
 |:--|--:|--:|--:|:--|:--|
 <top 5 from `Costliest responses`, cause as the script prints it>
 
-## 9. Findings
+## 9. Findings and fixes
 
-Group by catalogue letter (A start context, B context in a session, C main session, D subagents, E instructions → scripts, F friction, G the run). Per finding:
+Per finding, grouped by catalogue letter (A start context, B context in a session, C main session, D subagents, E instructions → scripts, F friction, G the run):
 
 ### <ID>. <short name>
 - **Fact:** <number from the script or from reading, with session examples>.
@@ -70,15 +89,23 @@ Group by catalogue letter (A start context, B context in a session, C main sessi
 
 Intentional choices (an agent kept on Opus by a project rule, Desktop for a short job): one line each under "Not a problem".
 
-## 10. Fixes, ranked
+Then the fixes, by saving per week (thresholds in SKILL.md):
 
-At most 7, by saving per effort:
+### Critical
 
-| # | Fix | Finding | Change (file and edit) | Saving |
+| # | Fix | Sessions (count) | Change (file and edit) | Saving |
 |--:|:--|:--|:--|--:|
-| 1 | <what> | <ID> | <`path`: what changes> | ~$<x>/week or <min> |
+| 1 | <what> (<ID>) | <ids> (<N>) | <`path`: what changes> | ~$<x>/week or <min> |
 
-## 11. Limits
+### Important
+
+<same table>
+
+### Minor
+
+<same table; a fix worth less than it costs to keep goes here, with that said>
+
+## 10. Limits
 
 - Prices are API list prices, not the bill on a subscription. Claude Code's own total for the same sessions: $<from the Check line> against the script's $<…> (it also counts compaction summaries and side calls the transcripts do not show).
 - <Unpriced models, if the script named any: priced as Opus 5.>
@@ -86,18 +113,64 @@ At most 7, by saving per effort:
 - <What the script could not see: e.g. the content of claude.ai connectors, author corrections read only in <N> sessions.>
 ```
 
-## Agents mode report
+## Issues
 
 ```markdown
-# Agents: <project>, <window> [compared with <window>]
+# Issues: <project or "all projects">, <from> – <to>
+
+## Summary
+
+- Read: <N> sessions with author messages, <N> author messages, <N> rejections, <N> repeated errors (the `Total:` line), in <N> batches.
+- Mistakes: <N> Critical, <N> Important, <N> Minor; <N> of them break a rule that already exists.
+- Do first: <the 1–2 Critical fixes>.
+
+## Findings and fixes
+
+For every item: the catalogue ID (I1–I6), the quoted author message (or the rejection or the error), the session ids with the count, what the agent did wrong, and the rule it broke if one exists.
+
+### Critical
+
+| # | Issue | Sessions (count) | Change (file and edit) | Why |
+|--:|:--|:--|:--|:--|
+| 1 | <I2: "<quoted message>"> <what the agent did wrong> | <ids> (<N>) | <`path`: the sentence to add at the step where it applies, or the check or hook> | <said N times / broke `<rule file>` / broke, deleted or published / wasted a paid step> |
+
+### Important
+
+<same table; Change filled when a fix is clear>
+
+### Minor
+
+<same table: answer format, language, style, wording>
+```
+
+## Rework
+
+```markdown
+# Rework: <project>, <window> [compared with <window>]
 
 | Type | Runs | $/run | Min/run | Total $ | Rework $ (share) | First pass (tasks) | Rounds | Tool errors |
 |:--|--:|--:|--:|--:|--:|--:|--:|--:|
-<rows as the script prints them; with --compare, before → now>
+<rows as the script prints them, worst rework first; with --compare, before → now>
 
 - Task keys: <how tasks were matched, from the header>.
 - Top rework: <the tasks, with runs and $, and whether they were failures or asked-for re-runs>.
-- Findings: <D8/D9 with type and numbers; for a comparison, what moved and whether the change explains it>.
-- Fixes: <at most 3, file and edit, expected saving>.
+
+## Findings and fixes
+
+D8/D9 per type, with numbers; for a comparison, what moved and whether the change explains it. Types worst first, in the three levels:
+
+### Critical
+
+| # | Fix | Sessions (count) | Change (file and edit) | Saving |
+|--:|:--|:--|:--|--:|
+| 1 | <type: rework share, first pass> | <ids> (<N>) | <`path`: the rule the writer lacks, or the reviewer's rule to fix> | ~$<x> rework |
+
+### Important
+
+<same table>
+
+### Minor
+
+<same table>
 ```
 

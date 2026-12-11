@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { batchesOf } from "../skills/review/scripts/issues.mjs";
 import { clip, measure } from "../skills/review/scripts/measure.mjs";
 import { authorText, bashHead, isAuthorPrompt, loadSessions, parseFile, priceOf, relatedDirs } from "../skills/review/scripts/parse.mjs";
 
@@ -204,6 +205,58 @@ test("a hook with few fires is not flagged", () => {
   const sessions = loadSessions(join(home, ".claude", "projects", "-p"), new Date(0));
   const r = measure({ since: new Date(at(-60)), until: new Date(at(500)), sessions });
   assert.ok(!r.signals.some((s) => s.id === "F6"));
+});
+
+test("--issues prints the author's messages, rejections with their reason and repeated errors; skips quiet sessions", () => {
+  const home = mkdtempSync(join(tmpdir(), "home-"));
+  const proj = join(home, ".claude", "projects", "-p");
+  mkdirSync(proj, { recursive: true });
+  const said = "The user doesn't want to proceed with this tool use. The tool use was rejected. To tell you how to proceed, the user said:\nUse the Edit tool, not sed";
+  write(join(proj, "bbbbbbbb-1.jsonl"), [
+    prompt(0, "Fix the lesson text"),
+    assistant(1, 1, usage(0, 10), [bash("a", "sed -i s/a/b/ x.md"), bash("b", "npm test"), bash("c", "npm test")]),
+    result(2, "a", said, true),
+    result(2, "b", "Error: missing script: test\n  at x", true),
+    result(2, "c", "Error: missing script: test\n  at y", true),
+    prompt(3, `No, never rewrite files with sed. ${"long ".repeat(200)}`),
+    assistant(4, 2, usage(0, 10), [bash("d", "rm x")]),
+    result(5, "d", "Permission to use Bash has been denied.", true, REJECT),
+  ]);
+  write(join(proj, "cccccccc-1.jsonl"), [prompt(0, "One message only"), assistant(1, 1, usage(0, 10))]);
+  const out = join(mkdtempSync(join(tmpdir(), "issues-out-")), "issues.txt");
+  const run = spawnSync(process.execPath, [join(SCRIPTS, "measure.mjs"), "--issues", "--out", out, "--project", "/p", "--days", "36500"], { encoding: "utf8", env: { ...process.env, HOME: home } });
+  assert.equal(run.status, 0, run.stderr);
+  // Stdout is only the total line, the file and the batches: never the sessions' text.
+  const head = run.stdout.trim().split("\n");
+  assert.match(head[0], /^Total: 1 sessions, 2 author messages, 2 rejections, 1 repeated errors, ~\d+ tokens$/);
+  assert.ok(head[1].startsWith(`File: ${out} (`));
+  assert.match(head[2], /^batch 1: bbbbbbbb\.\.bbbbbbbb, lines 1-6 \(~\d+ tokens\)$/);
+  assert.equal(head.length, 3);
+  assert.ok(!run.stdout.includes("Fix the lesson text"));
+  const lines = readFileSync(out, "utf8").trim().split("\n");
+  assert.equal(lines.length, 6);
+  assert.match(lines[0], /^bbbbbbbb proj: Fix the lesson text/);
+  assert.ok(lines.some((l) => /REJECTED Bash: sed -i s\/a\/b\/ x\.md \(reason: Use the Edit tool, not sed\)/.test(l)));
+  assert.ok(lines.some((l) => /REJECTED Bash: rm x \(refused by a rule or hook\)/.test(l)));
+  assert.ok(lines.includes("error 2×: Error: missing script: test"));
+  const long = lines.find((l) => l.includes("No, never rewrite"));
+  assert.ok(long.length <= 500 + 14, "a message is cut to 500 chars");
+  assert.ok(!lines.join("\n").includes("cccccccc"), "a session with one author message is skipped");
+});
+
+test("--issues splits sessions into batches of whole sessions, line ranges that cover the file", () => {
+  const block = (id, n) => ({ id, lines: Array.from({ length: n }, (_, i) => `${i}${"x".repeat(1999)}`), messages: 1, rejections: 0, errors: 0 });
+  // ~500 tokens a line: 40 + 10 lines (~25k) fit one 30k batch; the 100-line session (~50k) stands alone, and the next one starts a new batch.
+  const batches = batchesOf([block("aaaaaaaa", 40), block("bbbbbbbb", 10), block("cccccccc", 100), block("dddddddd", 5)]);
+  assert.deepEqual(batches.map((b) => [b.first, b.last, b.from, b.to]), [["aaaaaaaa", "bbbbbbbb", 1, 50], ["cccccccc", "cccccccc", 51, 150], ["dddddddd", "dddddddd", 151, 155]]);
+});
+
+test("--rework is an alias of --agents", () => {
+  const home = mkdtempSync(join(tmpdir(), "home-"));
+  mkdirSync(join(home, ".claude", "projects", "-p"), { recursive: true });
+  const run = spawnSync(process.execPath, [join(SCRIPTS, "measure.mjs"), "--rework", "--project", "/p", "--compare", "bad"], { encoding: "utf8", env: { ...process.env, HOME: home } });
+  assert.equal(run.status, 2);
+  assert.match(run.stderr, /--compare/);
 });
 
 test("--agents prints per type and compares periods", () => {

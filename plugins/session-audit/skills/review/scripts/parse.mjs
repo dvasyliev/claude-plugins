@@ -168,6 +168,7 @@ export function parseFile(file) {
         const text = resultText(c.content);
         call.resultChars = text.length;
         call.error = Boolean(c.is_error);
+        if (call.error) call.errorText = text.slice(0, 600);
         call.denied = d.permissionDecision?.decision === "reject" || (call.error && text.startsWith("The user doesn't want to proceed"));
       }
       continue;
