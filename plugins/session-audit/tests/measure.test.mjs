@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { batchesOf } from "../scripts/issues.mjs";
 import { clip, measure } from "../scripts/measure.mjs";
 import { authorText, bashHead, isAuthorPrompt, loadSessions, parseFile, priceOf, relatedDirs } from "../scripts/parse.mjs";
+import { sourcesLines } from "../scripts/sources.mjs";
 
 const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts");
 const at = (min) => new Date(Date.UTC(2026, 11, 1, 10, 0) + min * 60_000).toISOString();
@@ -288,4 +289,20 @@ test("--agents prints per type and compares periods", () => {
   assert.equal(run("--task-key", "(").status, 2);
   const json = JSON.parse(run("--json").stdout);
   assert.ok(json.rows.some((r) => r.type === "checker" && r.firstPass === 1));
+});
+
+test("--sources prices a block by its tokens and the steps it stays in context, and names plugin skills by folder", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sources-"));
+  write(join(dir, "s.jsonl"), [
+    prompt(0, "Base directory for this skill: /h/.claude/plugins/cache/m/humanizer/4.0.0\nbody"),
+    assistant(1, 1, usage(0, 10), [bash("g", "cd x && rtk grep -n a b")]),
+    result(2, "g", "x".repeat(4_000)), // 1000 tokens, in context for the 2 steps below
+    assistant(3, 2, usage(0, 10)),
+    assistant(4, 3, usage(0, 10)),
+  ]);
+  const text = sourcesLines(loadSessions(dir, new Date(0)), { since: new Date(0), until: new Date(), top: 5 }).join("\n");
+  // Opus 5.5: write $5, read $0.2 per million: 1000 × (5 + 2 × 0.2) / 1e6 = $0.0054
+  assert.match(text, /Bash: file reads\/search: grep \| \$0\.0 \| 0\.00M \| 1 \| 2/);
+  assert.match(text, /skill text: humanizer \|/);
+  assert.match(text, /Cost of context by source: \$0/);
 });

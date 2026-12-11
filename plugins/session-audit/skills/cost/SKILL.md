@@ -21,6 +21,7 @@ To look closer at a flagged session, only these (on the 3–5 sessions the signa
 node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --prompts <id>   # the author's messages and the session's subagents
 node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --scripts <id>   # the first lines of each inline script
 node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --hook <text>    # F6: 5 fires of one hook with the step after each
+node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --sources        # when asked what fills "Your prompts" or which Bash/Read calls cost most: $ per source of context (tool results by command and path, attachments, hooks, skill texts, subagent prompts), by kind, session and agent type; takes ~30 s a week
 ```
 
 Before/after: run the command over each period (`--since`/`--until`) and compare the cost per day and the signal counts.

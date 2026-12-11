@@ -55,6 +55,7 @@ The script also runs on its own:
 ```bash
 node scripts/measure.mjs --all --days 14
 node scripts/measure.mjs --prompts <session id>
+node scripts/measure.mjs --sources --days 7   # $ per source of context: tool results, attachments, hooks, skill texts
 node scripts/measure.mjs --issues --days 7   # writes a file, prints the total and the batches
 node scripts/measure.mjs --agents --since 2026-12-01 --compare 2026-11-24..2026-11-30
 ```

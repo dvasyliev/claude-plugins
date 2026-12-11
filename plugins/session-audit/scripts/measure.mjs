@@ -8,6 +8,8 @@
 //        node measure.mjs --scripts <id-prefix>   inline scripts written in one session (first lines)
 //        node measure.mjs --hook <text>           up to 5 fires of one text-injecting hook (name, command or text start):
 //                                          the injected text and the assistant step right after it
+//        node measure.mjs --sources               what each source of context costs (tool results by command and path, attachments,
+//                                          hooks, skill texts, subagent prompts and hand-backs, messages), by kind, session and agent type
 //        node measure.mjs --agents [--task-key <regex>] [--compare YYYY-MM-DD..YYYY-MM-DD] [--json]
 //                                          per subagent type: cost, time, rework, first-pass verdicts (agents.mjs); --rework is the same
 //        node measure.mjs --issues [--out <file>] every author message, rejected tool call and repeated tool error per session,
@@ -19,6 +21,7 @@ import { pathToFileURL } from "node:url";
 import { agentMetrics } from "./agents.mjs";
 import { printIssues } from "./issues.mjs";
 import { INLINE_SCRIPT, PROJECTS_DIR, bashHead, loadSessions, relatedDirs } from "./parse.mjs";
+import { sourcesLines } from "./sources.mjs";
 
 // Thresholds of the catalogue signals.
 export const T = {
@@ -442,7 +445,8 @@ function main() {
   if (opt("agents") || opt("rework")) return agentsMode();
   const data = load();
   if (!data.sessions.length) { console.log("No sessions in this window."); process.exit(0); }
-  if (opt("issues")) printIssues(data.sessions, opt("out"));
+  if (opt("sources")) console.log(sourcesLines(data.sessions, data).join("\n"));
+  else if (opt("issues")) printIssues(data.sessions, opt("out"));
   else if (typeof opt("hook") === "string") printHook(data.sessions, opt("hook"));
   else if (opt("prompts")) printPrompts(data.sessions);
   else if (opt("scripts")) printScripts(data.sessions);
