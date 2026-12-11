@@ -231,7 +231,7 @@
       }
     },
     "basedpyright": {
-      "description": "Python type checking with basedpyright on every turn.",
+      "description": "Python type checking with basedpyright: the changed .py files at the end of every turn, the whole project in the `check` script.",
       "group": "python",
       "category": "types",
       "required": true,
@@ -239,18 +239,23 @@
         "basedpyright": {
           "command": "uv run basedpyright",
           "description": "Python types (basedpyright)"
+        },
+        "basedpyright-changed": {
+          "command": "bash .claude/hooks/on-changed.sh '*.py' uv run basedpyright",
+          "description": "Python types of the changed .py files only; the Stop hook runs it"
         }
       },
       "checks": [
         {
           "name": "basedpyright",
-          "script": "basedpyright"
+          "script": "basedpyright",
+          "turnScript": "basedpyright-changed"
         }
       ],
       "devDependencies": ["basedpyright"]
     },
     "prettier": {
-      "description": "Prettier formats each file Claude edits and is checked at the end of every turn.",
+      "description": "Prettier formats each file Claude edits; the changed files are checked at the end of every turn, the whole repo in the `check` script.",
       "group": "js",
       "root": true,
       "category": "formatting",
@@ -264,6 +269,10 @@
           "command": "prettier --check .",
           "description": "Prettier check only"
         },
+        "format:changed": {
+          "command": "bash .claude/hooks/on-changed.sh '*' prettier --check --ignore-unknown --no-error-on-unmatched-pattern",
+          "description": "Prettier check of the changed files only (the Stop hook runs it); nothing to check passes"
+        },
         "format:file": {
           "command": "prettier --write",
           "description": "Prettier on one file (used by the edit hook)"
@@ -272,7 +281,8 @@
       "checks": [
         {
           "name": "format",
-          "script": "format:check"
+          "script": "format:check",
+          "turnScript": "format:changed"
         }
       ],
       "fileChecks": [

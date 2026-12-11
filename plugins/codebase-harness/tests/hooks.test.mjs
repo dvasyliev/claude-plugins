@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -160,6 +160,61 @@ test('check-all.sh runs turnCommand at the end of a turn and command with --forc
   writeFileSync(join(dir, 'a.ts'), 'x\n');
   assert.match(run(dir, 'check-all.sh', [], '{}').stderr, /^changed$/m);
   assert.match(run(dir, 'check-all.sh', ['--force']).stderr, /^full$/m);
+});
+
+test('check-all.sh runs the checks in parallel and reports the failing ones in catalog order', () => {
+  const dir = project({
+    checks: [
+      { name: 'slow-bad', command: 'sleep 1; echo first; false' },
+      { name: 'ok', command: 'sleep 1' },
+      { name: 'fast-bad', command: 'echo second; false' },
+    ],
+    fileChecks: [],
+  });
+  const started = Date.now();
+  const r = run(dir, 'check-all.sh', ['--force']);
+  assert.equal(r.status, 2);
+  assert.ok(Date.now() - started < 1900, 'the two one-second checks overlap');
+  assert.ok(r.stderr.indexOf('== slow-bad failed ==') < r.stderr.indexOf('== fast-bad failed =='));
+  assert.match(r.stderr, /first/);
+  assert.match(r.stderr, /second/);
+  assert.deepEqual(r.stdout.match(/^== .*$/gm), ['== slow-bad', '== ok', '== fast-bad']);
+  assert.equal(existsSync(join(dir, '.git/checks-green')), false);
+});
+
+test('check-all.sh writes the green stamp after parallel checks all pass, and leaves no temp files', () => {
+  const dir = project({ checks: [{ name: 'a', command: 'sleep 0.2' }, { name: 'b', command: 'true' }], fileChecks: [] });
+  const tmp = mkdtempSync(join(tmpdir(), 'tmpdir-'));
+  const r = run(dir, 'check-all.sh', ['--force'], '', { TMPDIR: tmp });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(existsSync(join(dir, '.git/checks-green')));
+  assert.deepEqual(readdirSync(tmp), []);
+});
+
+// The changed-files helper that the `format:changed` and `basedpyright-changed` scripts run (each module brings a copy).
+const modules = join(dirname(fileURLToPath(import.meta.url)), '..', 'modules');
+const onChanged = join(modules, 'js/prettier/all/.claude/hooks/on-changed.sh');
+const onChangedPython = join(modules, 'python/basedpyright/all/.claude/hooks/on-changed.sh');
+
+test('on-changed.sh passes the changed and untracked files, spaces included, and skips deleted and ignored ones', () => {
+  const dir = project({}, { '.gitignore': 'ignored.py\n', 'old.py': 'x\n', 'kept.py': 'x\n', 'a b.py': 'x\n' });
+  writeFileSync(join(dir, 'a b.py'), 'y\n');
+  writeFileSync(join(dir, 'new file.py'), 'y\n');
+  writeFileSync(join(dir, 'ignored.py'), 'y\n');
+  writeFileSync(join(dir, 'note.md'), 'y\n');
+  unlinkSync(join(dir, 'old.py'));
+  const go = (glob) => spawnSync('bash', [onChanged, glob, 'printf', '[%s]'], { cwd: dir, encoding: 'utf8', env: cleanEnv() });
+  const r = go('*.py');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.stdout.split(/(?<=\])(?=\[)/).sort(), ['[a b.py]', '[new file.py]']);
+  assert.match(go('*').stdout, /\[note\.md\]/);
+  assert.equal(readFileSync(onChanged, 'utf8'), readFileSync(onChangedPython, 'utf8'));
+});
+
+test('on-changed.sh succeeds without running the command when nothing changed', () => {
+  const dir = project({});
+  const r = spawnSync('bash', [onChanged, '*.py', 'false'], { cwd: dir, encoding: 'utf8', env: cleanEnv() });
+  assert.equal(r.status, 0);
 });
 
 test('check-all.sh --force always reports red', () => {

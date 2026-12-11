@@ -43,23 +43,19 @@ if ! $force; then
   [ "$(cat "$stamp" 2>/dev/null)" = "$state" ] && exit 0
 fi
 
-# Run each check below and collect the errors.
-failed=""
-names=""
-run() {
-  local name=$1 out
+# Each check runs in the background with its output in its own file; the results are read in catalog order afterwards.
+tmp=$(mktemp -d) || exit 0
+trap 'rm -rf "$tmp"' EXIT
+count=0
+start() {
+  local name=$1 i=$count
   shift
-  $force && echo "== $name"
-  if ! out=$("$@" 2>&1); then
-    names+="${names:+, }$name"
-    failed+="== $name failed ==
-$(tail -15 <<<"$out")
-
-"
-  fi
+  count=$((count + 1))
+  printf '%s' "$name" >"$tmp/$i.name"
+  ("$@" >"$tmp/$i.out" 2>&1 </dev/null; echo $? >"$tmp/$i.rc") &
 }
 
-# The checks the installed harness modules list in .claude/harness.json, in order.
+# The checks the installed harness modules list in .claude/harness.json, all started at once.
 # One JSON record per line, so a command keeps its backslashes and newlines.
 # At the end of a turn a check's `turnCommand` (only the tests the changes affect) runs in place of its full `command`.
 while IFS= read -r check; do
@@ -69,8 +65,26 @@ while IFS= read -r check; do
   else
     command=$(jq -r '.turnCommand // .command' <<<"$check")
   fi
-  run "$name" bash -c "$command" </dev/null
+  start "$name" bash -c "$command"
 done < <(jq -c '.checks[]' .claude/harness.json)
+wait
+
+# Collect the errors, in the order of the catalog.
+failed=""
+names=""
+i=0
+while [ "$i" -lt "$count" ]; do
+  name=$(cat "$tmp/$i.name")
+  $force && echo "== $name"
+  if [ "$(cat "$tmp/$i.rc" 2>/dev/null || echo 1)" != "0" ]; then
+    names+="${names:+, }$name"
+    failed+="== $name failed ==
+$(tail -15 "$tmp/$i.out")
+
+"
+  fi
+  i=$((i + 1))
+done
 
 # Red: send Claude back to fix, once per set of failing checks; the same set on the next run only
 # warns, so a failure Claude cannot fix (another agent's files) does not block every turn.
