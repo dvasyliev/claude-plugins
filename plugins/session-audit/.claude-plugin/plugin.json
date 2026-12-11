@@ -1,7 +1,7 @@
 {
   "name": "session-audit",
   "version": "3.0.0",
-  "description": "Audits your Claude Code sessions with two skills (cost, issues): where tokens, money and time go, which mistakes you or reviewers had to catch (including subagent rework), and what to change.",
+  "description": "Audits your Claude Code sessions with three skills (cost, issues, all): where tokens, money and time go, which mistakes you or reviewers had to catch (including subagent rework), and what to change.",
   "author": { "name": "Dmytro Vasyliev" },
   "license": "MIT",
   "keywords": ["sessions", "tokens", "cost", "context", "cache", "subagents", "review"]

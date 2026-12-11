@@ -1,6 +1,6 @@
 # Common rules of the session-audit skills
 
-Read this first. Both skills (`cost`, `issues`) follow it. A script measures; you judge. Change nothing until the user picks.
+Read this first. Every skill (`cost`, `issues`, `all`) follows it. A script measures; you judge. Change nothing until the user picks.
 
 Claude Code's own `/usage` (which skills, subagents, plugins and MCP servers used the plan's limit, over 24 h or 7 days), `/insights` (an HTML report of the last month) and `/context` (the current context) show how much. These skills add why, per session, and what to change. When the user only asks how much of the limit is left or went where, point them to `/usage` instead.
 

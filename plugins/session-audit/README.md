@@ -18,7 +18,7 @@ Both skills can review a single run that just finished in the conversation (say 
 
 ## What you get
 
-You choose by choosing the skill: `cost` or `issues`. The report comes from a fixed template. `cost`: summary, cost and shares, where tokens go, sessions, subagents, skills, cache, costliest responses and findings. `issues`: each mistake with your quoted message or the reviewer's verdict, the sessions and how often, and a short rework table per subagent type. Every report ends with fixes in three levels, Critical, Important and Minor (each with the file to change and the expected saving or why it matters). Nothing is dropped for being small; small items go to Minor. Claude saves the report where your project keeps reports, or gives it in chat, then asks which fixes to apply. It changes nothing before you pick.
+You choose by choosing the skill: `cost`, `issues` or `all` (both in one report). The report comes from a fixed template. `cost`: summary, cost and shares, where tokens go, sessions, subagents, skills, cache, costliest responses and findings. `issues`: each mistake with your quoted message or the reviewer's verdict, the sessions and how often, and a short rework table per subagent type. Every report ends with fixes in three levels, Critical, Important and Minor (each with the file to change and the expected saving or why it matters). Nothing is dropped for being small; small items go to Minor. Claude saves the report where your project keeps reports, or gives it in chat, then asks which fixes to apply. It changes nothing before you pick.
 
 For `issues`, the script writes every message you sent, every call you rejected and every repeated tool error of the period to a file. Claude never reads that file itself: subagents read it in batches and report the mistakes.
 
@@ -37,10 +37,11 @@ claude plugin install session-audit@dvasyliev
 
 ## Use
 
-Two commands, each for the current project with its worktrees and subfolders, last 7 days (or one run, when you say "this run"):
+Three commands, each for the current project with its worktrees and subfolders, last 7 days (or one run, when you say "this run"):
 
 - `/session-audit:cost`: money, time, context and cache of sessions.
 - `/session-audit:issues`: every mistake the agent made that you or a reviewer had to catch, with rework and first-pass review verdicts of subagents.
+- `/session-audit:all`: both in one report.
 
 You can also just ask in words; Claude picks the matching skill.
 

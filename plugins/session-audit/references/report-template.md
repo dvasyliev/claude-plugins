@@ -14,6 +14,7 @@ Every report ends with a "Findings and fixes" section in three levels, **Critica
 
 - `cost`: the Cost template below (sections 1–10).
 - `issues`: the Issues template below.
+- `all`: one report: Summary (the cost lines, the issues lines, then "Do first"), then Cost (sections 2–9, with its Findings and fixes), Issues (with its rework table and Findings and fixes), and one Limits at the end.
 
 ## Cost
 
