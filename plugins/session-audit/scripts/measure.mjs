@@ -1,19 +1,27 @@
 #!/usr/bin/env node
-// Measures Claude Code sessions of a period and prints the numbers and the signals of the review skill's
+// Measures Claude Code sessions of a period and prints the numbers and the signals of the session-audit skills'
 // catalogue (references/catalogue.md). Prints only aggregates and flagged rows, never whole transcripts.
 // Usage: node measure.mjs [--project <path> | --all] [--days 7 | --since YYYY-MM-DD] [--until YYYY-MM-DD]
 //                         [--session <id-prefix>|current] [--total]
 //        --total                           one line: the cost of the selected sessions (the audit's own cost)
 //        node measure.mjs --prompts <id-prefix>   author messages of one session (each cut to 300 chars)
 //        node measure.mjs --scripts <id-prefix>   inline scripts written in one session (first lines)
+//        node measure.mjs --hook <text>           up to 5 fires of one text-injecting hook (name, command or text start):
+//                                          the injected text and the assistant step right after it
+//        node measure.mjs --sources               what each source of context costs (tool results by command and path, attachments,
+//                                          hooks, skill texts, subagent prompts and hand-backs, messages), by kind, session and agent type
 //        node measure.mjs --agents [--task-key <regex>] [--compare YYYY-MM-DD..YYYY-MM-DD] [--json]
-//                                          per subagent type: cost, time, rework, first-pass verdicts (agents.mjs)
+//                                          per subagent type: cost, time, rework, first-pass verdicts (agents.mjs); --rework is the same
+//        node measure.mjs --issues [--out <file>] every author message, rejected tool call and repeated tool error per session,
+//                                          written to a file (default: a temp dir); stdout: the total line and the batches (issues.mjs)
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { agentMetrics } from "./agents.mjs";
+import { printIssues } from "./issues.mjs";
 import { INLINE_SCRIPT, PROJECTS_DIR, bashHead, loadSessions, relatedDirs } from "./parse.mjs";
+import { sourcesLines } from "./sources.mjs";
 
 // Thresholds of the catalogue signals.
 export const T = {
@@ -21,7 +29,7 @@ export const T = {
   pause5m: 5 * 60_000, pause1h: 60 * 60_000, bigResult: 20_000, rereads: 3, bigOutput: 4_000,
   smallReads: 150, longActiveH: 8, steps: 400, heavyAgents: 10, tinyAgent: 3, sameTypeAgents: 6,
   outlier: 3, inlineScripts: 10, shapeUses: 15, snapshots: 30, errors: 20, denials: 3, stopHookMin: 5,
-  claudeMdTokens: 4_000, sleeps: 5, agentShare: 0.4, agentShareMin: 5,
+  claudeMdTokens: 4_000, sleeps: 5, agentShare: 0.4, agentShareMin: 5, hookFires: 50,
 };
 const SMALL_READS = new Set(["grep", "rg", "sed", "cat", "ls", "head", "tail", "find", "wc", "awk"]);
 const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
@@ -57,7 +65,31 @@ export function clip(part, since, until) {
   part.compactions = part.compactions.filter(inside);
   part.hooks.stop = part.hooks.stop.filter(inside);
   part.hooks.blocks = part.hooks.blocks.filter(inside);
+  part.hooks.fires = part.hooks.fires.filter(inside);
   return part;
+}
+
+// Hooks that put text into the context (additionalContext), grouped by event, name and command: fires, ~tokens
+// (chars / 4), sessions. Blocks and denials are not here (F2, F3).
+const GENERIC_COMMAND = /^command hook \d+$/;
+function hookGroups(sessions) {
+  const groups = new Map();
+  for (const s of sessions) for (const p of [s.main, ...s.agents]) for (const f of p.hooks.fires) {
+    const command = GENERIC_COMMAND.test(f.command) ? "" : f.command;
+    const key = `${f.name}\u0000${f.command}`;
+    const g = groups.get(key) ?? groups.set(key, { name: f.name, command, generic: f.command, lead: "", leads: {}, fires: [], sessions: new Set(), chars: 0 }).get(key);
+    g.fires.push({ ...f, session: s.id.slice(0, 8) });
+    g.sessions.add(s.id);
+    g.chars += f.chars;
+    const lead = short(f.text, 40);
+    g.leads[lead] = (g.leads[lead] ?? 0) + 1;
+  }
+  for (const g of groups.values()) {
+    g.lead = Object.entries(g.leads).sort((a, b) => b[1] - a[1])[0][0];
+    g.label = `${g.name}${g.command ? ` ${short(g.command, 40)}` : g.generic ? ` [${g.generic}]` : ""} "${g.lead}"`;
+    g.tokens = g.chars / 4;
+  }
+  return [...groups.values()];
 }
 
 function load() {
@@ -258,6 +290,7 @@ function measure({ since, until, sessions, dirs = 1 }) {
   flag("F1", `${T.errors}+ tool errors`, worst(stats.filter((s) => s.errors >= T.errors), (s) => s.errors), (s) => `${s.id} ${s.errors} of ${s.bash} Bash`);
   flag("F2", "permission denials", worst(stats.filter((s) => s.denials >= T.denials), (s) => s.denials), (s) => `${s.id} ${s.denials}`);
   flag("F3", `Stop hooks over ${T.stopHookMin} min or blocking`, worst(stats.filter((s) => s.stopHookMin > T.stopHookMin || s.hookBlocks), (s) => s.stopHookMin), (s) => `${s.id} ${s.stopHookMin.toFixed(1)} min, ${s.hookBlocks} blocks`);
+  flag("F6", `hooks that inject text ${T.hookFires}+ times (--hook <text> shows samples)`, worst(hookGroups(sessions).filter((g) => g.fires.length >= T.hookFires), (g) => g.tokens), (g) => `${g.label} ${g.fires.length} fires, ${k(g.tokens)} tokens, ${g.sessions.size} sessions`);
   flag("F5", "sleep or wait loops", worst(stats.filter((s) => s.sleeps >= T.sleeps), (s) => s.sleeps), (s) => `${s.id} ${s.sleeps}`);
 
   return {
@@ -335,6 +368,27 @@ function printScripts(sessions) {
   }
 }
 
+// Up to five fires of one hook, spread over the period: the injected text and the assistant step right after it.
+// The script does not judge whether the step followed the text.
+function printHook(sessions, query) {
+  const q = String(query).toLowerCase();
+  const found = hookGroups(sessions).filter((g) => `${g.name} ${g.generic} ${Object.keys(g.leads).join(" ")}`.toLowerCase().includes(q));
+  if (!found.length) return console.log(`No hook matching "${query}" injected text in this window.`);
+  const g = found.sort((a, b) => b.tokens - a.tokens)[0];
+  const fires = g.fires.sort((a, b) => a.ts.localeCompare(b.ts));
+  const L = [`${g.label}: ${fires.length} fires, ${k(g.tokens)} tokens, ${g.sessions.size} sessions${found.length > 1 ? ` (${found.length} hooks match, showing the biggest)` : ""}`];
+  const n = Math.min(5, fires.length);
+  for (let i = 0; i < n; i++) {
+    const f = fires[Math.floor((i * fires.length) / n)];
+    L.push("", `--- ${f.session} ${f.ts.slice(5, 16)} (${f.chars} chars)`, `injected: ${short(f.text, 300)}`);
+    const next = f.next;
+    if (!next) { L.push("next: (no assistant step after it)"); continue; }
+    L.push(`next text: ${short(next.text, 200) || "(none)"}`);
+    for (const t of next.tools.slice(0, 3)) L.push(`next tool: ${t.name} ${short(t.input, 200)}`);
+  }
+  console.log(L.join("\n"));
+}
+
 const day = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const fail = (msg) => { console.error(msg); process.exit(2); };
 const FEW = 5, num = (v, f) => (v === null || v === undefined ? "—" : f(v)), share = (v) => `${Math.round(100 * v)}%`;
@@ -388,10 +442,13 @@ function agentsMode() {
 if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) main();
 
 function main() {
-  if (opt("agents")) return agentsMode();
+  if (opt("agents") || opt("rework")) return agentsMode();
   const data = load();
   if (!data.sessions.length) { console.log("No sessions in this window."); process.exit(0); }
-  if (opt("prompts")) printPrompts(data.sessions);
+  if (opt("sources")) console.log(sourcesLines(data.sessions, data).join("\n"));
+  else if (opt("issues")) printIssues(data.sessions, opt("out"));
+  else if (typeof opt("hook") === "string") printHook(data.sessions, opt("hook"));
+  else if (opt("prompts")) printPrompts(data.sessions);
   else if (opt("scripts")) printScripts(data.sessions);
   else if (opt("total")) { const r = measure(data); console.log(`${usd(r.cost.total)} in ${r.requests} requests (${r.sessions} sessions, ${r.agents} subagents)`); }
   else print(measure(data));

@@ -48,6 +48,19 @@ test('editor on python alone brings no package.json nesting and no node_modules'
   assert.equal(s['files.exclude']['.venv'], true);
 });
 
+test('editor stops VS Code watching the hidden folders and the Claude worktrees', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG, 'pyproject.toml': PYPROJECT });
+  assert.equal(apply(dir, { ...ANSWERS, editor: ['hide'] }).status, 0);
+  const w = vscode(dir)['files.watcherExclude'];
+  assert.equal(w['**/node_modules'], true);
+  assert.equal(w['**/node_modules/**'], true);
+  assert.equal(w['.ruff_cache/**'], true);
+  assert.equal(w['.claude/worktrees/**'], true);
+  assert.equal(Object.keys(w).length, new Set(Object.keys(w)).size);
+  assert.equal(apply(dir, { ...ANSWERS, editor: ['nest'] }).status, 0);
+  assert.equal(vscode(dir)['files.watcherExclude'], undefined);
+});
+
 test('editor with only hide writes no nesting', () => {
   const dir = makeProject({ 'package.json': REACT_PKG, 'pyproject.toml': PYPROJECT });
   assert.equal(apply(dir, { ...ANSWERS, editor: ['hide'] }).status, 0);

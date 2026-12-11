@@ -84,6 +84,10 @@ test('node + electron checks', () => {
   assert.equal(rootScripts(dir)['lint:file'], 'oxlint --deny-warnings --disable-nested-config --no-error-on-unmatched-pattern');
   assert.equal(check('test').command, 'npm run -s test');
   assert.equal(check('test').turnCommand, 'npm run -s test:changed');
+  assert.equal(check('format').command, 'npm run -s format:check');
+  assert.equal(check('format').turnCommand, 'npm run -s format:changed');
+  assert.equal(rootScripts(dir)['format:changed'], "bash .claude/hooks/on-changed.sh '*' prettier --check --ignore-unknown --no-error-on-unmatched-pattern");
+  assert.ok(existsSync(join(dir, '.claude/hooks/on-changed.sh')));
   const fileCheck = (name) => harness.fileChecks.find((c) => c.name === name);
   assert.deepEqual(fileCheck('lint-desktop'), {
     name: 'lint-desktop',

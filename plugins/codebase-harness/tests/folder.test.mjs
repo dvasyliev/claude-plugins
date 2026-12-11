@@ -8,6 +8,7 @@ import { ALL_FOLDER, FOLDER_PKG, NEXT_PKG, NODE_PKG, apply, makeProject, snapsho
 
 const PYPROJECT = '[project]\nname = "smoke"\nversion = "0.0.1"\n';
 const answers = (folder = 'apps/reports', extra = {}) => ({ stacks: ['node', 'python', 'nextjs'], stackFolders: { nextjs: folder }, modules: ALL_FOLDER, ...extra });
+const SQLITE_IMPORT = 'import { DatabaseSync } from "node:sqlite";\n';
 const project = () => makeProject({ 'package.json': NODE_PKG, 'pyproject.toml': PYPROJECT, 'apps/reports/package.json': FOLDER_PKG });
 const run = (dir, a) => {
   const r = apply(dir, a);
@@ -198,10 +199,10 @@ test('the root env-sync leaves the folder to its own env-sync', () => {
 });
 
 test('a root Next.js project gets no folder pointer in the sqlite rule, a folder project does', () => {
-  const plain = makeProject({ 'package.json': NEXT_PKG });
+  const plain = makeProject({ 'package.json': NEXT_PKG, 'lib/db.ts': SQLITE_IMPORT });
   run(plain, { stacks: ['nextjs'], modules: ['core', 'eslint', 'sqlite'] });
   assert.doesNotMatch(read(plain, '.claude/rules/harness/sqlite-node.md'), /Next\.js app in a folder/);
-  const dir = project();
+  const dir = makeProject({ 'package.json': NODE_PKG, 'pyproject.toml': PYPROJECT, 'apps/reports/package.json': FOLDER_PKG, 'server.mjs': SQLITE_IMPORT, 'apps/reports/lib/db.ts': SQLITE_IMPORT });
   run(dir, answers('apps/reports', { modules: [...ALL_FOLDER, 'sqlite'] }));
   assert.match(read(dir, '.claude/rules/harness/sqlite-node.md'), /Next\.js app in a folder/);
   assert.doesNotMatch(read(dir, '.claude/rules/harness/nextjs/sqlite-node.md'), /Next\.js app in a folder/);

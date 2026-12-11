@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentMetrics, normalizeDescription, taskKeyOf, verdictsOf } from "../skills/review/scripts/agents.mjs";
+import { agentMetrics, normalizeDescription, taskKeyOf, verdictsOf } from "../scripts/agents.mjs";
 
 const at = (min) => new Date(Date.UTC(2026, 11, 1, 10, 0) + min * 60_000).toISOString();
 const run = (type, description, min, cost, report = "", extra = {}) => ({

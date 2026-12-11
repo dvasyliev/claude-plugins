@@ -202,7 +202,7 @@ test('hook mode releases on a push of the default branch and stops the push', ()
   const r = hookRepo();
   const out = r.hook(r.push());
   assert.equal(out.status, 1);
-  assert.equal(out.stderr, 'released v1.1.0; push again to send it');
+  assert.equal(out.stderr, 'released v1.1.0; run the same git push again now: it sends the release commit and tag');
   assert.equal(r.git('cat-file', '-t', 'v1.1.0'), 'tag');
   assert.equal(r.git('config', '--local', 'push.followTags'), 'true');
 });
@@ -236,7 +236,7 @@ test('hook mode does nothing with SKIP_RELEASE=1', () => {
   assert.equal(r.git('tag', '--list'), 'v1.0.0');
   const out = step({});
   assert.equal(out.status, 1);
-  assert.equal(out.stderr.trim(), 'released v1.1.0; push again to send it');
+  assert.equal(out.stderr.trim(), 'released v1.1.0; run the same git push again now: it sends the release commit and tag');
 });
 
 test('hook mode uses origin/HEAD as the default branch', () => {
@@ -254,7 +254,7 @@ test('hook mode releases on `git push origin HEAD`, whose local ref is HEAD', ()
   const r = hookRepo();
   const out = r.hook([`HEAD ${r.git('rev-parse', 'HEAD')} refs/heads/main ${ZERO}`]);
   assert.equal(out.status, 1);
-  assert.equal(out.stderr, 'released v1.1.0; push again to send it');
+  assert.equal(out.stderr, 'released v1.1.0; run the same git push again now: it sends the release commit and tag');
 });
 
 test('hook mode stops the push, releasing nothing, when the remote branch has commits the local one lacks', () => {

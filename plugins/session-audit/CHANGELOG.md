@@ -1,5 +1,45 @@
 # Changelog
 
+## 3.2.1 (2026-12-11)
+
+### Features
+
+- --sources mode: cost of each source of context (7e71cfb)
+
+## 3.2.0 (2026-12-11)
+
+### Features
+
+- short summary by group and level before asking which fixes to apply (e68c667)
+
+## 3.1.0 (2026-12-11)
+
+### Features
+
+- add all skill running cost and issues in one report (2fe785c)
+
+## 3.0.0 (2026-12-11)
+
+### Breaking
+
+- merge rework and all into issues, keep two skills (b56d3f9)
+
+## 2.0.0 (2026-12-11)
+
+### Breaking
+
+- replace review with cost, issues, rework and all skills (104878e)
+
+### Features
+
+- review by group with three severity levels and --issues (aeb5362)
+
+## 1.2.0 (2026-12-11)
+
+### Features
+
+- flag hooks that inject text many times and sample them with --hook (d78f002)
+
 ## 1.1.0 (2026-12-08)
 
 ### Features

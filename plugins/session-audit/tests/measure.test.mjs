@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { clip, measure } from "../skills/review/scripts/measure.mjs";
-import { authorText, bashHead, isAuthorPrompt, loadSessions, parseFile, priceOf, relatedDirs } from "../skills/review/scripts/parse.mjs";
+import { batchesOf } from "../scripts/issues.mjs";
+import { clip, measure } from "../scripts/measure.mjs";
+import { authorText, bashHead, isAuthorPrompt, loadSessions, parseFile, priceOf, relatedDirs } from "../scripts/parse.mjs";
+import { sourcesLines } from "../scripts/sources.mjs";
 
-const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "review", "scripts");
+const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts");
 const at = (min) => new Date(Date.UTC(2026, 11, 1, 10, 0) + min * 60_000).toISOString();
 const usage = (read, write, output = 100) => ({ input_tokens: 2, cache_read_input_tokens: read, cache_creation_input_tokens: write, output_tokens: output, cache_creation: { ephemeral_1h_input_tokens: write, ephemeral_5m_input_tokens: 0 } });
 const assistant = (min, id, u, content = [], model = "claude-opus-5-5") => ({ type: "assistant", timestamp: at(min), requestId: `r${id}`, entrypoint: "claude-vscode", cwd: "/tmp/proj", message: { id: `m${id}`, model, usage: u, content } });
@@ -155,6 +157,109 @@ test("the first prompt is kept raw", () => {
 });
 
 
+// A PreToolUse hook that injects text on every Bash call, shaped like the real entries: hook_success (command,
+// stdout JSON) then hook_additional_context (same toolUseID), both after the tool call, before its result.
+function hookSession(home, fires) {
+  const proj = join(home, ".claude", "projects", "-p");
+  mkdirSync(proj, { recursive: true });
+  const text = "Cost check (cost-guard hook): you ran many shell reads, use the Explore agent.";
+  const lines = [];
+  for (let i = 0; i < fires; i++) {
+    const id = `toolu_${i}`, m = i * 2;
+    lines.push(assistant(m, `c${i}`, usage(0, 10), [bash(id, `grep -rn foo src/${i}`)]));
+    lines.push({ type: "attachment", timestamp: at(m), attachment: { type: "hook_success", hookEvent: "PreToolUse", hookName: "PreToolUse:Bash", toolUseID: id, command: "command hook 3", exitCode: 0, stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: text } }) } });
+    lines.push({ type: "attachment", timestamp: at(m), attachment: { type: "hook_additional_context", hookEvent: "PreToolUse", hookName: "PreToolUse:Bash", toolUseID: id, content: [text] } });
+    lines.push(result(m, id, "ok"));
+    lines.push(assistant(m + 1, `n${i}`, usage(0, 10), [{ type: "text", text: `Next step ${i}` }, { type: "tool_use", id: `x${i}`, name: "Read", input: { file_path: `/a/${i}.py` } }]));
+    lines.push(result(m + 1, `x${i}`, "ok"));
+  }
+  // A blocking hook and a plain system message are not injected text.
+  lines.push({ type: "attachment", timestamp: at(0), attachment: { type: "hook_blocking_error", hookEvent: "PreToolUse", hookName: "PreToolUse:Bash" } });
+  lines.push({ type: "attachment", timestamp: at(0), attachment: { type: "hook_system_message", hookEvent: "Stop", hookName: "Stop", content: "Running checks" } });
+  write(join(proj, "s1.jsonl"), lines);
+}
+
+test("a hook that injects text many times is flagged F6 and sampled with the step after each fire", () => {
+  const home = mkdtempSync(join(tmpdir(), "home-"));
+  hookSession(home, 60);
+  const sessions = loadSessions(join(home, ".claude", "projects", "-p"), new Date(0));
+  const fires = sessions[0].main.hooks.fires;
+  assert.equal(fires.length, 60, "blocks and system messages are not fires");
+  assert.equal(fires[0].command, "command hook 3");
+  assert.equal(fires[0].next.text, "Next step 0", "the step after the tool call's own response");
+  assert.equal(fires[0].next.tools[0].name, "Read");
+  const r = measure({ since: new Date(at(-60)), until: new Date(at(500)), sessions });
+  const f6 = r.signals.find((s) => s.id === "F6");
+  assert.ok(f6, "F6");
+  assert.match(f6.examples[0], /PreToolUse:Bash.*60 fires, \d+k? tokens, 1 sessions/);
+  const run = spawnSync(process.execPath, [join(SCRIPTS, "measure.mjs"), "--hook", "cost-guard", "--project", "/p", "--days", "36500"], { encoding: "utf8", env: { ...process.env, HOME: home } });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /60 fires/);
+  assert.match(run.stdout, /injected: Cost check/);
+  assert.match(run.stdout, /next tool: Read/);
+  assert.equal(run.stdout.match(/^--- /gm).length, 5);
+});
+
+test("a hook with few fires is not flagged", () => {
+  const home = mkdtempSync(join(tmpdir(), "home-"));
+  hookSession(home, 10);
+  const sessions = loadSessions(join(home, ".claude", "projects", "-p"), new Date(0));
+  const r = measure({ since: new Date(at(-60)), until: new Date(at(500)), sessions });
+  assert.ok(!r.signals.some((s) => s.id === "F6"));
+});
+
+test("--issues prints the author's messages, rejections with their reason and repeated errors; skips quiet sessions", () => {
+  const home = mkdtempSync(join(tmpdir(), "home-"));
+  const proj = join(home, ".claude", "projects", "-p");
+  mkdirSync(proj, { recursive: true });
+  const said = "The user doesn't want to proceed with this tool use. The tool use was rejected. To tell you how to proceed, the user said:\nUse the Edit tool, not sed";
+  write(join(proj, "bbbbbbbb-1.jsonl"), [
+    prompt(0, "Fix the lesson text"),
+    assistant(1, 1, usage(0, 10), [bash("a", "sed -i s/a/b/ x.md"), bash("b", "npm test"), bash("c", "npm test")]),
+    result(2, "a", said, true),
+    result(2, "b", "Error: missing script: test\n  at x", true),
+    result(2, "c", "Error: missing script: test\n  at y", true),
+    prompt(3, `No, never rewrite files with sed. ${"long ".repeat(200)}`),
+    assistant(4, 2, usage(0, 10), [bash("d", "rm x")]),
+    result(5, "d", "Permission to use Bash has been denied.", true, REJECT),
+  ]);
+  write(join(proj, "cccccccc-1.jsonl"), [prompt(0, "One message only"), assistant(1, 1, usage(0, 10))]);
+  const out = join(mkdtempSync(join(tmpdir(), "issues-out-")), "issues.txt");
+  const run = spawnSync(process.execPath, [join(SCRIPTS, "measure.mjs"), "--issues", "--out", out, "--project", "/p", "--days", "36500"], { encoding: "utf8", env: { ...process.env, HOME: home } });
+  assert.equal(run.status, 0, run.stderr);
+  // Stdout is only the total line, the file and the batches: never the sessions' text.
+  const head = run.stdout.trim().split("\n");
+  assert.match(head[0], /^Total: 1 sessions, 2 author messages, 2 rejections, 1 repeated errors, ~\d+ tokens$/);
+  assert.ok(head[1].startsWith(`File: ${out} (`));
+  assert.match(head[2], /^batch 1: bbbbbbbb\.\.bbbbbbbb, lines 1-6 \(~\d+ tokens\)$/);
+  assert.equal(head.length, 3);
+  assert.ok(!run.stdout.includes("Fix the lesson text"));
+  const lines = readFileSync(out, "utf8").trim().split("\n");
+  assert.equal(lines.length, 6);
+  assert.match(lines[0], /^bbbbbbbb proj: Fix the lesson text/);
+  assert.ok(lines.some((l) => /REJECTED Bash: sed -i s\/a\/b\/ x\.md \(reason: Use the Edit tool, not sed\)/.test(l)));
+  assert.ok(lines.some((l) => /REJECTED Bash: rm x \(refused by a rule or hook\)/.test(l)));
+  assert.ok(lines.includes("error 2×: Error: missing script: test"));
+  const long = lines.find((l) => l.includes("No, never rewrite"));
+  assert.ok(long.length <= 500 + 14, "a message is cut to 500 chars");
+  assert.ok(!lines.join("\n").includes("cccccccc"), "a session with one author message is skipped");
+});
+
+test("--issues splits sessions into batches of whole sessions, line ranges that cover the file", () => {
+  const block = (id, n) => ({ id, lines: Array.from({ length: n }, (_, i) => `${i}${"x".repeat(1999)}`), messages: 1, rejections: 0, errors: 0 });
+  // ~500 tokens a line: 40 + 10 lines (~25k) fit one 30k batch; the 100-line session (~50k) stands alone, and the next one starts a new batch.
+  const batches = batchesOf([block("aaaaaaaa", 40), block("bbbbbbbb", 10), block("cccccccc", 100), block("dddddddd", 5)]);
+  assert.deepEqual(batches.map((b) => [b.first, b.last, b.from, b.to]), [["aaaaaaaa", "bbbbbbbb", 1, 50], ["cccccccc", "cccccccc", 51, 150], ["dddddddd", "dddddddd", 151, 155]]);
+});
+
+test("--rework is an alias of --agents", () => {
+  const home = mkdtempSync(join(tmpdir(), "home-"));
+  mkdirSync(join(home, ".claude", "projects", "-p"), { recursive: true });
+  const run = spawnSync(process.execPath, [join(SCRIPTS, "measure.mjs"), "--rework", "--project", "/p", "--compare", "bad"], { encoding: "utf8", env: { ...process.env, HOME: home } });
+  assert.equal(run.status, 2);
+  assert.match(run.stderr, /--compare/);
+});
+
 test("--agents prints per type and compares periods", () => {
   const home = mkdtempSync(join(tmpdir(), "home-"));
   const proj = join(home, ".claude", "projects", "-p");
@@ -184,4 +289,20 @@ test("--agents prints per type and compares periods", () => {
   assert.equal(run("--task-key", "(").status, 2);
   const json = JSON.parse(run("--json").stdout);
   assert.ok(json.rows.some((r) => r.type === "checker" && r.firstPass === 1));
+});
+
+test("--sources prices a block by its tokens and the steps it stays in context, and names plugin skills by folder", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sources-"));
+  write(join(dir, "s.jsonl"), [
+    prompt(0, "Base directory for this skill: /h/.claude/plugins/cache/m/humanizer/4.0.0\nbody"),
+    assistant(1, 1, usage(0, 10), [bash("g", "cd x && rtk grep -n a b")]),
+    result(2, "g", "x".repeat(4_000)), // 1000 tokens, in context for the 2 steps below
+    assistant(3, 2, usage(0, 10)),
+    assistant(4, 3, usage(0, 10)),
+  ]);
+  const text = sourcesLines(loadSessions(dir, new Date(0)), { since: new Date(0), until: new Date(), top: 5 }).join("\n");
+  // Opus 5.5: write $5, read $0.2 per million: 1000 × (5 + 2 × 0.2) / 1e6 = $0.0054
+  assert.match(text, /Bash: file reads\/search: grep \| \$0\.0 \| 0\.00M \| 1 \| 2/);
+  assert.match(text, /skill text: humanizer \|/);
+  assert.match(text, /Cost of context by source: \$0/);
 });

@@ -8,6 +8,8 @@ Drive a feature on the running dev server with the `playwright-cli` skill and co
 
 Open a browser of your own, named after the feature (`npx playwright-cli -s=<feature> open`), and pass the same `-s` to every command; the default session is shared with every other agent and with the user. Close it when done (`npx playwright-cli -s=<feature> close`).
 
+After editing a stylesheet, confirm the page has the new style (read a computed style with `npx playwright-cli eval`) before judging it. When the dev server you started still serves the old one, stop it, delete its build cache (`.next/dev` in Next.js) and start it again.
+
 ## Screenshots
 
 Every screenshot stays in the conversation and is re-read on every later turn, so take few and small ones.

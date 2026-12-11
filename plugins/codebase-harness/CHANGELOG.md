@@ -1,5 +1,51 @@
 # Changelog
 
+## 3.15.0 (2026-12-11)
+
+### Features
+
+- env-sync skips $NAME variables and the system's own (e53fe28)
+
+## 3.14.1 (2026-12-11)
+
+### Fixes
+
+- check that new CSS loaded and say how to push after a release (27bb064)
+
+## 3.14.0 (2026-12-11)
+
+### Features
+
+- stop the editor watching hidden folders and Claude worktrees (fd791e7)
+
+## 3.13.0 (2026-12-11)
+
+### Features
+
+- env-sync reads only srcDirs and skips .harness-env-sync-ignore (5862f2b)
+
+### Fixes
+
+- ask which optional skills to remove on update (8a9a349)
+
+## 3.12.0 (2026-12-11)
+
+### Features
+
+- install only the skills and rules a project uses (38f0b4a)
+
+## 3.11.0 (2026-12-11)
+
+### Features
+
+- install only the skills and rules a project uses (e62547b)
+
+## 3.10.0 (2026-12-11)
+
+### Features
+
+- run stop-hook checks in parallel, check only changed files (138710e)
+
 ## 3.9.2 (2026-12-10)
 
 ### Fixes
