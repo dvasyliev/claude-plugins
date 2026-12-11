@@ -96,7 +96,7 @@ Price a fix before proposing it. A change worth $5 a month is not worth a rule e
 
 ## I. Issues (the `issues` group: mistakes the author had to catch)
 
-Source: `measure.mjs --issues`, read by batch subagents (see SKILL.md section 4). Every item names a session id and the quoted message. Levels: Critical, Important, Minor, set as in SKILL.md. Skip when: the author changed their mind or gave a new requirement (a re-run they asked for is not a mistake).
+Source: `measure.mjs --issues`, read by batch subagents (see the `issues` skill). Every item names a session id and the quoted message. Levels: Critical, Important, Minor, set as in the `issues` skill. Skip when: the author changed their mind or gave a new requirement (a re-run they asked for is not a mistake).
 
 **I1. Correction.** The author says the agent did something wrong or not as wanted ("no, ...", "I said ...", "why did you ..."). Fix: one sentence in the skill, agent or rule at the step where it applies; a check or hook when a tool can enforce it (E3).
 

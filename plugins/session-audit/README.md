@@ -2,7 +2,7 @@
 
 Claude Code plugin that reviews your Claude Code sessions: where tokens, money and time go, and what to change to spend less.
 
-Ask Claude "why did this week cost so much?" or run `/session-audit:review`. Claude Code's own `/usage` and `/insights` show how much went where; this plugin adds why, per session, and what to change. A script reads the session transcripts Claude Code keeps in `~/.claude/projects/`, in one pass and without sending them anywhere. Claude then checks what it found against a catalogue of known problems and gives you a report with fixes ranked by how much they save.
+Ask Claude "why did this week cost so much?" or run `/session-audit:cost`. Claude Code's own `/usage` and `/insights` show how much went where; this plugin adds why, per session, and what to change. A script reads the session transcripts Claude Code keeps in `~/.claude/projects/`, in one pass and without sending them anywhere. Claude then checks what it found against a catalogue of known problems and gives you a report with fixes ranked by how much they save.
 
 ## What it finds
 
@@ -19,7 +19,7 @@ It also reviews a single run that just finished in the conversation (a skill, a 
 
 ## What you get
 
-You choose a group: `cost`, `issues`, `rework` or `all` (the default). The report comes from a fixed template. `cost`: summary, cost and shares, where tokens go, sessions, subagents, skills, cache, costliest responses and findings. `issues`: each mistake with your quoted message, the sessions and how often. `rework`: per subagent type, worst first. Every group ends with fixes in three levels, Critical, Important and Minor (each with the file to change and the expected saving or why it matters). Nothing is dropped for being small; small items go to Minor. Claude saves the report where your project keeps reports, or gives it in chat, then asks which fixes to apply. It changes nothing before you pick.
+You choose a group by choosing the skill: `cost`, `issues`, `rework` or `all` (the three in one report). The report comes from a fixed template. `cost`: summary, cost and shares, where tokens go, sessions, subagents, skills, cache, costliest responses and findings. `issues`: each mistake with your quoted message, the sessions and how often. `rework`: per subagent type, worst first. Every group ends with fixes in three levels, Critical, Important and Minor (each with the file to change and the expected saving or why it matters). Nothing is dropped for being small; small items go to Minor. Claude saves the report where your project keeps reports, or gives it in chat, then asks which fixes to apply. It changes nothing before you pick.
 
 For `issues`, the script writes every message you sent, every call you rejected and every repeated tool error of the period to a file. Claude never reads that file itself: subagents read it in batches and report the mistakes.
 
@@ -38,8 +38,15 @@ claude plugin install session-audit@dvasyliev
 
 ## Use
 
-- `/session-audit:review`: all groups for the current project with its worktrees and subfolders, last 7 days.
-- `/session-audit:review cost`, `issues`, `rework` or `all`: one group.
+Four commands, each for the current project with its worktrees and subfolders, last 7 days:
+
+- `/session-audit:cost`: money, time, context and cache of sessions, and a run that just finished.
+- `/session-audit:issues`: every mistake the agent made that you had to catch.
+- `/session-audit:rework`: rework and first-pass review verdicts of subagents.
+- `/session-audit:all`: the three in one report.
+
+You can also just ask in words; Claude picks the matching skill.
+
 - Name another selection in words: "last 14 days", "all projects", "from 20 to 30 November", "the session about the Django course".
 - After a run: "review this run, what can be improved".
 - Mistakes: "what did I have to correct this week", "what do I keep repeating".
@@ -48,8 +55,8 @@ claude plugin install session-audit@dvasyliev
 The script also runs on its own:
 
 ```bash
-node skills/review/scripts/measure.mjs --all --days 14
-node skills/review/scripts/measure.mjs --prompts <session id>
-node skills/review/scripts/measure.mjs --issues --days 7   # writes a file, prints the total and the batches
-node skills/review/scripts/measure.mjs --agents --since 2026-12-01 --compare 2026-11-24..2026-11-30
+node scripts/measure.mjs --all --days 14
+node scripts/measure.mjs --prompts <session id>
+node scripts/measure.mjs --issues --days 7   # writes a file, prints the total and the batches
+node scripts/measure.mjs --agents --since 2026-12-01 --compare 2026-11-24..2026-11-30
 ```

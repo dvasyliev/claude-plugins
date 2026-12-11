@@ -1,0 +1,43 @@
+---
+name: cost
+description: Use when the user asks why Claude Code sessions cost so much, are slow or compact often, or wants tokens, context, cache, subagents, skills or MCP servers reviewed for a period or project, or a finished run of a skill, subagent or script reviewed (чому дорого, токени, витрати, кеш, контекст, компакт, швидкість, як оптимізувати скіл, ретро).
+---
+
+# Cost: where sessions lose money, time and context
+
+First read [common rules](${CLAUDE_PLUGIN_ROOT}/references/common.md): period options, levels, report, cost of the review itself. This skill covers the money, time, context and cache of sessions, and one run that just finished.
+
+## Mode
+
+- **A run that just finished in this conversation** (a skill, subagent or pipeline on real data): measure only this session with `--session ${CLAUDE_SESSION_ID}`, then add what you saw yourself (catalogue group G, and what the author had to correct). Short report in chat: findings and fixes only.
+- **Sessions over a period:** the steps below, full report.
+
+## 1. Measure
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" [--project <path> | --all] [--days 7 | --since <date> --until <date>] [--session <prefix>]
+```
+
+One pass over the transcripts in `~/.claude/projects/`; a week of one busy project takes under 10 s. It prints the cost, Claude Code's own total for the same sessions (`Check`), shares, sessions, subagent types, tool results, costliest responses, start context per entrypoint (VS Code, terminal, Desktop) and the signals (`A1`…`F5`) with counts and the worst examples.
+
+To look closer at a flagged session, only these (on the 3–5 sessions the signals point to; `--prompts` prints each author message cut to 300 chars):
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --prompts <id>   # the author's messages and the session's subagents
+node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --scripts <id>   # the first lines of each inline script
+node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --hook <text>    # F6: 5 fires of one hook with the step after each
+```
+
+## 2. Judge
+
+Read [the catalogue](${CLAUDE_PLUGIN_ROOT}/references/catalogue.md), groups A–E, F without F4, and G for a run. For each signal, find its entry: why it costs, the fix, and when it is not a problem. Then:
+
+1. Check the project's instructions (CLAUDE.md, `.claude/rules/`, agent frontmatter) before calling something a problem: an agent kept on Opus or a step done in the main session may be a deliberate rule. Name such cases under "Not a problem" in one line.
+2. Find the cause, not the symptom: 40 compactions are a symptom; a big start context, several tasks in one session or wide reading on Opus are causes.
+3. Look for what the script cannot see (items marked **Read**): prose rules a check could enforce (E3), mechanical work on the main model (C3), jobs to split or merge (D6). Author corrections belong to the `issues` skill.
+4. Price each fix: the saving per week from the script's numbers, or the minutes saved.
+5. Put each fix in a level by its saving per week. **Critical**: 20% or more of the period's cost, or one of the top 3 by saving. **Important**: 5% up to 20%. **Minor**: under 5%.
+
+## 3. Report
+
+The Cost template of [report-template.md](${CLAUDE_PLUGIN_ROOT}/references/report-template.md), then the closing steps of the common rules.

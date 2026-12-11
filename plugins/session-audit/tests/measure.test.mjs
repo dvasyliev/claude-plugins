@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { batchesOf } from "../skills/review/scripts/issues.mjs";
-import { clip, measure } from "../skills/review/scripts/measure.mjs";
-import { authorText, bashHead, isAuthorPrompt, loadSessions, parseFile, priceOf, relatedDirs } from "../skills/review/scripts/parse.mjs";
+import { batchesOf } from "../scripts/issues.mjs";
+import { clip, measure } from "../scripts/measure.mjs";
+import { authorText, bashHead, isAuthorPrompt, loadSessions, parseFile, priceOf, relatedDirs } from "../scripts/parse.mjs";
 
-const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "review", "scripts");
+const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts");
 const at = (min) => new Date(Date.UTC(2026, 11, 1, 10, 0) + min * 60_000).toISOString();
 const usage = (read, write, output = 100) => ({ input_tokens: 2, cache_read_input_tokens: read, cache_creation_input_tokens: write, output_tokens: output, cache_creation: { ephemeral_1h_input_tokens: write, ephemeral_5m_input_tokens: 0 } });
 const assistant = (min, id, u, content = [], model = "claude-opus-5-5") => ({ type: "assistant", timestamp: at(min), requestId: `r${id}`, entrypoint: "claude-vscode", cwd: "/tmp/proj", message: { id: `m${id}`, model, usage: u, content } });

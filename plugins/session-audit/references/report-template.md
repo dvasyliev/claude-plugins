@@ -2,7 +2,7 @@
 
 Fill every section from `measure.mjs` output and your reading; drop a section only when it has nothing (say "none" in Summary instead). Numbers come from the script, never estimated. Write in the language the user speaks; keep ids, file names and commands as they are. Name sessions by their first prompt with the short id after it; when that prompt says nothing ("go", a pasted JSON), use the id and what the session did, from `--prompts` if you read it. The window is the script's `Window` line: `--days N` counts back N×24 h from now, so it spans N+1 dates.
 
-Every group ends with a "Findings and fixes" section in three levels, **Critical**, **Important** and **Minor**, with the thresholds from SKILL.md. Nothing is dropped for being small: small items go to Minor. A level with no items says "none". Every table has these columns:
+Every group ends with a "Findings and fixes" section in three levels, **Critical**, **Important** and **Minor**, with the thresholds of the group's skill. Nothing is dropped for being small: small items go to Minor. A level with no items says "none". Every table has these columns:
 
 | # | Issue/Fix | Sessions (count) | Change (file and edit) | Saving or why |
 |--:|:--|:--|:--|:--|
@@ -89,7 +89,7 @@ Per finding, grouped by catalogue letter (A start context, B context in a sessio
 
 Intentional choices (an agent kept on Opus by a project rule, Desktop for a short job): one line each under "Not a problem".
 
-Then the fixes, by saving per week (thresholds in SKILL.md):
+Then the fixes, by saving per week (thresholds in the `cost` skill):
 
 ### Critical
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Measures Claude Code sessions of a period and prints the numbers and the signals of the review skill's
+// Measures Claude Code sessions of a period and prints the numbers and the signals of the session-audit skills'
 // catalogue (references/catalogue.md). Prints only aggregates and flagged rows, never whole transcripts.
 // Usage: node measure.mjs [--project <path> | --all] [--days 7 | --since YYYY-MM-DD] [--until YYYY-MM-DD]
 //                         [--session <id-prefix>|current] [--total]
