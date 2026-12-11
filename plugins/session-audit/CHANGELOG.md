@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.1 (2026-12-11)
+
+### Features
+
+- --sources mode: cost of each source of context (7e71cfb)
+
 ## 3.2.0 (2026-12-11)
 
 ### Features
