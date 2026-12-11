@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.15.0 (2026-12-11)
+
+### Features
+
+- env-sync skips $NAME variables and the system's own (e53fe28)
+
 ## 3.14.1 (2026-12-11)
 
 ### Fixes
