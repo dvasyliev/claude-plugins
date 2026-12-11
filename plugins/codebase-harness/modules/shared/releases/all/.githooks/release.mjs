@@ -156,7 +156,7 @@ try {
 // So a plain `git push` sends the tag along with the release commit.
 git("config", "--local", "push.followTags", "true");
 if (hook) {
-  console.error(`released v${next}; push again to send it`);
+  console.error(`released v${next}; run the same git push again now: it sends the release commit and tag`);
   process.exit(1);
 }
 console.log(`released v${next}; push.followTags is on, so git push sends the tag`);
