@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.10.0 (2026-12-11)
+
+### Features
+
+- run stop-hook checks in parallel, check only changed files (138710e)
+
 ## 3.9.2 (2026-12-10)
 
 ### Fixes
