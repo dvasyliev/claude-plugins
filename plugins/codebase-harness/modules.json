@@ -328,7 +328,8 @@
         "nest": {
           ".gitignore": [".gitattributes", ".git-blame-ignore-revs", ".worktreeinclude", ".pre-commit-config.yaml"]
         },
-        "hide": ["**/.DS_Store"]
+        "hide": ["**/.DS_Store"],
+        "watchExclude": [".claude/worktrees/**"]
       },
       "by": {
         "js": {
