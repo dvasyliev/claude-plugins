@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.0 (2026-12-11)
+
+### Breaking
+
+- merge rework and all into issues, keep two skills (b56d3f9)
+
 ## 2.0.0 (2026-12-11)
 
 ### Breaking
