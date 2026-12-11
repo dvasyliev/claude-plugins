@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.0 (2026-12-11)
+
+### Breaking
+
+- replace review with cost, issues, rework and all skills (104878e)
+
+### Features
+
+- review by group with three severity levels and --issues (aeb5362)
+
 ## 1.2.0 (2026-12-11)
 
 ### Features
