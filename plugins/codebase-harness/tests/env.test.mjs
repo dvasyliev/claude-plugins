@@ -66,3 +66,35 @@ test('env-sync passes a project with no env at all, and asks for .env.example on
   assert.equal(r.status, 1);
   assert.match(r.out, /\.env\.example is missing/);
 });
+
+test('env-sync reads the code only in the srcDirs of harness.json, but still sees what the project sets elsewhere', () => {
+  const r = check({
+    '.claude/harness.json': JSON.stringify({ srcDirs: { python: ['src'], node: ['lib'] } }),
+    '.env.example': 'APP_URL=\n',
+    'src/deep/m.py': 'import os\nos.getenv("APP_URL")\nos.getenv("FAKE_PORT")\n',
+    'lib/a.ts': 'process.env.LIB_KEY;\n',
+    'test.config.ts': 'export default { env: { FAKE_PORT: "1" } };\n',
+    'scripts/tool.py': 'import os\nos.getenv("TOOL_ONLY")\n',
+  });
+  assert.equal(r.status, 1);
+  assert.match(r.out, /The code reads LIB_KEY/);
+  assert.doesNotMatch(r.out, /TOOL_ONLY|FAKE_PORT/);
+});
+
+test('env-sync skips the paths in .harness-env-sync-ignore', () => {
+  const r = check({
+    '.harness-env-sync-ignore': '# vendored skills\n.claude/skills/vendor*\n\n',
+    '.env.example': 'APP_URL=\n',
+    'app/a.ts': 'process.env.APP_URL;\n',
+    '.claude/skills/vendor-x/s.mjs': 'process.env.VENDOR_KEY;\n',
+    '.claude/skills/own/s.mjs': 'process.env.OWN_KEY;\n',
+  });
+  assert.equal(r.status, 1);
+  assert.match(r.out, /The code reads OWN_KEY/);
+  assert.doesNotMatch(r.out, /VENDOR_KEY/);
+});
+
+test('env-sync does not ask for the variables Claude Code sets', () => {
+  const r = check({ '.env.example': 'APP_URL=\n', 'app/a.ts': 'process.env.APP_URL; process.env.CLAUDE_PROJECT_DIR;\n' });
+  assert.equal(r.status, 0, r.out);
+});

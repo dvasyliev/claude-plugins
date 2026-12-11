@@ -3,6 +3,8 @@
 # - .env.example sets the same variables as the local env file (.env.local, else .env);
 # - every variable the code reads is in .env.example, unless the project sets it itself
 #   (in a package.json script, `process.env.NAME = ...`, or a `NAME:` key in a *.config.* file).
+# The code read is that of the srcDirs in .claude/harness.json (the whole project without them).
+# Paths listed in .harness-env-sync-ignore (one pattern per line, # for comments) are never read.
 # Reads only the variable names, never their values.
 set -uo pipefail
 
@@ -13,16 +15,36 @@ for f in .env.local .env; do
 done
 
 # Variables the tools set themselves; the code may read them without listing them.
-builtin='^(NODE_ENV|CI|PORT|HOME|PATH|TZ|NEXT_RUNTIME|NEXT_PHASE|MODE|DEV|PROD|SSR|BASE_URL|VITEST|VERCEL_.*|npm_.*)$'
+builtin='^(NODE_ENV|CI|PORT|HOME|PATH|TZ|NEXT_RUNTIME|NEXT_PHASE|MODE|DEV|PROD|SSR|BASE_URL|VITEST|VERCEL_.*|CLAUDE_.*|npm_.*)$'
 
 names() { perl -ne 'print "$1\n" if /^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/' "$1"; }
 
+src_dirs=()
+if [ -f .claude/harness.json ]; then
+  while IFS= read -r d; do src_dirs+=("$d"); done < <(
+    perl -MJSON::PP -0777 -ne 'my $j = eval { decode_json($_) } || {}; my $s = $j->{srcDirs} || {}; print "$_\n" for map { @$_ } values %$s' .claude/harness.json | sort -u
+  )
+fi
+ignored=()
+if [ -f .harness-env-sync-ignore ]; then
+  while IFS= read -r p; do ignored+=(":!$p"); done < <(perl -ne 's/#.*//; s/^\s+|\s+$//g; print "$_\n" if length' .harness-env-sync-ignore)
+fi
+
 source_files() {
+  set -- "$@" ${ignored[@]+"${ignored[@]}"}
   git ls-files -co --exclude-standard -z -- "$@"
 }
 
+# The files of these patterns inside the srcDirs.
+src_files() {
+  if [ ${#src_dirs[@]} -eq 0 ]; then source_files "$@"; return; fi
+  local specs=() p d
+  for p in "$@"; do for d in "${src_dirs[@]}"; do specs+=(":(glob)$d/**/$p"); done; done
+  source_files "${specs[@]}"
+}
+
 read_names() {
-  source_files '*.js' '*.jsx' '*.mjs' '*.cjs' '*.ts' '*.tsx' '*.mts' '*.cts' '*.py' |
+  src_files '*.js' '*.jsx' '*.mjs' '*.cjs' '*.ts' '*.tsx' '*.mts' '*.cts' '*.py' |
     xargs -0 perl -0777 -ne '
       my $c = $_;
       print "$1\n" while $c =~ /process\.env\.([A-Za-z_]\w*)/g;

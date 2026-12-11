@@ -118,6 +118,8 @@ Then run `npm run i18n:check`. A group of keys that code uses where eloqnt canno
 
 **`editor`**: with it, ask `editor` with `AskUserQuestion`, `multiSelect: true`, in the user's language: "Group config files" (`nest`: lockfiles and tool configs under `package.json`, `pyproject.toml` and `.gitignore` in the file tree) and "Hide cache folders" (`hide`); in the second option's description, list the folders from the module's `editor.hide` for the chosen languages that exist in the project. Both are the default; on an update, ask only when the user wants to change them. Nothing chosen: leave the module out. A note that a project's pattern stays (its own `package.json` nesting, say) is a kept value: show both and ask which to keep, or join the two lists.
 
+**`env-sync`**: it reads the code of the `srcDirs` only, and never the paths listed in `.harness-env-sync-ignore` at the root (one path pattern per line, `#` for comments), a file the project owns and edits by hand; `apply.mjs` never writes it. When the module is newly installed and the file is missing, look for vendored folders inside the `srcDirs` (the skill folders `skills-lock.json` lists, other copied-in code) and ask with `AskUserQuestion`, `multiSelect: true`, which to leave out of the check; write the chosen ones there (`.claude/skills/<name>`, or a shared prefix with `*`), and create no file when none is chosen.
+
 Ask about `skipChecks` only when the user asks to turn a check off, or in step 4.
 
 ### Where skills go
