@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.0 (2026-12-11)
+
+### Features
+
+- short summary by group and level before asking which fixes to apply (e68c667)
+
 ## 3.1.0 (2026-12-11)
 
 ### Features
