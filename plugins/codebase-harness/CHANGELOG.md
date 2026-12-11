@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.14.0 (2026-12-11)
+
+### Features
+
+- stop the editor watching hidden folders and Claude worktrees (fd791e7)
+
 ## 3.13.0 (2026-12-11)
 
 ### Features
