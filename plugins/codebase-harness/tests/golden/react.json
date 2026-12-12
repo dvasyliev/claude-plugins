@@ -3,7 +3,7 @@
   ".claude/hooks/check-all.sh": "fb3d394c0830545b5527cf0757e8beae361d33c59f356bd3d6e3c9b2bfe5fd7b",
   ".claude/hooks/node-version.sh": "2ddd41403657b3cbd6bfa4bd99d08ff602a5ed12720c8b5f3f5e3dcd0a6cb333",
   ".claude/hooks/on-changed.sh": "0f41a86e9c513f05b3d598ac8121312a9fdd7c2ca225d14a822566274d77a607",
-  ".claude/rules/harness/browser-check.md": "4cfccc2e023eba21d2919cc8a89ffc7ab4f1b81fe0abce10fb3054df7e617773",
+  ".claude/rules/harness/browser-check.md": "ffb8c06579356887ebbaed4ffb49b56d184c3b0f5f368a6ca566b214c7a3ab47",
   ".claude/rules/harness/claude-config.md": "17a99552fc2af1df89a7e698b61af183146a6d95a7ed2e0ea8759fc54778bfa8",
   ".claude/rules/harness/commits.md": "64013f509d294e48c83a8f8b736ade1e0ce00ac02084f69d6d992fc50eb4571b",
   ".claude/rules/harness/context7.md": "ddb263d0e71fa6ace54260fed97ac8e4d5b604a94a9a8ec057f9df9b08aa785e",

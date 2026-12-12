@@ -20,6 +20,7 @@ To look closer at a flagged session, only these (on the 3–5 sessions the signa
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --prompts <id>   # the author's messages and the session's subagents
 node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --scripts <id>   # the first lines of each inline script
+node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --steps <id> --around "<text>"   # the tool calls before and after one author message, to check a finding's cause
 node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --hook <text>    # F6: 5 fires of one hook with the step after each
 node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --sources        # when asked what fills "Your prompts" or which Bash/Read calls cost most: $ per source of context (tool results by command and path, attachments, hooks, skill texts, subagent prompts), by kind, session and agent type; takes ~30 s a week
 ```
@@ -30,6 +31,7 @@ Before/after: run the command over each period (`--since`/`--until`) and compare
 
 Read [the catalogue](${CLAUDE_PLUGIN_ROOT}/references/catalogue.md), groups A–E, F without F4, and G for a run. For each signal, find its entry: why it costs, the fix, and when it is not a problem. Then:
 
+0. Read the decisions log and challenge every finding before showing it ("Decisions log" in the common rules): fixed items are not reported again, covered ones go under "already covered", and only Critical and Important items are proposed by default.
 1. Check the project's instructions (CLAUDE.md, `.claude/rules/`, agent frontmatter) before calling something a problem: an agent kept on Opus or a step done in the main session may be a deliberate rule. Name such cases under "Not a problem" in one line.
 2. Find the cause, not the symptom: 40 compactions are a symptom; a big start context, several tasks in one session or wide reading on Opus are causes.
 3. Look for what the script cannot see (items marked **Read**): prose rules a check could enforce (E3), mechanical work on the main model (C3), jobs to split or merge (D6). Author corrections belong to the `issues` skill.

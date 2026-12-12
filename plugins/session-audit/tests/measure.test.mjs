@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { batchesOf } from "../scripts/issues.mjs";
-import { clip, measure } from "../scripts/measure.mjs";
+import { clip, measure, stepsLines } from "../scripts/measure.mjs";
 import { authorText, bashHead, isAuthorPrompt, loadSessions, parseFile, priceOf, relatedDirs } from "../scripts/parse.mjs";
 import { sourcesLines } from "../scripts/sources.mjs";
 
@@ -305,4 +305,14 @@ test("--sources prices a block by its tokens and the steps it stays in context, 
   assert.match(text, /Bash: file reads\/search: grep \| \$0\.0 \| 0\.00M \| 1 \| 2/);
   assert.match(text, /skill text: humanizer \|/);
   assert.match(text, /Cost of context by source: \$0/);
+});
+
+test("--steps lists the tool calls around one author message, with the author's messages and errors", () => {
+  const [s] = loadSessions(fixture(), new Date(0));
+  const lines = stepsLines(s, "lesson text");
+  assert.match(lines[0], /^aaaaaaaa: 2 tool calls around "Fix the lesson text"/);
+  assert.match(lines[1], /\[10:00\] >>> author: Fix the lesson text/);
+  assert.match(lines[2], /\[10:01\] Bash rtk grep -n foo src\/a.py$/);
+  assert.match(lines[3], /\[10:03\] Bash python3 - <<'EOF' print\(1\) EOF \[denied\]/);
+  assert.match(stepsLines(s, "nothing like this")[0], /No author message containing/);
 });

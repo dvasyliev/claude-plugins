@@ -6,6 +6,8 @@
 //        --total                           one line: the cost of the selected sessions (the audit's own cost)
 //        node measure.mjs --prompts <id-prefix>   author messages of one session (each cut to 300 chars)
 //        node measure.mjs --scripts <id-prefix>   inline scripts written in one session (first lines)
+//        node measure.mjs --steps <id-prefix> --around <text>   the agent's tool calls (tool, start of its input, errors) and the
+//                                          author's messages, 15 calls before and 15 after the first author message containing <text>
 //        node measure.mjs --hook <text>           up to 5 fires of one text-injecting hook (name, command or text start):
 //                                          the injected text and the assistant step right after it
 //        node measure.mjs --sources               what each source of context costs (tool results by command and path, attachments,
@@ -96,7 +98,7 @@ function load() {
   const { since, until } = window();
   const dirs = projectDirs();
   let sessions = dirs.flatMap((dir) => loadSessions(dir, since));
-  const wanted = opt("session") ?? opt("prompts") ?? opt("scripts");
+  const wanted = opt("session") ?? opt("prompts") ?? opt("scripts") ?? opt("steps");
   if (wanted === "current") sessions = sessions.sort((a, b) => statSync(b.main.file).mtime - statSync(a.main.file).mtime).slice(0, 1);
   else if (typeof wanted === "string") sessions = sessions.filter((s) => s.id.startsWith(wanted));
   for (const s of sessions) {
@@ -368,6 +370,29 @@ function printScripts(sessions) {
   }
 }
 
+// What the agent did around one author message: its tool calls with the start of each input, and the author's messages,
+// in order. The script does not judge the steps; the audit reads them to check a finding's cause.
+export function stepsLines(session, query, span = 15) {
+  const q = String(query ?? "").toLowerCase();
+  const hit = session.main.prompts.find((p) => p.text.toLowerCase().includes(q));
+  if (!hit) return [`No author message containing "${query}" in ${session.id.slice(0, 8)}.`];
+  const brief = (c) => {
+    const i = c.input;
+    const what = i.command ?? i.file_path ?? i.pattern ?? i.url ?? i.description ?? JSON.stringify(i);
+    return short(String(what).replace(/^(cd \S+\s*(;|&&)\s*)+/, ""), 120);
+  };
+  const calls = session.main.calls;
+  const at = calls.findIndex((c) => c.ts >= hit.ts);
+  const from = Math.max(0, (at < 0 ? calls.length : at) - span);
+  const picked = calls.slice(from, (at < 0 ? calls.length : at) + span);
+  const first = picked[0]?.ts ?? hit.ts, last = picked.at(-1)?.ts ?? hit.ts;
+  const rows = [
+    ...picked.map((c) => ({ ts: c.ts, line: `${c.name} ${brief(c)}${c.denied ? " [denied]" : c.error ? " [error]" : ""}` })),
+    ...session.main.prompts.filter((p) => p.ts >= first && p.ts <= last || p === hit).map((p) => ({ ts: p.ts, line: `${p === hit ? ">>>" : ">"} author: ${short(p.text, 200)}` })),
+  ].sort((a, b) => a.ts.localeCompare(b.ts));
+  return [`${session.id.slice(0, 8)}: ${picked.length} tool calls around "${short(hit.text, 60)}"`, ...rows.map((r) => `[${r.ts.slice(11, 16)}] ${r.line}`)];
+}
+
 // Up to five fires of one hook, spread over the period: the injected text and the assistant step right after it.
 // The script does not judge whether the step followed the text.
 function printHook(sessions, query) {
@@ -448,6 +473,7 @@ function main() {
   if (opt("sources")) console.log(sourcesLines(data.sessions, data).join("\n"));
   else if (opt("issues")) printIssues(data.sessions, opt("out"));
   else if (typeof opt("hook") === "string") printHook(data.sessions, opt("hook"));
+  else if (opt("steps")) for (const s of data.sessions) console.log(stepsLines(s, opt("around")).join("\n"));
   else if (opt("prompts")) printPrompts(data.sessions);
   else if (opt("scripts")) printScripts(data.sessions);
   else if (opt("total")) { const r = measure(data); console.log(`${usd(r.cost.total)} in ${r.requests} requests (${r.sessions} sessions, ${r.agents} subagents)`); }

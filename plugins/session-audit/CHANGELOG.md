@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.0 (2026-12-12)
+
+### Features
+
+- add decisions log and challenge findings before showing them (356326f)
+
 ## 3.2.1 (2026-12-11)
 
 ### Features

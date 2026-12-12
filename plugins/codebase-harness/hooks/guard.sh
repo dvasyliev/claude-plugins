@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Blocks, before Claude runs a tool:
 # - force push and skipping git hooks, in a shell command;
+# - git commands that throw away uncommitted work in the whole tree (reset --hard,
+#   clean -f, checkout or restore of `.`): other agents may work in the same
+#   folder. One file's checkout or restore stays open;
+# - invisible characters (zero-width, text-direction overrides, Unicode tags) in
+#   what a tool writes or runs: they can hide an instruction or code a person
+#   never sees (tasks/hidden-text.mjs looks for the same ones in .claude/);
 # - the project's secret env files (.env, .env.local, .env.production, ...):
 #   no reading, editing, searching or shell command that names one. Only
 #   files ending in .example (.env.example) stay open, so new variables can be
@@ -37,6 +43,18 @@ while IFS= read -r part; do
   # `git commit -n` is --no-verify.
   [[ "$part" =~ (^|[^A-Za-z0-9_.-])git[[:space:]](.*[[:space:]])?commit[[:space:]](.*[[:space:]])?-[a-zA-Z]*n[a-zA-Z]*([[:space:]]|$) ]] \
     && deny "skipping the git hooks is a human decision."
+  # Uncommitted work in the whole tree.
+  lost="throws away uncommitted work, maybe another agent's. Ask the user, or undo only your own files."
+  [[ "$part" =~ (^|[^A-Za-z0-9_.-])git[[:space:]](.*[[:space:]])?reset[[:space:]](.*[[:space:]])?--hard([[:space:]]|$) ]] \
+    && deny "git reset --hard $lost"
+  [[ "$part" =~ (^|[^A-Za-z0-9_.-])git[[:space:]](.*[[:space:]])?clean[[:space:]](.*[[:space:]])?(-[a-zA-Z]*f[a-zA-Z]*|--force)([[:space:]]|$) ]] \
+    && deny "git clean $lost"
+  if [[ "$part" =~ (^|[^A-Za-z0-9_.-])git[[:space:]](.*[[:space:]])?(checkout|restore)[[:space:]](.*[[:space:]])?(\.|\./|:/|\*)([[:space:]]|$) ]]; then
+    verb=${BASH_REMATCH[3]}
+    # `git restore --staged .` only unstages.
+    [[ "$verb" == restore && "$part" =~ [[:space:]](--staged|-S)([[:space:]]|$) && ! "$part" =~ [[:space:]](--worktree|-W)([[:space:]]|$) ]] \
+      || deny "git $verb of the whole tree $lost"
+  fi
 done <<<"$parts"
 
 # Rule 2: no skipping git hooks, only a human decides that.
@@ -75,5 +93,12 @@ done < <(tr -c 'A-Za-z0-9_.-' '\n' <<<"$scan")
 while IFS= read -r word; do
   secretglob "$word"
 done < <(tr -c 'A-Za-z0-9_.*?-' '\n' <<<"$scan")
+
+# Rule 4: no invisible characters in what is written or run. The zero-width
+# joiner (U+200D) stays open: emoji use it. Without perl this is not checked.
+hidden=$(jq -r '.tool_input | (.content, .new_string, .new_source, (.edits[]?.new_string), .command) // empty' <<<"$input" |
+  perl -CS -ne 'if (/([\x{200B}\x{200C}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{FEFF}\x{E0000}-\x{E007F}])/) { printf "U+%04X", ord $1; exit }' 2>/dev/null)
+[[ -n "$hidden" ]] \
+  && deny "an invisible character ($hidden) in the text: it can hide an instruction or code. Write it as an escape (\\u200B) if the code needs one."
 
 exit 0

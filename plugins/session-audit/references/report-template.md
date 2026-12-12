@@ -10,6 +10,8 @@ Every report ends with a "Findings and fixes" section in three levels, **Critica
 - `cost`: Issue/Fix = the fix, with its finding ID; Saving = ~$/week or minutes.
 - `issues`: Issue/Fix = the mistake, with the quoted author message (for rework: the type and its numbers); Saving or why = the rule it broke, or why it matters (damage, wasted paid step, said N times, the rework $ the fix would remove).
 
+After the three levels, add **Already covered**: one short line per finding that a rule or check already covers and that did not recur after the rule's date (name the rule). A finding the decisions log marks as fixed, but that happened again, goes in its level as "the fix did not work: <entry id>".
+
 ## Layout
 
 - `cost`: the Cost template below (sections 1–10).

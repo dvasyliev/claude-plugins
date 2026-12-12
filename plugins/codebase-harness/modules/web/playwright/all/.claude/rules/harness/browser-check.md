@@ -19,3 +19,4 @@ Every screenshot stays in the conversation and is re-read on every later turn, s
 - Screenshot the element in question (`npx playwright-cli screenshot e5`), not the whole page. Never use `--hires`.
 - Fix the window size before screenshots: `npx playwright-cli resize 1280 800` for desktop, `npx playwright-cli open --mobile` for phone.
 - One screenshot per state you need to judge. Do not re-take one to confirm a change a snapshot already shows.
+- After changing a spacing or a size, read it with `npx playwright-cli eval` (`getComputedStyle`) on every element that has it, in each theme and language the app has, and compare it with the number asked for. Judge the look with one screenshot at the end, not one per attempt.

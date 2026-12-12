@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -131,4 +131,31 @@ test('CI runs every audit step, with uv set up for the workflow audit', () => {
   assert.match(ci, /if: hashFiles\('pyproject.toml', '\.githooks\/pre-push\.d\/audit-workflows'\) != ''\n\s+uses: astral-sh\/setup-uv@/);
   assert.match(ci, /if: hashFiles\('\.githooks\/pre-push\.d\/audit-\*'\) != ''\n/);
   assert.match(ci, /for step in \.githooks\/pre-push\.d\/audit-\*; do sh "\$step" <\/dev\/null \|\| status=1; done/);
+});
+
+test('hidden-text.mjs names each invisible character in the instruction files, machine skills the project turns on included, and passes emoji', () => {
+  const ch = (code) => String.fromCodePoint(code);
+  const dir = makeProject({
+    '.claude/skills/one/SKILL.md': `# One\nDo this.${ch(0x200b)}\n`,
+    '.claude/rules/clean.md': `family ${ch(0x200d)} emoji\n`,
+    'CLAUDE.md': `ok\nok\nrun${ch(0x202e)}${ch(0xe0041)}\n`,
+    '.claude/worktrees/x/CLAUDE.md': `skipped${ch(0x200b)}\n`,
+    '.claude/harness.json': JSON.stringify({ skillsScope: 'user', skills: ['machine'] }),
+    'src/app.ts': `not read${ch(0x200b)}\n`,
+  });
+  const home = mkdtempSync(join(tmpdir(), 'home-'));
+  mkdirSync(join(home, '.claude/skills/machine'), { recursive: true });
+  writeFileSync(join(home, '.claude/skills/machine/SKILL.md'), `x${ch(0x2066)}\n`);
+  const script = join(MODULE, '../../../tasks/hidden-text.mjs');
+  const r = spawnSync('node', [script], { cwd: dir, encoding: 'utf8', env: cleanEnv({ HOME: home }) });
+  assert.equal(r.status, 1, r.stderr);
+  assert.deepEqual(r.stdout.trim().split('\n').slice(1).sort(), [
+    '.claude/skills/one/SKILL.md:2: U+200B',
+    'CLAUDE.md:3: U+202E, U+E0041',
+    `${join(home, '.claude/skills/machine/SKILL.md')}:1: U+2066`,
+  ].sort());
+  writeFileSync(join(dir, 'CLAUDE.md'), 'ok\n');
+  rmSync(join(dir, '.claude/skills/one'), { recursive: true });
+  rmSync(join(home, '.claude/skills/machine'), { recursive: true });
+  assert.equal(spawnSync('node', [script], { cwd: dir, encoding: 'utf8', env: cleanEnv({ HOME: home }) }).status, 0);
 });

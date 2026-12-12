@@ -24,6 +24,7 @@ From the project root, each one to the end even when an earlier one fails:
 
 - Each `.githooks/pre-push.d/audit-*` step, as `sh <step> </dev/null` (the workflows with zizmor and actionlint; the packages with `npm audit`, `pnpm audit` or `uv audit`). A step that says it skipped (no uv, no lockfile) is named in the report, not a finding.
 - `node <template>/tasks/skills-audit.mjs`: the security audits on skills.sh of the installed skills this project uses, the ones it had before the harness included: those in `.claude/skills/`, and in `user` scope the ones in `~/.claude/skills/` that `.claude/harness.json` turns on (never the user's other machine skills). It prints a line for each skill an audit fails (a finding), and for each it could not check (no audit on skills.sh, or no repo known: named in the report as "no audit", not a finding). Each line says the skill's scope (`project` or `user`) and `harness` when the harness chose it.
+- `node <template>/tasks/hidden-text.mjs`: invisible characters (zero-width, text-direction overrides, Unicode tags) in what Claude reads as instructions: `.claude/` (skills, rules, agents, commands, settings), `CLAUDE.md`, `AGENTS.md`, `.mcp.json`, and in `user` scope the machine skills `.claude/harness.json` turns on. They can hide an instruction a person never sees. It prints `<file>:<line>: <code points>` for each line that has one (a finding).
 - The `check` script (`bash .claude/hooks/check-all.sh --force` in a project without `package.json`): its linters carry the security rules (oxlint or ESLint, ruff `S`), and on `electron` the desktop security test.
 
 ## 3. Report
@@ -39,6 +40,7 @@ Skills are never changed here but in one case:
 - A `harness` skill an audit fails: no fix offered. The report says the plugin's author changes the harness's skills, and the user can tell them.
 - A `user` skill (in `~/.claude/skills/`, which other projects use too): report only, never deleted.
 - A `project` skill that is not the harness's and that an audit fails: offered for deletion from the project (its folder and its `skills-lock.json` entry).
+- A file with invisible characters: show the line with each character as its code point (`<U+200B>`) and say whether it hides text. The fix offered is deleting the characters; in a `user` skill or a `harness` one, report only, as above.
 - A skill with no audit: offer, as one multiple-choice question with one option per skill, to read it. For each one picked, read its folder (in `~/.claude/skills/` for a `user` one) and say whether it runs scripts, downloads anything, sends data anywhere or tells Claude to run commands, and what. Nothing is changed.
 
 Ask which findings to fix: one question per check, one option per finding (its number and a short label; the fix as description). Then fix each chosen one as the rule of its check says (`package-audit-js.md`, `package-audit-python.md`, `github-workflows.md`, the stack's `security-*.md`), run that check again to confirm the finding is gone, and commit. A finding the user did not pick stays in the report as it is.

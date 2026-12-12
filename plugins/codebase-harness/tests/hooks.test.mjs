@@ -276,10 +276,14 @@ test('session-start.sh says nothing about node without a version file or with an
   }
 });
 
-test('guard.sh blocks force push, skipped git hooks and secret env files, and lets the rest through', () => {
+test('guard.sh blocks force push, skipped git hooks, discarding the whole tree, secret env files and invisible characters, and lets the rest through', () => {
   const dir = project({ checks: [], fileChecks: [] });
   const guard = (tool_input) => run(dir, 'guard.sh', [], JSON.stringify({ tool_input })).status;
   const E = '.' + 'env';
+  const zw = String.fromCodePoint(0x200b);
+  const rlo = String.fromCodePoint(0x202e);
+  const tag = String.fromCodePoint(0xe0041);
+  const zwj = String.fromCodePoint(0x200d);
   for (const blocked of [
     { command: 'git push --force origin main' },
     { command: 'git commit -m x --no-verify' },
@@ -297,6 +301,18 @@ test('guard.sh blocks force push, skipped git hooks and secret env files, and le
     { command: 'HUSKY=0 git commit -m x' },
     { command: 'git -c core.hooksPath=/dev/null commit -m x' },
     { command: `python - <<'EOF'\nopen('${E}')\nEOF` },
+    { command: 'git reset --hard' },
+    { command: 'git -C app reset --hard HEAD~1' },
+    { command: 'git clean -fdx' },
+    { command: 'npm test && git clean --force' },
+    { command: 'git checkout -- .' },
+    { command: 'git checkout .' },
+    { command: 'git restore .' },
+    { command: 'git restore --staged --worktree .' },
+    { file_path: join(dir, 'a.md'), content: `ok${zw}` },
+    { file_path: join(dir, 'a.ts'), old_string: 'a', new_string: `if (admin ${rlo}) {` },
+    { file_path: join(dir, 'a.md'), edits: [{ old_string: 'a', new_string: `x${tag}` }] },
+    { command: `echo hi${zw} > a.md` },
   ]) assert.equal(guard(blocked), 2, JSON.stringify(blocked));
   for (const allowed of [
     { command: 'git push origin main' },
@@ -313,6 +329,14 @@ test('guard.sh blocks force push, skipped git hooks and secret env files, and le
     { command: 'git push origin feature-f' },
     { command: 'git config core.hooksPath .githooks' },
     { command: 'cat src/.envrc foo.env' },
+    { command: 'git reset --soft HEAD~1' },
+    { command: 'git clean -n' },
+    { command: 'git checkout -- src/app.ts' },
+    { command: 'git checkout main' },
+    { command: 'git restore --staged .' },
+    { command: 'git restore src/app.ts' },
+    { command: 'git commit -m "never git reset --hard"' },
+    { file_path: join(dir, 'a.md'), content: `family ${zwj} emoji, Привіт` },
   ]) assert.equal(guard(allowed), 0, JSON.stringify(allowed));
 });
 

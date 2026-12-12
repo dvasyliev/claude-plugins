@@ -22,6 +22,8 @@ You choose by choosing the skill: `cost`, `issues` or `all` (both in one report)
 
 For `issues`, the script writes every message you sent, every call you rejected and every repeated tool error of the period to a file. Claude never reads that file itself: subagents read it in batches and report the mistakes.
 
+Decisions log: your choices are kept in `~/.claude/session-audit/<project>/decisions.md`, outside any git repo. The next audit reads it, so a fixed mistake is not reported again, a fix that did not work is called out, and findings already covered by a rule are listed in one line instead of proposed.
+
 Costs are API list prices: on a subscription they show where usage goes, not what you pay. The report puts them next to the totals Claude Code itself records for the same sessions.
 
 ## Needs
@@ -55,6 +57,7 @@ The script also runs on its own:
 ```bash
 node scripts/measure.mjs --all --days 14
 node scripts/measure.mjs --prompts <session id>
+node scripts/measure.mjs --steps <session id> --around "<words of an author message>"   # what the agent did before and after it
 node scripts/measure.mjs --sources --days 7   # $ per source of context: tool results, attachments, hooks, skill texts
 node scripts/measure.mjs --issues --days 7   # writes a file, prints the total and the batches
 node scripts/measure.mjs --agents --since 2026-12-01 --compare 2026-11-24..2026-11-30
