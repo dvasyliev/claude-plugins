@@ -13,6 +13,8 @@ First read [common rules](${CLAUDE_PLUGIN_ROOT}/references/common.md): period or
 2. While they run, do the issues rework step (3) and the whole cost skill (measure, judge).
 3. When the batches return, merge them (issues steps 4–5).
 
+The decisions log of the common rules applies to the whole report: read it before judging (cost step 2, issues step 4), challenge each finding, and write the entries after the author picks.
+
 ## Report
 
 One report from the `all` layout of [report-template.md](${CLAUDE_PLUGIN_ROOT}/references/report-template.md), then the closing steps of the common rules once (the review's own cost, which fixes to apply).

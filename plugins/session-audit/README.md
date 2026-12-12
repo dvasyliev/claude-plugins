@@ -22,6 +22,8 @@ You choose by choosing the skill: `cost`, `issues` or `all` (both in one report)
 
 For `issues`, the script writes every message you sent, every call you rejected and every repeated tool error of the period to a file. Claude never reads that file itself: subagents read it in batches and report the mistakes.
 
+Decisions log: your choices are kept in `~/.claude/session-audit/<project>/decisions.md`, outside any git repo. The next audit reads it, so a fixed mistake is not reported again, a fix that did not work is called out, and findings already covered by a rule are listed in one line instead of proposed.
+
 Costs are API list prices: on a subscription they show where usage goes, not what you pay. The report puts them next to the totals Claude Code itself records for the same sessions.
 
 ## Needs

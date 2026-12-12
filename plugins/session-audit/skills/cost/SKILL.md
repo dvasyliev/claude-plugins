@@ -30,6 +30,7 @@ Before/after: run the command over each period (`--since`/`--until`) and compare
 
 Read [the catalogue](${CLAUDE_PLUGIN_ROOT}/references/catalogue.md), groups A–E, F without F4, and G for a run. For each signal, find its entry: why it costs, the fix, and when it is not a problem. Then:
 
+0. Read the decisions log and challenge every finding before showing it ("Decisions log" in the common rules): fixed items are not reported again, covered ones go under "already covered", and only Critical and Important items are proposed by default.
 1. Check the project's instructions (CLAUDE.md, `.claude/rules/`, agent frontmatter) before calling something a problem: an agent kept on Opus or a step done in the main session may be a deliberate rule. Name such cases under "Not a problem" in one line.
 2. Find the cause, not the symptom: 40 compactions are a symptom; a big start context, several tasks in one session or wide reading on Opus are causes.
 3. Look for what the script cannot see (items marked **Read**): prose rules a check could enforce (E3), mechanical work on the main model (C3), jobs to split or merge (D6). Author corrections belong to the `issues` skill.

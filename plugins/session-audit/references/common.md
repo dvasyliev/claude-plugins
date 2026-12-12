@@ -21,6 +21,27 @@ When the user asks to compare before and after a change, measure the two periods
 
 Findings and fixes are split into **Critical**, **Important** and **Minor**. Nothing is dropped for being small: small items go to Minor, and a fix worth less than it costs to keep goes to Minor with that said. There is no limit on how many items a level holds. Each skill sets its own thresholds. Every report names the 1–2 fixes to do first in its Summary.
 
+## Decisions log
+
+A log kept outside any git repo: `~/.claude/session-audit/<project>/decisions.md`, where `<project>` is the audited project's folder name (for example `castly-agent`). Create the folder when it is missing. It remembers what earlier audits found and what the author decided, so a fixed mistake is not reported again.
+
+1. **Before judging**, read the log (when it exists). A mistake or signal dated before the `fixed` date of a log entry for the same issue is not reported again. One that happens after the fix date is reported as "the fix did not work", naming the entry.
+2. **Challenge every finding before showing it.** Check whether a rule, skill line or check already covers it (grep the project's CLAUDE.md and `.claude/`), and compare that rule's date (`git log -S`) with the dates of the mistake. Covered and not recurring after the rule's date = "already covered": one short line under it in the report, never proposed as a fix. Also check whether a model or agent choice the finding questions was deliberate (frontmatter comment, orchestrator rule, an earlier report) before proposing to change it. (The 2026-12-12 audit marked 6 items critical that rules written 10–11 Dec already covered.)
+3. **Only Critical and Important findings are proposed for fixing by default.** A Minor or cost item is proposed only with a concrete saving, checked against rule 2.
+4. **After the author picks**, write one entry per finding shown, including the ones the author left unpicked (`question`) and the "already covered" ones.
+5. **After fixing**, set the entry's status to `fixed <date> <commit>`, or `not done: <why>`.
+
+Entry format, one `##` per entry:
+
+```markdown
+## <ID> <title>
+- Audit: <date>, level <Critical|Important|Minor|Cost>
+- Decision: <fix|skip|already covered|question>
+- Why: <1–2 plain sentences: why it needs fixing or not>
+- Touches: <file or rule>
+- Status: <open | fixed YYYY-MM-DD <commit> | not done: <why>>
+```
+
 ## Keep the review cheap
 
 - Never read raw `.jsonl` transcripts with Read, cat or grep: one session is megabytes. Use the script's modes; if something is missing, add a mode to the script rather than reading transcripts by hand.
@@ -42,7 +63,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --session ${CLAUDE_SESSION_ID} 
 
 Before asking, give a short summary in chat, even when the full report went to a file (the question dialog hides what is above it): per group (Cost, Issues), the counts of Critical, Important and Minor, then one line per Critical and Important item (what happened, how often or how much, the fix) and the Minor items as one line, with the link to the saved report.
 
-Then ask the user which fixes to apply (multi-select). Make no changes before that.
+Then ask the user which fixes to apply (multi-select). Make no changes before that. After the answer, write the decisions log entries (see "Decisions log"); after the fixes, set their status.
 
 ## Do not propose
 

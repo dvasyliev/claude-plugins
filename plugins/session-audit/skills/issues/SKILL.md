@@ -31,7 +31,7 @@ It prints, per subagent type: tasks, rework share of cost, first pass, rounds pe
 
 ## 4. Merge and set the level
 
-Merge the same mistake across sessions into one item with its count and session ids. Levels:
+Merge the same mistake across sessions into one item with its count and session ids. Then read the decisions log and challenge each item before showing it ("Decisions log" in the common rules): a mistake dated before its entry's `fixed` date is dropped, one after it is reported as "the fix did not work", and one that a rule already covers (checked by the rule's date) goes under "already covered", never as a fix. Levels:
 
 - **Critical**: the author said the same thing 2+ times (in one or several sessions), even if they never said "fix it"; or the agent broke a rule already written in the project's instructions (CLAUDE.md, `.claude/rules/`, skills, agent files); or the mistake broke, deleted or published something, or wasted a paid step; or a subagent type has a first pass under 60% over 5+ tasks, or a rework share of 30% or more of its cost, and its writer instructions lack the rule the reviewer keeps failing it on.
 - **Important**: corrected once; or the agent repeated the same mistake itself 2+ times (the same failing command, the same rejected approach); or a subagent type has a first pass of 60–80%, or a rework share of 15–30%.
