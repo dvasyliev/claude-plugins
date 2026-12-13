@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { batchesOf } from "../scripts/issues.mjs";
+import { batchesOf, similarMessages } from "../scripts/issues.mjs";
 import { clip, measure, stepsLines } from "../scripts/measure.mjs";
 import { authorText, bashHead, isAuthorPrompt, loadSessions, parseFile, priceOf, relatedDirs } from "../scripts/parse.mjs";
 import { sourcesLines } from "../scripts/sources.mjs";
@@ -231,11 +231,13 @@ test("--issues prints the author's messages, rejections with their reason and re
   const head = run.stdout.trim().split("\n");
   assert.match(head[0], /^Total: 1 sessions, 2 author messages, 2 rejections, 1 repeated errors, ~\d+ tokens$/);
   assert.ok(head[1].startsWith(`File: ${out} (`));
-  assert.match(head[2], /^batch 1: bbbbbbbb\.\.bbbbbbbb, lines 1-6 \(~\d+ tokens\)$/);
-  assert.equal(head.length, 3);
+  assert.equal(head[2], "Read: main session (no subagent)");
+  assert.match(head[3], /^batch 1: bbbbbbbb\.\.bbbbbbbb, lines 1-7, 2 author messages \(~\d+ tokens\)$/);
+  assert.equal(head.length, 4);
   assert.ok(!run.stdout.includes("Fix the lesson text"));
   const lines = readFileSync(out, "utf8").trim().split("\n");
-  assert.equal(lines.length, 6);
+  assert.equal(lines.length, 7);
+  assert.equal(lines[lines.findIndex((l) => l.includes("No, never rewrite")) - 1], "  after: Bash npm test (error)", "the agent's last call before the message");
   assert.match(lines[0], /^bbbbbbbb proj: Fix the lesson text/);
   assert.ok(lines.some((l) => /REJECTED Bash: sed -i s\/a\/b\/ x\.md \(reason: Use the Edit tool, not sed\)/.test(l)));
   assert.ok(lines.some((l) => /REJECTED Bash: rm x \(refused by a rule or hook\)/.test(l)));
@@ -245,11 +247,39 @@ test("--issues prints the author's messages, rejections with their reason and re
   assert.ok(!lines.join("\n").includes("cccccccc"), "a session with one author message is skipped");
 });
 
-test("--issues splits sessions into batches of whole sessions, line ranges that cover the file", () => {
-  const block = (id, n) => ({ id, lines: Array.from({ length: n }, (_, i) => `${i}${"x".repeat(1999)}`), messages: 1, rejections: 0, errors: 0 });
-  // ~500 tokens a line: 40 + 10 lines (~25k) fit one 30k batch; the 100-line session (~50k) stands alone, and the next one starts a new batch.
+test("--issues splits sessions into batches of whole sessions, and a session bigger than a batch into parts", () => {
+  const block = (id, n) => ({ id, lines: Array.from({ length: n }, (_, i) => `${i}${"x".repeat(1999)}`), message: Array.from({ length: n }, () => true), messages: n, rejections: 0, errors: 0 });
+  // ~500 tokens a line: 40 + 10 lines (~25k) fit one 30k batch; the 100-line session (~50k) is cut into 59 + 41 lines, and the next one starts a new batch.
   const batches = batchesOf([block("aaaaaaaa", 40), block("bbbbbbbb", 10), block("cccccccc", 100), block("dddddddd", 5)]);
-  assert.deepEqual(batches.map((b) => [b.first, b.last, b.from, b.to]), [["aaaaaaaa", "bbbbbbbb", 1, 50], ["cccccccc", "cccccccc", 51, 150], ["dddddddd", "dddddddd", 151, 155]]);
+  assert.deepEqual(batches.map((b) => [b.first, b.last, b.from, b.to, b.part, b.messages]), [
+    ["aaaaaaaa", "bbbbbbbb", 1, 50, undefined, 50],
+    ["cccccccc", "cccccccc", 51, 109, "1/2", 59],
+    ["cccccccc", "cccccccc", 110, 150, "2/2", 41],
+    ["dddddddd", "dddddddd", 151, 155, undefined, 5],
+  ]);
+});
+
+test("similar messages are found by their words, in any language", () => {
+  const m = (ts, text) => ({ ts, text });
+  const first = m("2026-12-01T10:00", "Ніколи не переписуй файли через sed, тільки через Edit");
+  const again = m("2026-12-02T10:00", "ніколи не переписуй файли через sed — тільки через Edit!");
+  const other = m("2026-12-02T11:00", "Зроби обкладинку для курсу про Docker і покажи мені");
+  const found = similarMessages([again, other, first]);
+  assert.equal(found.get(again), first);
+  assert.equal(found.size, 1);
+});
+
+test("--sessions this reads the whole session and ignores the period", () => {
+  const home = mkdtempSync(join(tmpdir(), "home-"));
+  const proj = join(home, ".claude", "projects", "-p");
+  mkdirSync(proj, { recursive: true });
+  // The fixture's dates are in 2026-12-01: far outside a 1-day window.
+  write(join(proj, "eeeeeeee-1.jsonl"), [prompt(0, "Start the job"), assistant(1, 1, usage(0, 10)), prompt(2, "Second message"), assistant(3, 2, usage(0, 10))]);
+  write(join(proj, "ffffffff-1.jsonl"), [prompt(0, "Another session"), assistant(1, 1, usage(0, 10)), prompt(2, "More"), assistant(3, 2, usage(0, 10))]);
+  const env = { ...process.env, HOME: home, CLAUDE_CODE_SESSION_ID: "eeeeeeee-1" };
+  const run = (...extra) => spawnSync(process.execPath, [join(SCRIPTS, "measure.mjs"), "--issues", "--out", join(home, "i.txt"), "--project", "/p", ...extra], { encoding: "utf8", env });
+  assert.match(run("--sessions", "this", "--days", "1").stdout, /^Total: 1 sessions, 2 author messages/);
+  assert.match(run("--days", "1").stdout, /^No sessions in this window/, "the default period skips old sessions");
 });
 
 test("--rework is an alias of --agents", () => {

@@ -1,6 +1,7 @@
 // --issues: for each session of the period, what the author said (every message), which tool calls they
-// rejected (with their reason) and which tool errors repeat. The output is large, so it goes to a file: stdout
-// gets one total line and the batches (line ranges of about 30k tokens) that subagents read, never the main session.
+// rejected (with their reason) and which tool errors repeat; before each message the agent's last tool call, after a
+// message that repeats an earlier one the session and time of that one. The output goes to a file: stdout gets the
+// total, who reads it (main session, one subagent or one per batch) and the batches (line ranges of about 30k tokens).
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,8 +33,38 @@ export function repeatedErrors(calls) {
   return [...counts].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]);
 }
 
-// One block of lines per session that has an author message beyond the first.
+// The agent's last tool call before an author message, so a reader sees what the message answers without the transcript.
+function lastAction(calls, ts, prevTs) {
+  const c = calls.findLast((x) => x.ts < ts && (!prevTs || x.ts > prevTs));
+  return c ? `  after: ${c.name} ${inputHead(c)}${c.error ? " (error)" : ""}` : "  after: text reply only";
+}
+
+// Words of any language, so the check does not depend on the language the author writes in.
+const wordsOf = (text) => new Set((text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []));
+const SIMILAR = 0.6;
+const SIMILAR_MIN_WORDS = 5;
+
+// For each message, the earlier message (in any session of the period) it repeats: Jaccard similarity of their words.
+export function similarMessages(messages) {
+  const seen = [], found = new Map();
+  for (const m of [...messages].sort((a, b) => a.ts.localeCompare(b.ts))) {
+    const w = wordsOf(m.text);
+    if (w.size < SIMILAR_MIN_WORDS) continue;
+    const hit = seen.find((o) => {
+      let common = 0;
+      for (const x of w) if (o.w.has(x)) common++;
+      return common / (w.size + o.w.size - common) >= SIMILAR;
+    });
+    if (hit) found.set(m, hit.m);
+    seen.push({ m, w });
+  }
+  return found;
+}
+
+// One block of lines per session that has an author message beyond the first. `message` marks the author-message lines.
 export function issueBlocks(sessions) {
+  const all = sessions.filter((s) => s.main.prompts.length >= 2).flatMap((s) => s.main.prompts.map((p) => Object.assign(p, { session: s.id.slice(0, 8) })));
+  const similar = similarMessages(all);
   const blocks = [];
   for (const s of sessions) {
     const m = s.main;
@@ -41,31 +72,53 @@ export function issueBlocks(sessions) {
     const denied = m.calls.filter((c) => c.denied);
     const errors = repeatedErrors(m.calls);
     const events = [
-      ...m.prompts.map((p) => ({ ts: p.ts, line: `[${p.ts.slice(5, 16)}] ${short(p.text, MESSAGE_CHARS)}` })),
+      ...m.prompts.flatMap((p, i) => {
+        const like = similar.get(p);
+        const repeat = like ? ` (similar to ${like.session} [${like.ts.slice(5, 16)}])` : "";
+        const msg = { ts: p.ts, line: `[${p.ts.slice(5, 16)}] ${short(p.text, MESSAGE_CHARS)}${repeat}`, message: true };
+        return i ? [{ ts: p.ts, line: lastAction(m.calls, p.ts, m.prompts[i - 1].ts) }, msg] : [msg];
+      }),
       ...denied.map((c) => ({ ts: c.ts, line: `[${c.ts.slice(5, 16)}] REJECTED ${c.name}: ${inputHead(c)} (${rejectionReason(c)})` })),
     ].sort((a, b) => a.ts.localeCompare(b.ts));
-    const lines = [
-      `${s.id.slice(0, 8)} ${(m.cwd ?? s.project).split("/").at(-1)}: ${short(m.prompts[0].text, 60)}`,
-      ...events.map((e) => e.line),
-      ...errors.map(([line, n]) => `error ${n}×: ${line}`),
+    const rows = [
+      { line: `${s.id.slice(0, 8)} ${(m.cwd ?? s.project).split("/").at(-1)}: ${short(m.prompts[0].text, 60)}` },
+      ...events,
+      ...errors.map(([line, n]) => ({ line: `error ${n}×: ${line}` })),
     ];
-    blocks.push({ id: s.id.slice(0, 8), lines, messages: m.prompts.length, rejections: denied.length, errors: errors.length });
+    blocks.push({ id: s.id.slice(0, 8), lines: rows.map((r) => r.line), message: rows.map((r) => !!r.message), messages: m.prompts.length, rejections: denied.length, errors: errors.length });
   }
   return blocks;
 }
 
-// Whole sessions go into a batch until it holds about BATCH_TOKENS; a session bigger than that is a batch alone.
+// Whole sessions go into a batch until it holds about BATCH_TOKENS. A session bigger than that is cut into parts of
+// about BATCH_TOKENS, in order, so one reader never gets more than one batch's worth. `messages`: author messages in the batch.
 export function batchesOf(blocks) {
   const batches = [];
   let line = 1, cur = null;
+  const lineChars = (l) => l.length + 1;
   for (const b of blocks) {
-    const chars = b.lines.reduce((n, l) => n + l.length + 1, 0);
-    if (!cur || (cur.chars > 0 && tokens(cur.chars + chars) > BATCH_TOKENS)) batches.push(cur = { first: b.id, from: line, chars: 0 });
-    cur.last = b.id; cur.chars += chars; cur.to = line + b.lines.length - 1;
+    const chars = b.lines.reduce((n, l) => n + lineChars(l), 0);
+    if (tokens(chars) > BATCH_TOKENS) {
+      let part = null, parts = [];
+      b.lines.forEach((l, i) => {
+        if (!part || (part.chars > 0 && tokens(part.chars + lineChars(l)) > BATCH_TOKENS)) parts.push(part = { first: b.id, last: b.id, from: line + i, chars: 0, messages: 0 });
+        part.chars += lineChars(l); part.to = line + i; part.messages += b.message?.[i] ? 1 : 0;
+      });
+      parts.forEach((p, i) => batches.push({ ...p, part: `${i + 1}/${parts.length}` }));
+      cur = null;
+    } else {
+      if (!cur || (cur.chars > 0 && tokens(cur.chars + chars) > BATCH_TOKENS)) batches.push(cur = { first: b.id, from: line, chars: 0, messages: 0 });
+      cur.last = b.id; cur.chars += chars; cur.to = line + b.lines.length - 1; cur.messages += b.message?.filter(Boolean).length ?? b.messages;
+    }
     line += b.lines.length;
   }
   return batches;
 }
+
+// Who reads the file: a small one costs less read in the main session than the base context of a subagent.
+const MAIN_TOKENS = 15_000;
+const ONE_AGENT_TOKENS = 40_000;
+export const readerOf = (total, batches) => (total <= MAIN_TOKENS ? "main session (no subagent)" : total <= ONE_AGENT_TOKENS ? "1 subagent (the whole file)" : `${batches} subagents (one per batch)`);
 
 export function printIssues(sessions, out) {
   const blocks = issueBlocks(sessions);
@@ -75,6 +128,8 @@ export function printIssues(sessions, out) {
   const sum = (f) => blocks.reduce((n, b) => n + f(b), 0);
   const total = tokens(lines.reduce((n, l) => n + l.length + 1, 0));
   console.log(`Total: ${blocks.length} sessions, ${sum((b) => b.messages)} author messages, ${sum((b) => b.rejections)} rejections, ${sum((b) => b.errors)} repeated errors, ~${k(total)} tokens`);
-  console.log(`File: ${file} (${lines.length} lines; subagents read their line range, the main session never reads it)`);
-  batchesOf(blocks).forEach((b, i) => console.log(`batch ${i + 1}: ${b.first}..${b.last}, lines ${b.from}-${b.to} (~${k(tokens(b.chars))} tokens)`));
+  console.log(`File: ${file} (${lines.length} lines)`);
+  const batches = batchesOf(blocks);
+  console.log(`Read: ${readerOf(total, batches.length)}`);
+  batches.forEach((b, i) => console.log(`batch ${i + 1}: ${b.first}..${b.last}${b.part ? ` part ${b.part}` : ""}, lines ${b.from}-${b.to}, ${b.messages} author messages (~${k(tokens(b.chars))} tokens)`));
 }

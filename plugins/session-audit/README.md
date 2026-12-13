@@ -39,15 +39,26 @@ claude plugin install session-audit@dvasyliev
 
 ## Use
 
-Three commands, each for the current project with its worktrees and subfolders, last 7 days (or one run, when you say "this run"):
+Three commands, each for the current project with its worktrees and subfolders:
 
 - `/session-audit:cost`: money, time, context and cache of sessions.
 - `/session-audit:issues`: every mistake the agent made that you or a reviewer had to catch, with rework and first-pass review verdicts of subagents.
 - `/session-audit:all`: both in one report.
 
+Each takes the same two options:
+
+- `--sessions all` (default): every session of the last `--days N` days (default 1, so a daily run reads each session once).
+- `--sessions this`: only the session you run it in, whole, from its first message; `--days` is ignored.
+
+```text
+/session-audit:all                    # every session of the last day
+/session-audit:all --days 7           # of the last week
+/session-audit:issues --sessions this # this session only
+```
+
 You can also just ask in words; Claude picks the matching skill.
 
-- Name another selection in words: "last 14 days", "all projects", "from 20 to 30 November", "the session about the Django course".
+- Name another selection in words: "last 14 days", "from 20 to 30 November", "this session".
 - After a run: "review this run, what can be improved".
 - Mistakes: "what did I have to correct this week", "what do I keep repeating".
 - Rework (also `issues`): "how well do my agents do", "did the change to the reviewer on 1 December help". Per subagent type: cost and minutes per run, what rework costs (the same task run again), how often work passes review the first time (from `VERDICT: PASS|FAIL` or `<item>: PASS|FAIL` lines in the agent's report), and the same numbers for an earlier period side by side.
@@ -55,10 +66,11 @@ You can also just ask in words; Claude picks the matching skill.
 The script also runs on its own:
 
 ```bash
-node scripts/measure.mjs --all --days 14
+node scripts/measure.mjs --days 14
+node scripts/measure.mjs --sessions this
 node scripts/measure.mjs --prompts <session id>
 node scripts/measure.mjs --steps <session id> --around "<words of an author message>"   # what the agent did before and after it
 node scripts/measure.mjs --sources --days 7   # $ per source of context: tool results, attachments, hooks, skill texts
-node scripts/measure.mjs --issues --days 7   # writes a file, prints the total and the batches
+node scripts/measure.mjs --issues --days 7   # writes a file, prints the total, who reads it and the batches
 node scripts/measure.mjs --agents --since 2026-12-01 --compare 2026-11-24..2026-11-30
 ```

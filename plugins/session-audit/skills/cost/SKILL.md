@@ -1,6 +1,7 @@
 ---
 name: cost
 description: Use when the user asks why Claude Code sessions cost so much, are slow or compact often, or wants tokens, context, cache, subagents, skills or MCP servers reviewed for a period or project, or a finished run of a skill, subagent or script reviewed or a skill change compared before/after by cost (чому дорого, токени, витрати, кеш, контекст, компакт, швидкість, як оптимізувати скіл, порівняти до і після, ретро).
+argument-hint: "[--sessions all|this] [--days N]"
 ---
 
 # Cost: where sessions lose money, time and context
@@ -10,7 +11,7 @@ First read [common rules](${CLAUDE_PLUGIN_ROOT}/references/common.md): period or
 ## 1. Measure
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" [--project <path> | --all] [--days 7 | --since <date> --until <date>] [--session <prefix>]
+node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" [--sessions all|this] [--days 1 | --since <date> --until <date>]
 ```
 
 One pass over the transcripts in `~/.claude/projects/`; a week of one busy project takes under 10 s. It prints the cost, Claude Code's own total for the same sessions (`Check`), shares, sessions, subagent types, tool results, costliest responses, start context per entrypoint (VS Code, terminal, Desktop) and the signals (`A1`…`F5`) with counts and the worst examples.

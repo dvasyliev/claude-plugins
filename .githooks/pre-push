@@ -2,6 +2,8 @@
 # Before a push: release every plugin with commits since its last tag (scripts/release.mjs).
 # A release adds a commit and a tag that this push no longer carries, so it stops the push:
 # push again and both go (push.followTags is on).
+# Only pushes to the private dev repo release; scripts/publish.mjs copies it to the public one.
+[ "$1" = origin ] || exit 0
 released=$(node scripts/release.mjs) || exit 1
 [ -z "$released" ] && exit 0
 echo "$released" >&2

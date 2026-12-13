@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.0.0 (2026-12-13)
+
+### Breaking
+
+- pick sessions with --sessions all|this and --days, read every author message (b1f467a)
+
+## 3.4.0 (2026-12-12)
+
+### Features
+
+- investigate each fix before proposing it (766d4be)
+
 ## 3.3.0 (2026-12-12)
 
 ### Features

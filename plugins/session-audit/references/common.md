@@ -4,14 +4,18 @@ Read this first. Every skill (`cost`, `issues`, `all`) follows it. A script meas
 
 Claude Code's own `/usage` (which skills, subagents, plugins and MCP servers used the plan's limit, over 24 h or 7 days), `/insights` (an HTML report of the last month) and `/context` (the current context) show how much. These skills add why, per session, and what to change. When the user only asks how much of the limit is left or went where, point them to `/usage` instead.
 
-## Period and project
+## Options
 
-Default: the current project (with its worktrees and subfolders), last 7 days. The user may name another period (`--days 14`, `--since 2026-11-20 --until 2026-11-30`), another project (`--project <path>`), all projects (`--all`) or sessions (`--session <id prefix>`). Pass these options to every `measure.mjs` call. The script is `${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs`.
+Always the current project (with its worktrees and subfolders): its fixes go into its own rules and its own decisions log, so other projects are audited from their own folder. Two options, given after the command (`/session-audit:all --days 7`) or in words; pass them to every `measure.mjs` call. The script is `${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs`.
+
+- `--sessions all` (default): every session of the period.
+- `--sessions this` ("this run", "this session", "цей прогін", "ця сесія"): only the session the audit runs in, whole, from its first message; the period is ignored.
+- `--days N` (default `1`): the period for `--sessions all`. A dated window or a before/after compare uses `--since YYYY-MM-DD --until YYYY-MM-DD` instead.
 
 ## Scope: period or one run
 
-- **Default: the period** (the options above). Full report.
-- **"This run", "this session", "цей прогін", "ця сесія"** (a skill, subagent or pipeline that just finished in this conversation): measure only `--session ${CLAUDE_SESSION_ID}`, then add what you saw yourself in the conversation (catalogue group G, and what the author had to correct). Short report in chat: findings and fixes only.
+- **`--sessions all`**: full report.
+- **`--sessions this`** (usually a skill, subagent or pipeline that just finished in this conversation): add what you saw yourself in the conversation (catalogue group G, and what the author had to correct). Short report in chat: findings and fixes only.
 
 ## Compare before/after
 

@@ -232,12 +232,12 @@ const readMeta = (file) => {
   try { return JSON.parse(readFileSync(meta, "utf8")); } catch { return {}; }
 };
 
-/** All main sessions of a project folder touched since `since` (Date), each with its subagents. */
-export function loadSessions(projectDir, since) {
+/** All main sessions of a project folder touched since `since` (Date), each with its subagents; `only`: an id prefix. */
+export function loadSessions(projectDir, since, only) {
   if (!existsSync(projectDir)) return [];
   const sessions = [];
   for (const name of readdirSync(projectDir)) {
-    if (!name.endsWith(".jsonl")) continue;
+    if (!name.endsWith(".jsonl") || (only && !name.startsWith(only))) continue;
     const file = join(projectDir, name);
     if (statSync(file).mtime < since) continue;
     const id = basename(name, ".jsonl");

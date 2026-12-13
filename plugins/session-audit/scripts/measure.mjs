@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Measures Claude Code sessions of a period and prints the numbers and the signals of the session-audit skills'
 // catalogue (references/catalogue.md). Prints only aggregates and flagged rows, never whole transcripts.
-// Usage: node measure.mjs [--project <path> | --all] [--days 7 | --since YYYY-MM-DD] [--until YYYY-MM-DD]
+// Usage: node measure.mjs [--sessions all|this] [--days 1 | --since YYYY-MM-DD] [--until YYYY-MM-DD]
 //                         [--session <id-prefix>|current] [--total]
+//        Always the current project (the working directory with its worktrees and subfolders).
+//        --sessions this                   only this session (CLAUDE_CODE_SESSION_ID), whole, from its first message: the period is ignored
 //        --total                           one line: the cost of the selected sessions (the audit's own cost)
 //        node measure.mjs --prompts <id-prefix>   author messages of one session (each cut to 300 chars)
 //        node measure.mjs --scripts <id-prefix>   inline scripts written in one session (first lines)
@@ -47,14 +49,19 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0);
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 const short = (s, n = 70) => s.replace(/\s+/g, " ").trim().slice(0, n);
 
+// --sessions this: the session this script runs in, whole. Without the id (run outside Claude Code), the newest session.
+const THIS = opt("sessions") === "this";
+const thisSession = () => process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID ?? "current";
+
 function window() {
+  if (THIS) return { since: new Date(0), until: new Date() };
   const until = opt("until") ? new Date(`${opt("until")}T23:59:59`) : new Date();
-  const since = opt("since") ? new Date(`${opt("since")}T00:00:00`) : new Date(until - Number(opt("days") ?? 7) * 864e5);
+  const since = opt("since") ? new Date(`${opt("since")}T00:00:00`) : new Date(until - Number(opt("days") ?? 1) * 864e5);
   return { since, until };
 }
 
+// --project is for the tests' fixtures; the skills always audit the current project.
 function projectDirs() {
-  if (opt("all")) return readdirSync(PROJECTS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith("-private-tmp")).map((d) => join(PROJECTS_DIR, d.name));
   return relatedDirs(PROJECTS_DIR, typeof opt("project") === "string" ? resolve(opt("project")) : process.cwd());
 }
 
@@ -97,8 +104,9 @@ function hookGroups(sessions) {
 function load() {
   const { since, until } = window();
   const dirs = projectDirs();
-  let sessions = dirs.flatMap((dir) => loadSessions(dir, since));
-  const wanted = opt("session") ?? opt("prompts") ?? opt("scripts") ?? opt("steps");
+  const wanted = (THIS ? thisSession() : undefined) ?? opt("session") ?? opt("prompts") ?? opt("scripts") ?? opt("steps");
+  const only = typeof wanted === "string" && wanted !== "current" ? wanted : undefined;
+  let sessions = dirs.flatMap((dir) => loadSessions(dir, since, only));
   if (wanted === "current") sessions = sessions.sort((a, b) => statSync(b.main.file).mtime - statSync(a.main.file).mtime).slice(0, 1);
   else if (typeof wanted === "string") sessions = sessions.filter((s) => s.id.startsWith(wanted));
   for (const s of sessions) {

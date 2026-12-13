@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.16.0 (2026-12-12)
+
+### Features
+
+- add headers, cookies, CSRF and uploads to the Next.js security rule (bfae891)
+- block discarding the whole tree and invisible characters (1b765ec)
+- check spacing changes by measuring every element (f6c5b93)
+
 ## 3.15.0 (2026-12-11)
 
 ### Features
