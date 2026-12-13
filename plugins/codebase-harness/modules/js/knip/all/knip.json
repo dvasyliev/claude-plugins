@@ -14,5 +14,6 @@
     "@eloqnt/format-i18next-json",
     "eslint-plugin-i18next"
   ],
+  "ignoreBinaries": ["playwright"],
   "ignore": [".claude/**", ".eloqnt/**"]
 }

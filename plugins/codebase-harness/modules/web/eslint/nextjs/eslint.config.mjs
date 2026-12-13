@@ -212,6 +212,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Claude Code's own files, not the app's code.
     ".claude/**",
+    // The harness's git hooks, not the app's code.
+    ".githooks/**",
     // The i18n check's config, outside the TypeScript project.
     ".eloqnt/**",
     // The desktop app has its own lint-desktop check.

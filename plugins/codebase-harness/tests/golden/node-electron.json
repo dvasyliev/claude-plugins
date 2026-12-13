@@ -55,7 +55,7 @@
   "desktop/tsconfig.node.json": "f249e0740af2e3edb8ddb71ea066de2ef19aecd0730e7d611212bbfd2c8c30e6",
   "desktop/tsconfig.web.json": "491db6459bdbc602772655040cc326bcc7f49b6fe8a3b30f95454f9b8252dcde",
   "desktop/vitest.config.mts": "2e86056eede3b4d189dfa43f47ced8e87bb2b6b3f66397efe56aa00010685d17",
-  "knip.json": "d18d56d3e5e1d8afed027d876ce477f0949e83e08a7964ea5d53b4792200cc51",
+  "knip.json": "9c6fc72982964aee884c1243a554f9bd5ee621e0d5bc95a91db3d5e8ea577894",
   "package.json": "4e88c1f18dbfdae9d6d485e744c498cd8d38abbe4972395a513a2fd812c2deb0",
   "tsconfig.json": "f3a7a6f7089b2ba142b04e38e73af1346eb2c93dce599e80327d6ef5e3d7e93e",
   "vitest.config.mts": "ee2ef1edd4ff27a178bc18896005166aec83578d25b470c4288310894e6d461e"

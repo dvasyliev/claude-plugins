@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.16.1 (2026-12-13)
+
+### Fixes
+
+- keep knip and ESLint off the CI workflow's playwright and the git hooks (6aeab43)
+
 ## 3.16.0 (2026-12-12)
 
 ### Features

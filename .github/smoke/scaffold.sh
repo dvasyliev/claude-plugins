@@ -48,7 +48,7 @@ app.whenReady().then(() => {
 });
 J
   printf 'export {};\n' > desktop/src/preload/index.ts
-  printf '<!doctype html>\n<html>\n  <body>\n    <div id="root"></div>\n    <script type="module" src="./main.tsx"></script>\n  </body>\n</html>\n' > desktop/src/renderer/index.html
+  printf '<!doctype html>\n<html>\n  <head>\n    <meta http-equiv="Content-Security-Policy" content="default-src '"'"'self'"'"'" />\n  </head>\n  <body>\n    <div id="root"></div>\n    <script type="module" src="./main.tsx"></script>\n  </body>\n</html>\n' > desktop/src/renderer/index.html
   printf 'import { createRoot } from "react-dom/client";\n\ncreateRoot(document.getElementById("root")!).render(<h1>smoke</h1>);\n' > desktop/src/renderer/main.tsx
 fi
 
