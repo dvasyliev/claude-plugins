@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Publishes the private dev repo (remote `origin`) to the public one (remote `public`) as one commit:
 // the tree of origin/main on top of public/main, dated today 06:00, plus a lightweight tag for each
-// plugin whose version changed. Never rewrites public history. launchd runs it every morning.
+// plugin whose version changed. Never rewrites public history. `.github/workflows/publish.yml` runs it every morning.
 // Usage: node scripts/publish.mjs
 import { execFileSync } from "node:child_process";
 

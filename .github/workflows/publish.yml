@@ -1,0 +1,29 @@
+# Every morning publishes this private dev repo to the public dvasyliev/claude-plugins as one
+# commit (scripts/publish.mjs). PUBLIC_REPO_TOKEN: a fine-grained token with Contents read and write
+# on both repos; a push made with it, unlike GITHUB_TOKEN, starts the public repo's Release workflow.
+name: Publish
+
+on:
+  schedule:
+    - cron: "0 5 * * *" # 06:00 in Warsaw in winter, 07:00 in summer
+  workflow_dispatch:
+
+jobs:
+  publish:
+    # The public repo gets this file too; it must not publish itself.
+    if: github.repository == 'dvasyliev/claude-plugins-dev'
+    runs-on: ubuntu-latest
+    env:
+      TZ: Europe/Warsaw
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.PUBLIC_REPO_TOKEN }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: |
+          git config user.name "Dmytro Vasyliev"
+          git config user.email "24624324+dvasyliev@users.noreply.github.com"
+          git remote add public https://github.com/dvasyliev/claude-plugins.git
+          node scripts/publish.mjs
