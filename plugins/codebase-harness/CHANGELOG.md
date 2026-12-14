@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.16.2 (2026-12-14)
+
+### Fixes
+
+- start the next plan session in the background instead of asking for /clear (9f01d19)
+
 ## 3.16.1 (2026-12-13)
 
 ### Fixes

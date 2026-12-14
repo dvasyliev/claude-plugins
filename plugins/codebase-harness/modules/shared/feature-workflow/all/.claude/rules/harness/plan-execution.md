@@ -15,7 +15,7 @@ Do not ask how to carry out the plan; choose:
 
 ## Speed
 
-- Run each plan in a fresh session (`/clear` first); its ledger carries the state. How to execute (review policy, models, order, parallel plans) is settled by this rule: never ask about it.
+- Run each plan in a fresh session; its ledger carries the state. When the current session is already long, start that session yourself in the background (`claude -p` with the plan's path, `--permission-mode auto`, and the user's approval quoted in its prompt) and say in one line where its log is; never end with "run `/clear` and paste …" for the user to do. How to execute (review policy, models, order, parallel plans) is settled by this rule: never ask about it.
 - Before Task 1, as pre-flight rulings, fold every docs-only or closing task into the task before it, and do a task that is only a `git status` or grep check yourself.
 - Plans that touch disjoint files can run at the same time, each in its own worktree (offer it in the one `AskUserQuestion` before the plans; at most three at once). Plans where one consumes what another produces run in order. Merge them to `main` one by one, as `feature-workflow` says.
 - With `superpowers:subagent-driven-development`, this overrides its "Never skip the task review": a task gets a task review only when it writes to an outside service (a hosted database, file storage, a platform's API), makes a paid call, changes a hook or guard, or changes behaviour (splits or rewrites logic). A task that only moves code, renames paths or edits docs gets none when its checks are green; ledger it as `Task <N>: complete (commits <a7>..<b7>, no task review: <reason>)`. The final review covers it.
