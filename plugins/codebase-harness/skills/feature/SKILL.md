@@ -43,6 +43,8 @@ Ask the user only about what the spec leaves open, not about how to execute.
 
 Before the first task's code, read the skills rule of each stack the feature touches (`.claude/rules/harness/skills-*.md`) and follow it.
 
+When the feature builds a new screen or changes how an existing one looks or works for the user (layout, cards, tables, spacing, flow), invoke the design skill that rule names for a new or changed screen before the first code, also when the plan is carried out by subagents, and pass its direction to them. Before calling it done, look at the result on a screenshot of every screen it touched. A feature that does not change the look skips this.
+
 ## Unit tests first (with `vitest` or `pytest`)
 
 Use `superpowers:test-driven-development`: write the tests, watch them fail in the unit tests (`npm test` or `uv run pytest`), then implement.

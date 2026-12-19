@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.18.0 (2026-12-18)
+
+### Features
+
+- review every task that changes a reviewer, gate or check script (e80ba16)
+
+## 3.17.0 (2026-12-18)
+
+### Features
+
+- feature skill runs the design skill for UI changes (bf0910a)
+
+### Fixes
+
+- start the next plan session in the background instead of asking for /clear (446ca4f)
+
+### Other
+
+- release v3.16.2 (9f64ae8)
+
 ## 3.16.2 (2026-12-14)
 
 ### Fixes
