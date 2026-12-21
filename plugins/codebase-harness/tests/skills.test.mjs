@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { auditSkill, auditedSkills, chosenSkills, failedAudits, projectSkills, skillCommand, skillDir } from '../tasks/lib/skills.mjs';
+import { acceptedAudits, auditSkill, auditedSkills, chosenSkills, failedAudits, projectSkills, skillCommand, skillDir } from '../tasks/lib/skills.mjs';
 import { NODE_PKG, REACT_PKG, apply, makeProject } from './helpers.mjs';
 
 const plugin = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -215,6 +215,23 @@ test('auditSkill gives failed, passed, unaudited or unknown', async () => {
   assert.deepEqual(await auditSkill(entry, async () => [{ provider: 'Snyk', status: 'warn', riskLevel: 'MEDIUM' }]), { verdict: 'passed' });
   assert.deepEqual(await auditSkill(entry, async () => null), { verdict: 'unaudited' });
   assert.deepEqual(await auditSkill(entry, async () => { throw new Error('offline'); }), { verdict: 'unknown', why: 'offline' });
+});
+
+test('auditSkill accepts a failure the catalog entry accepts at that provider and risk level, and fails it at any other', async () => {
+  const entry = { repo: 'owner/repo', skill: 'x', accepted: [{ provider: 'Snyk', riskLevel: 'HIGH', why: 'reads cookies by design' }] };
+  const snyk = (riskLevel) => async () => [{ provider: 'Snyk', status: 'fail', riskLevel }, { provider: 'Socket', status: 'pass' }];
+  assert.deepEqual(await auditSkill(entry, snyk('HIGH')), { verdict: 'accepted', why: 'Snyk: fail, HIGH (accepted: reads cookies by design)' });
+  assert.deepEqual(await auditSkill(entry, snyk('CRITICAL')), { verdict: 'failed', why: 'Snyk: fail, CRITICAL' });
+  assert.deepEqual(await auditSkill(entry, async () => [{ provider: 'Snyk', status: 'fail', riskLevel: 'HIGH' }, { provider: 'Runlayer', status: 'fail', riskLevel: 'HIGH' }]), { verdict: 'failed', why: 'Runlayer: fail, HIGH' });
+  const notes = [];
+  const kept = await auditedSkills([entry], { installed: () => false, notes, audits: snyk('HIGH') });
+  assert.deepEqual(kept, [entry]);
+  assert.deepEqual(notes, []);
+});
+
+test('acceptedAudits maps each catalog skill to the audit failures it accepts', () => {
+  const dir = makeProject({ 'modules.json': JSON.stringify({ modules: { a: { skills: [{ repo: 'o/r', skill: 'x', accepted: [{ provider: 'Snyk', riskLevel: 'HIGH', why: 'w' }] }, { repo: 'o/r', skill: 'y' }] } } }) });
+  assert.deepEqual(acceptedAudits(join(dir, 'modules.json')), { x: [{ provider: 'Snyk', riskLevel: 'HIGH', why: 'w' }] });
 });
 
 test("projectSkills lists the project's skills, installed before the harness too, and in user scope only the machine skills the project turns on", () => {

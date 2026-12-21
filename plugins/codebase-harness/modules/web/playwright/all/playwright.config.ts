@@ -21,6 +21,9 @@ const command =
 export default defineConfig({
   testDir: "tests",
   fullyParallel: true,
+  // Locally a quarter of the cores, so the computer stays usable while the tests
+  // run; CI keeps Playwright's default (half of them). --workers overrides both.
+  workers: process.env.CI ? undefined : "25%",
   forbidOnly: !!process.env.CI,
   reporter: "list",
   // The tests never retry, so a trace is kept for every failure instead.

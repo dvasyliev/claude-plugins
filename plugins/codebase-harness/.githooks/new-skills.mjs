@@ -5,14 +5,14 @@ import { auditSkill } from "../tasks/lib/skills.mjs";
 
 const FILE = "plugins/codebase-harness/modules.json";
 
-// Every `skills` entry anywhere in the catalog, as "repo skill".
+// Every `skills` entry anywhere in the catalog, by "repo skill".
 function skillsIn(text) {
-  const found = new Set();
+  const found = new Map();
   const walk = (node) => {
     if (Array.isArray(node)) node.forEach(walk);
     else if (node && typeof node === "object")
       for (const [key, value] of Object.entries(node)) {
-        if (key === "skills" && Array.isArray(value)) for (const e of value) if (e?.repo && e?.skill) found.add(`${e.repo} ${e.skill}`);
+        if (key === "skills" && Array.isArray(value)) for (const e of value) if (e?.repo && e?.skill) found.set(`${e.repo} ${e.skill}`, e);
         walk(value);
       }
   };
@@ -28,11 +28,11 @@ const show = (ref) => {
   }
 };
 const before = skillsIn(show("HEAD"));
-const added = [...skillsIn(show(""))].filter((s) => !before.has(s)).map((s) => ({ repo: s.split(" ")[0], skill: s.split(" ")[1] }));
+const added = [...skillsIn(show("")).entries()].filter(([key]) => !before.has(key)).map(([, e]) => e);
 let failed = false;
 for (const e of added) {
   const { verdict, why } = await auditSkill(e);
-  if (verdict === "passed") continue;
+  if (verdict === "passed" || verdict === "accepted") continue;
   if (verdict === "failed") failed = true;
   const say = { failed: `its skills.sh audit failed (${why}); do not add it`, unaudited: "skills.sh has no audit for it; read it before you add it", unknown: `the skills.sh audit could not be read (${why})` };
   console.error(`new skill ${e.skill} (${e.repo}): ${say[verdict]}`);

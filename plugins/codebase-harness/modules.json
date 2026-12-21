@@ -864,7 +864,11 @@
       "devDependencies": ["@playwright/test", "@playwright/cli", "@axe-core/playwright"],
       "gitignore": ["/test-results/", "/playwright-report/", "/.playwright-cli/"],
       "skills": [
-        { "repo": "microsoft/playwright-cli", "skill": "playwright-cli" }
+        {
+          "repo": "microsoft/playwright-cli",
+          "skill": "playwright-cli",
+          "accepted": [{ "provider": "Snyk", "riskLevel": "HIGH", "why": "its examples read cookies and storage, which browser-check.md forbids putting in the conversation" }]
+        }
       ]
     },
     "commitlint": {

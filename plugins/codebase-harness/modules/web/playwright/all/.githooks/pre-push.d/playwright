@@ -94,7 +94,14 @@ EOT
 }
 
 if [ -f pnpm-lock.yaml ]; then pm=pnpm; else pm=npm; fi
-keep_awake() { if command -v caffeinate >/dev/null 2>&1; then caffeinate -dims "$@"; else "$@"; fi; }
+# Runs the tests at a lower priority (nice 10), so the computer stays usable while
+# they run: they get all the CPU when nothing else wants it and yield when something
+# does. On macOS caffeinate keeps the Mac awake: a Mac that sleeps fails random tests.
+run_tests() {
+	command -v caffeinate >/dev/null 2>&1 && set -- caffeinate -dims "$@"
+	command -v nice >/dev/null 2>&1 && set -- nice -n 10 "$@"
+	"$@"
+}
 
 if $same; then
 	echo "pre-push: this code already passed npm run verify; skipping it"
@@ -103,12 +110,11 @@ elif [ "$e2e_on" = ci ]; then
 	wait_for_ports || exit 1
 	base=$(changed_since)
 	echo "pre-push: running the end-to-end tests changed since ${base%"${base#???????}"} (CI runs them all)"
-	keep_awake sh .githooks/verify.sh --only-changed="$base" --pass-with-no-tests || exit 1
+	run_tests sh .githooks/verify.sh --only-changed="$base" --pass-with-no-tests || exit 1
 else
 	# Run the end-to-end tests. If they fail, the push is cancelled.
-	# On macOS caffeinate keeps the Mac awake: a Mac that sleeps fails random tests.
 	wait_for_ports || exit 1
 	echo "pre-push: running npm run verify"
-	keep_awake "$pm" run -s verify || exit 1
+	run_tests "$pm" run -s verify || exit 1
 fi
 exit 0

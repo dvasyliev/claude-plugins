@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.20.0 (2026-12-21)
+
+### Features
+
+- lighter local end-to-end runs (37e1ede)
+
+## 3.19.0 (2026-12-20)
+
+### Features
+
+- audit dev tools at critical and accept known skill audit failures (963ce70)
+
 ## 3.18.0 (2026-12-18)
 
 ### Features

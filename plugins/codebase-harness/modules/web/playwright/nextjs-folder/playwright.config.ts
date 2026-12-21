@@ -18,19 +18,22 @@ const harnessPort = () => {
 };
 const sitePort = Number(process.env.PORT ?? harnessPort()) + 1;
 const baseURL = `http://localhost:${sitePort}`;
-const run = "npx";
 
 export default defineConfig({
   testDir: "tests",
   fullyParallel: true,
+  // Locally a quarter of the cores, so the computer stays usable while the tests
+  // run; CI keeps Playwright's default (half of them). --workers overrides both.
+  workers: process.env.CI ? undefined : "25%",
   forbidOnly: !!process.env.CI,
   reporter: "list",
   // The tests never retry, so a trace is kept for every failure instead.
   use: { baseURL, trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  // Built fresh for every run, so it always has the code as it is now.
+  // Built for every run that changes what the build reads: tests/build-site.sh
+  // skips the build when only test files changed since the last one.
   webServer: {
-    command: `${run} next build && ${run} next start -p ${sitePort}`,
+    command: `sh tests/build-site.sh ${sitePort}`,
     url: baseURL,
     reuseExistingServer: false,
     // The build comes first.

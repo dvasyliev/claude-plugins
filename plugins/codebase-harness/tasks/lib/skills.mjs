@@ -59,13 +59,20 @@ async function fetchAudits(url) {
   return (await res.json()).audits ?? [];
 }
 
-// What skills.sh says of one skill: `failed` (with the audits that fail it), `passed`, `unaudited`, or `unknown` (the lookup failed).
-export async function auditSkill({ repo, skill }, audits = fetchAudits) {
+const describe = (a) => `${a.provider}: ${a.status}${a.riskLevel ? `, ${a.riskLevel}` : ""}`;
+
+// What skills.sh says of one skill: `failed` (with the audits that fail it), `accepted` (every failing audit is one the
+// catalog entry's `accepted` list names, at that provider and risk level, with why), `passed`, `unaudited`, or `unknown` (the lookup failed).
+export async function auditSkill({ repo, skill, accepted = [] }, audits = fetchAudits) {
   try {
     const found = await audits(`${AUDIT_URL}/${repo.replace(/@.*/, "")}/${skill}`);
     if (found === null) return { verdict: "unaudited" };
     const failed = failedAudits(found);
-    return failed.length ? { verdict: "failed", why: failed.map((a) => `${a.provider}: ${a.status}${a.riskLevel ? `, ${a.riskLevel}` : ""}`).join("; ") } : { verdict: "passed" };
+    const acceptance = (a) => accepted.find((x) => x.provider === a.provider && x.riskLevel === a.riskLevel);
+    const open = failed.filter((a) => !acceptance(a));
+    if (open.length) return { verdict: "failed", why: open.map(describe).join("; ") };
+    if (failed.length) return { verdict: "accepted", why: failed.map((a) => `${describe(a)} (accepted: ${acceptance(a).why})`).join("; ") };
+    return { verdict: "passed" };
   } catch (err) {
     return { verdict: "unknown", why: err.message };
   }
@@ -86,6 +93,21 @@ export async function auditedSkills(skills, { installed, notes, audits = fetchAu
     }),
   );
   return checked.filter(Boolean);
+}
+
+// The audit failures each catalog skill accepts (`accepted` on its `skills` entry), by skill name.
+export function acceptedAudits(catalogPath) {
+  const found = {};
+  const walk = (node) => {
+    if (Array.isArray(node)) node.forEach(walk);
+    else if (node && typeof node === "object")
+      for (const [key, value] of Object.entries(node)) {
+        if (key === "skills" && Array.isArray(value)) for (const e of value) if (e?.skill && e.accepted) found[e.skill] = e.accepted;
+        walk(value);
+      }
+  };
+  walk(readJson(catalogPath, {}));
+  return found;
 }
 
 // The installed skills this project uses, with the repo each came from: every skill in .claude/skills/ (from the project's

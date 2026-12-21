@@ -76,7 +76,7 @@ function runStep(step, files, env = {}) {
   const path = env.PATH ?? `${bin}:/usr/bin:/bin`;
   const r = spawnSync('sh', [step], { cwd: dir, input: '', encoding: 'utf8', env: cleanEnv({ ...env, PATH: path }) });
   const log = existsSync(join(dir, 'calls.log')) ? readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n') : [];
-  return { ...r, calls: log.map((l) => l.split(' ').slice(0, 2).join(' ')) };
+  return { ...r, lines: log, calls: log.map((l) => l.split(' ').slice(0, 2).join(' ')) };
 }
 
 test('audit-workflows runs zizmor, and actionlint only with workflows; a failure fails it after both ran', () => {
@@ -102,9 +102,9 @@ test('audit-workflows without uv skips with a note', () => {
   assert.match(r.stderr, /no uv/);
 });
 
-test('audit-packages-js audits with pnpm or npm by the lockfile, and fails with the audit', () => {
-  assert.deepEqual(runStep(JS, { 'pnpm-lock.yaml': '', 'package-lock.json': '{}' }).calls, ['pnpm audit']);
-  assert.deepEqual(runStep(JS, { 'package-lock.json': '{}' }).calls, ['npm audit']);
+test('audit-packages-js audits with pnpm or npm by the lockfile: shipped packages at high, dev tools at critical, and fails with the audit', () => {
+  assert.deepEqual(runStep(JS, { 'pnpm-lock.yaml': '', 'package-lock.json': '{}' }).lines, ['pnpm audit --prod --audit-level high', 'pnpm audit --audit-level critical']);
+  assert.deepEqual(runStep(JS, { 'package-lock.json': '{}' }).lines, ['npm audit --omit=dev --audit-level=high', 'npm audit --audit-level=critical']);
   const none = runStep(JS, { 'package.json': '{}' });
   assert.equal(none.status, 0);
   assert.deepEqual(none.calls, []);
