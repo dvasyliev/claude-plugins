@@ -189,7 +189,8 @@ test('python-only: pytest, vulture, deptry, jscpd through npx, and the reports',
   assert.equal(command('vulture'), 'uv run vulture app tools --min-confidence 80');
   assert.equal(command('deptry'), 'uv run deptry . --experimental-namespace-package');
   assert.equal(command('pytest'), 'uv run pytest || [ $? -eq 5 ]');
-  assert.equal(checks.find((c) => c.name === 'pytest').turnCommand, 'uv run pytest --testmon || [ $? -eq 5 ]');
+  assert.equal(checks.find((c) => c.name === 'pytest').turnCommand, 'bash .claude/hooks/pytest-if-py-changed.sh');
+  assert.ok(existsSync(join(dir, '.claude/hooks/pytest-if-py-changed.sh')));
   assert.equal(command('basedpyright'), 'uv run basedpyright');
   assert.equal(checks.find((c) => c.name === 'basedpyright').turnCommand, "bash .claude/hooks/on-changed.sh '*.py' uv run basedpyright");
   assert.ok(existsSync(join(dir, '.claude/hooks/on-changed.sh')));

@@ -15,7 +15,7 @@ const PYTHON = join(MODULE, 'python/.githooks/pre-push.d/audit-packages-python')
 
 const has = (dir, path) => existsSync(join(dir, path));
 
-test('security on JavaScript writes the workflow and npm steps and rules, no Python ones, and enables claude-security', () => {
+test('security on JavaScript writes the workflow and npm steps and rules, no Python ones, and leaves claude-security off', () => {
   const dir = makeProject({ 'package.json': REACT_PKG });
   const r = apply(dir, { stacks: ['react'], modules: ['core', 'oxlint', 'security'] });
   assert.equal(r.status, 0, r.stderr);
@@ -30,7 +30,7 @@ test('security on JavaScript writes the workflow and npm steps and rules, no Pyt
   assert.ok(!has(dir, '.claude/rules/harness/security-nextjs.md'));
   assert.ok(!has(dir, '.claude/rules/harness/security-node.md'));
   const settings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
-  assert.equal(settings.enabledPlugins['claude-security@claude-plugins-official'], true);
+  assert.equal(settings.enabledPlugins?.['claude-security@claude-plugins-official'], undefined);
 });
 
 test('security on Python writes the workflow and uv steps and rules, no JavaScript ones', () => {
@@ -154,6 +154,15 @@ test('hidden-text.mjs names each invisible character in the instruction files, m
     'CLAUDE.md:3: U+202E, U+E0041',
     `${join(home, '.claude/skills/machine/SKILL.md')}:1: U+2066`,
   ].sort());
+  writeFileSync(join(dir, 'CLAUDE.md'), `${'a'.repeat(1_100_000)}\0${ch(0x200b)}\n`);
+  writeFileSync(join(dir, '.claude/rules/wide.md'), Buffer.from(`\ufeffx${ch(0x200b)}\n`, 'utf16le'));
+  writeFileSync(join(dir, '.claude/logo.png'), Buffer.from([0x89, 0, 1]));
+  const big = spawnSync('node', [script], { cwd: dir, encoding: 'utf8', env: cleanEnv({ HOME: home }) });
+  assert.match(big.stdout, /^CLAUDE\.md:1: U\+200B$/m);
+  assert.match(big.stdout, /^\.claude\/rules\/wide\.md:1: U\+200B$/m);
+  assert.match(big.stdout, /^not checked \(binary\): \.claude\/logo\.png$/m);
+  rmSync(join(dir, '.claude/rules/wide.md'));
+  rmSync(join(dir, '.claude/logo.png'));
   writeFileSync(join(dir, 'CLAUDE.md'), 'ok\n');
   rmSync(join(dir, '.claude/skills/one'), { recursive: true });
   rmSync(join(home, '.claude/skills/machine'), { recursive: true });

@@ -1,5 +1,5 @@
 {
-  ".claude/harness.json": "82bbe522438940ae01f61b3b08bfe79740a4f11f08d249558d2dad6e64e54d9c",
+  ".claude/harness.json": "00ebdcf017e02c6f9279bdb6dc16a3f2c8f379c1ca2550dd8426bd99ffce5589",
   ".claude/hooks/check-all.sh": "fb3d394c0830545b5527cf0757e8beae361d33c59f356bd3d6e3c9b2bfe5fd7b",
   ".claude/hooks/node-version.sh": "2ddd41403657b3cbd6bfa4bd99d08ff602a5ed12720c8b5f3f5e3dcd0a6cb333",
   ".claude/hooks/on-changed.sh": "0f41a86e9c513f05b3d598ac8121312a9fdd7c2ca225d14a822566274d77a607",
@@ -24,7 +24,7 @@
   ".claude/rules/harness/structure.md": "36f6b6e45d8320e16ed647a1981612eeceaab5282398b892bf126a5ab078e1f1",
   ".claude/rules/harness/tests-e2e.md": "154f2394cea683be124fd945ce82bd1a0e5f4de226d840a084fb18014174c002",
   ".claude/rules/harness/tests-unit.md": "675609fc3a2a5af82f642dbd965c6e288eb9776011087792cd1eb1ae522620a7",
-  ".claude/settings.json": "dbbc54bc29caa978e6d5408d5806496fa436b79953b0fd12030ba64b4445fa15",
+  ".claude/settings.json": "49a213b12df238ce5ca891762dd9f31bdea783f51ad9e0281fcacdb0d66f5759",
   ".githooks/commit-msg": "27d8d387296754108346288ccf029c6eb96096153b45dc09e0d135b0b4cfcb12",
   ".githooks/post-checkout": "bb94906eec21e76aaab79d9993ed8ebad2b195174085d6f70b2e68a102ceef08",
   ".githooks/post-merge": "74a810843f701aec8011ba95d9ebf004bffdc9b749b9c4a67d0fdadde2d1b48f",

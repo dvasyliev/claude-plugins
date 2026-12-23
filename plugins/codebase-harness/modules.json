@@ -821,8 +821,8 @@
           "description": "all Python tests (pytest); green with none yet (exit 5, no tests collected)"
         },
         "pytest-changed": {
-          "command": "uv run pytest --testmon || [ $? -eq 5 ]",
-          "description": "only the tests the code changed since its last run affects (pytest-testmon); the Stop hook runs it"
+          "command": "bash .claude/hooks/pytest-if-py-changed.sh",
+          "description": "only the tests the code changed since its last run affects (pytest-testmon); the Stop hook runs it, and only when a .py file or pyproject.toml, pytest.ini or uv.lock changed"
         }
       },
       "checks": [
@@ -965,7 +965,6 @@
       "root": true,
       "category": "security",
       "recommended": true,
-      "plugins": ["claude-security@claude-plugins-official"],
       "by": {
         "js": {
           "scripts": {

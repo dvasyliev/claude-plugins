@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chooseModules } from '../tasks/lib/choose.mjs';
-import { applies, checkStacks, combine, effective, mergeBy, renameModules } from '../tasks/lib/stacks.mjs';
+import { applies, checkPaths, checkStacks, combine, effective, mergeBy, renameModules } from '../tasks/lib/stacks.mjs';
 
 const cat = {
   stacks: {
@@ -168,4 +168,9 @@ test('prettier is not a folder module', () => {
   assert.equal(prettier.scripts, undefined);
   assert.equal(prettier.checks, undefined);
   assert.equal(prettier.devDependencies, undefined);
+});
+
+test('a folder name the shell would read is refused', () => {
+  assert.doesNotThrow(() => checkPaths('srcDirs', ['.', 'src', 'apps/reports/app', '@scope/x', 'код']));
+  for (const bad of ['a;b', 'a b', '$(id)', 'a`id`', "a'b", 'a|b', 'a&b']) assert.throws(() => checkPaths('srcDirs', [bad]), /may hold only/, bad);
 });

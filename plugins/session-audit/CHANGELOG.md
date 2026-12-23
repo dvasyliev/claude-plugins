@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.1 (2026-12-23)
+
+### Fixes
+
+- correct the model prices and add the 5.6 models (2fd14b5)
+
 ## 4.0.0 (2026-12-13)
 
 ### Breaking

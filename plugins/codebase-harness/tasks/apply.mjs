@@ -21,7 +21,7 @@ import { addDevPort, addPlaceFiles, choosePlace, folderIgnore, placeChecks, plac
 import { pluginPlan } from "./lib/plugins.mjs";
 import { withReleaseAge } from "./lib/python.mjs";
 import { auditedSkills, chosenSkills, ownedSkills, skillCommand, skillDir, userScope } from "./lib/skills.mjs";
-import { applies, checkStacks } from "./lib/stacks.mjs";
+import { applies, checkPaths, checkStacks } from "./lib/stacks.mjs";
 import { makeUsage, onlyInstalledSkills, packageDependencies, pythonDepends, ruleScopes, scopeRule } from "./lib/usage.mjs";
 import { checksWithCommands, ensureWorkspacePackage, packageOf, scriptsByPackage } from "./lib/workspace.mjs";
 
@@ -55,6 +55,7 @@ if (stackIds.includes("node") && !existsSync("package.json")) {
 if (hasJs && !existsSync("package.json")) fail("no package.json here; run this in the project folder");
 const pkg = readJson("package.json", {});
 const srcDirs = sourceDirs(catalog, stackIds, old, passed, answers.stackFolders);
+attempt(() => checkPaths("srcDirs", Object.values(srcDirs).flat()));
 const { port, devPort: scriptPort } = devPort(pkg, hasJs);
 const skip = new Set(answers.skipChecks);
 const noInstall = Boolean(process.env.HARNESS_NO_INSTALL);

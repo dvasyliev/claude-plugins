@@ -3,12 +3,12 @@
 # WITH its package installs, then the project's `check` script (green), then the harness applied again (no change).
 # Env: APP (an empty folder), STACKS (JSON list items), SRC_DIRS (JSON object items), MODULES (JSON list items), PACKAGE
 # (package.json text, may be empty), SCAFFOLD (comma-separated stacks for scaffold.sh).
-# Skipped on purpose: the Superpowers, Context7 and Claude Security plugins, which `claude plugin install` puts into the user's account, not the
+# Skipped on purpose: the Superpowers and Context7 plugins, which `claude plugin install` puts into the user's account, not the
 # project. Nothing else is left out; the Playwright end-to-end tests run on `git push`, not in `check`.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 apply="$here/../../plugins/codebase-harness/tasks/apply.mjs"
-answers_extra='"pluginIds":{"superpowers":false,"context7":false,"claude-security":false}'
+answers_extra='"pluginIds":{"superpowers":false,"context7":false}'
 
 mkdir -p "$APP" && cd "$APP"
 git init -q

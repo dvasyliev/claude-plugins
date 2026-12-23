@@ -92,6 +92,10 @@ test("prices: 5 min and 1 h cache writes apart, unknown models flagged", () => {
   assert.ok(Math.abs(out.requests[0].cost - (4 + 20 + 5 + 8 + 0.2)) < 1e-9, String(out.requests[0].cost));
   assert.deepEqual([...out.unpriced], ["claude-mystery-9"]);
   assert.equal(priceOf("claude-sonnet-5-5-20261101")[1], 10);
+  assert.deepEqual(priceOf("claude-opus-5-6"), [4, 20, 5, 8, 0.2]);
+  assert.deepEqual(priceOf("claude-sonnet-5-6"), [2, 10, 2.5, 4, 0.1]);
+  assert.deepEqual(priceOf("claude-haiku-5-5"), [0.1, 0.5, 0.125, 0.2, 0.01]);
+  assert.deepEqual(priceOf("claude-fable-5-2"), [8, 40, 10, 16, 0.2]);
 });
 
 test("measure finds the pause, the compaction rewrite, the switch, the tiny agent and the inline script", () => {

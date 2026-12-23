@@ -7,6 +7,12 @@ const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
 // What a module brings to a stack; an add-on stack gets these only from the module's `by.<stack>`.
 export const BROUGHT = ["scripts", "checks", "fileChecks", "reports", "settings", "mcpServers", "gitignore", "editor", "devDependencies", "install", "skills", "plugins", "mcp", "audit"];
 
+// Folder names go into shell commands (`{srcDirs}`, `npm --prefix`): none may hold a character the shell reads.
+export function checkPaths(what, paths) {
+  for (const path of paths)
+    if (!/^[\p{L}\p{M}\p{N}._@+\/-]+$/u.test(path)) throw new Error(`${what}: "${path}" may hold only letters, digits and . _ @ + - /`);
+}
+
 // `stackFolders` puts a stack (only nextjs) in a folder; two stacks exclude each other only in the same place.
 export function checkStacks(catalog, stackIds, stackFolders = {}) {
   if (!stackIds.length) throw new Error("no stack chosen");
@@ -16,6 +22,7 @@ export function checkStacks(catalog, stackIds, stackFolders = {}) {
     if (!stackIds.includes(id)) throw new Error(`stackFolders: "${id}" is not a chosen stack`);
     if (typeof folder !== "string" || !folder || folder.startsWith("./") || folder.startsWith("/") || folder.endsWith("/") || folder.split("/").some((part) => !part || part === "." || part === ".."))
       throw new Error(`stackFolders: "${folder}" must be a path inside the repo, without "./" or a trailing "/"`);
+    checkPaths("stackFolders", [folder]);
     if (stackIds.includes("electron")) throw new Error("electron cannot be used with a folder app");
     // The root tools (format, hooks, the package audit) cover the folder only with a root package.json to run them.
     if (!stackIds.some((other) => !(other in stackFolders) && catalog.stacks[other].language === "js")) throw new Error("a folder app needs node at the root");

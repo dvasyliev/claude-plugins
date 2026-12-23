@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.21.1 (2026-12-23)
+
+### Fixes
+
+- close gaps the security scan found (75fdc31)
+- run the pre-commit tests without the hook's GIT_DIR (9e27f57)
+
+## 3.21.0 (2026-12-22)
+
+### Features
+
+- turn the claude security plugin on only for a scan (afd08aa)
+- run pytest at turn end only when Python changed (4594310)
+
 ## 3.20.0 (2026-12-21)
 
 ### Features

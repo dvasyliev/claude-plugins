@@ -2,4 +2,6 @@
 # Runs from the repo root (the root pre-commit hook calls it).
 # A commit that changes modules.json first checks the skills it adds on skills.sh.
 git diff --cached --quiet -- plugins/codebase-harness/modules.json || node plugins/codebase-harness/.githooks/new-skills.mjs || exit 1
+# Git points a hook at this repository (GIT_DIR); the tests make their own.
+unset $(git rev-parse --local-env-vars)
 exec node --test plugins/codebase-harness/tests/*.test.mjs

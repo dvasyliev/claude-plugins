@@ -12,7 +12,10 @@
 #   files ending in .example (.env.example) stay open, so new variables can be
 #   added to them. The user edits the secret files.
 # Prose is not checked: the text of -m/--message/--title/--body and a heredoc
-# body (unless a shell or interpreter reads it) are dropped from the command.
+# body (unless a shell or interpreter reads it) are dropped from the command;
+# both stay when the shell would run a $(...) or backticks inside them.
+# This catches mistakes, it is no sandbox: a command can always be written so
+# that the words of it do not show what it does.
 
 set -uo pipefail # Run this file with bash.
 
@@ -24,9 +27,12 @@ deny() { echo "Blocked: $1" >&2; exit 2; }
 # The command without its prose. Without perl the whole command is checked.
 scan=$(perl -0777 -pe '
   s{^([^\n]*(?<!<)<<(?!<)-?\s*(["\x27]?)(\w+)\2[^\n]*)\n(?:.*?\n)?[ \t]*\3[ \t]*$}{
-    my $line = $1; my $all = $&;
-    $line =~ /\b(?:ba|z)?sh\b|python|node|ruby|perl|tsx|eval|source/ ? $all : $line }gmse;
-  s{(\s(?:-[a-zA-Z]*m|--message|--body|--title)[\s=]*)(?:"(?:[^"\\]|\\.)*"|\x27[^\x27]*\x27)}{$1}g;
+    my ($line, $quote, $all) = ($1, $2, $&);
+    $line =~ /\b(?:ba|z|da|k|fi)?sh\b|\/dev\/stdin|python|node|ruby|perl|tsx|eval|source/
+      || ($quote eq "" && $all =~ /(?<!\\)(?:\$\(|`)/) ? $all : $line }gmse;
+  s{(\s(?:-[a-zA-Z]*m|--message|--body|--title)[\s=]*)("(?:[^"\\]|\\.)*"|\x27[^\x27]*\x27)}{
+    my ($flag, $text) = ($1, $2);
+    $text =~ /^"/ && $text =~ /(?<!\\)(?:\$\(|`)/ ? "$flag$text" : $flag }ge;
 ' <<<"$cmd" 2>/dev/null) || scan=$cmd
 
 # Rule 1: no force push, it rewrites history on the server. Each command of a
@@ -65,15 +71,52 @@ shopt -u nocasematch
 
 # Rule 3: no secret env file: .env or .env.<anything> (a .env.* glob too),
 # except a name ending in .example.
+# Any letter case: macOS and Windows open .ENV as .env. The exemption is exact.
 secret() {
-  [[ "$1" =~ ^\.env(\..*)?$ && "$1" != *.example ]] \
+  [[ "$1" == *.example ]] && return
+  shopt -s nocasematch
+  local found=
+  [[ "$1" =~ ^\.env(\..*)?$ ]] && found=1
+  shopt -u nocasematch
+  [[ -n "$found" ]] \
     && deny "$1 holds secrets; Claude never reads or changes it. Tell the user what to put there; .env.example is open."
 }
-# A glob such as .e* that can match .env.
+# A shell glob such as .e*, .?nv or .[e]nv that can match .env. It needs a
+# piece of the name, so that a regular expression's .* is not one.
 secretglob() {
+  shopt -s nocasematch
+  local found=
   # shellcheck disable=SC2053
-  [[ "$1" == .e*[*?]* && ".env" == $1 ]] && secret ".env"
+  [[ "$1" == .*[*?[]* && "$1" =~ ^\.e|en|nv && ".env" == $1 ]] && found=1
+  shopt -u nocasematch
+  [[ -n "$found" ]] && secret ".env"
 }
+# Grep's file filter is a glob by itself, or a list of them: each item, its
+# {a,b} written out, must not match a secret file.
+grepglob() {
+  local item name
+  while IFS= read -r item; do
+    [[ "$item" == '!'* ]] && continue
+    item=${item##*/}
+    shopt -s nocasematch
+    local found=
+    for name in .env .env.local .env.production; do
+      # shellcheck disable=SC2053
+      [[ "$name" == $item ]] && found=$name
+    done
+    shopt -u nocasematch
+    [[ -n "$found" ]] && secret "$found"
+  done < <(perl -ne '
+    for (split /\s+|,(?![^{}]*\})/) {
+      my @left = ($_);
+      while (@left) {
+        my $glob = shift @left;
+        if ($glob =~ /^(.*?)\{([^{}]*)\}(.*)$/) { my ($a, $list, $b) = ($1, $2, $3); push @left, map { "$a$_$b" } split /,/, $list, -1 }
+        else { print "$glob\n" }
+      }
+    }' <<<"$1" 2>/dev/null || printf '%s\n' "$1")
+}
+grepglob "$(jq -r '.tool_input.glob // empty' <<<"$input")"
 
 # File tools: the file or folder they work on, and Grep's file filter (.env* counts).
 while IFS= read -r path; do
@@ -83,16 +126,17 @@ while IFS= read -r path; do
   [[ -n "$name" ]] && secret "$name"
 done < <(jq -r '.tool_input | (.file_path, .notebook_path, .path, .glob) // empty' <<<"$input")
 
-# Shell commands: split into words at every character a file name does not hold
+# Shell commands, also with quotes and backslashes taken out, as the shell reads
+# .e""nv: split into words at every character a file name does not hold
 # (spaces, quotes, /, =, >, ...) and check each word whole, without the dots
 # that end a sentence (".env.example." in a commit message).
 while IFS= read -r word; do
   while [[ "$word" == ?*. ]]; do word=${word%.}; done
   secret "$word"
-done < <(tr -c 'A-Za-z0-9_.-' '\n' <<<"$scan")
+done < <(tr -c 'A-Za-z0-9_.-' '\n' <<<"$scan"; tr -d '"\047\\' <<<"$scan" | tr -c 'A-Za-z0-9_.-' '\n')
 while IFS= read -r word; do
   secretglob "$word"
-done < <(tr -c 'A-Za-z0-9_.*?-' '\n' <<<"$scan")
+done < <(tr -c 'A-Za-z0-9_.*?[]-' '\n' <<<"$scan"; tr -d '"\047\\' <<<"$scan" | tr -c 'A-Za-z0-9_.*?[]-' '\n')
 
 # Rule 4: no invisible characters in what is written or run. The zero-width
 # joiner (U+200D) stays open: emoji use it. Without perl this is not checked.

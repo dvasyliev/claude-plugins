@@ -6,14 +6,20 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 
 // $ per million tokens: input, output, cache write 5 min, cache write 1 h, cache read.
-// API-equivalent list prices, not a bill. Edit here when prices change.
+// API-equivalent list prices, not a bill. Edit here when prices change: the first key a model's id contains
+// wins, so a newer version goes above the plain one. Checked 2026-12-23: platform.claude.com/docs/en/about-claude/pricing.
 export const PRICES = {
+  "opus-5-6": [4, 20, 5, 8, 0.2],
   "opus-5-5": [4, 20, 5, 8, 0.2],
   "opus-5": [5, 25, 6.25, 10, 0.5],
-  "sonnet-5-5": [2, 10, 2.5, 4, 0.2],
-  "sonnet-5": [3, 15, 3.75, 6, 0.3],
+  "sonnet-5-6": [2, 10, 2.5, 4, 0.1],
+  "sonnet-5-5": [2, 10, 2.5, 4, 0.1],
+  "sonnet-5": [2, 10, 2.5, 4, 0.2],
+  "haiku-5-5": [0.1, 0.5, 0.125, 0.2, 0.01], // prompts up to 100k tokens; longer ones cost five times as much
   haiku: [1, 5, 1.25, 2, 0.1],
-  fable: [10, 50, 12.5, 20, 0.25],
+  "fable-5-2": [8, 40, 10, 16, 0.2],
+  "fable-5-1": [10, 50, 12.5, 20, 0.25],
+  fable: [10, 50, 12.5, 20, 1],
 };
 // A model not in PRICES is priced as Opus 5 and named in the report's "unpriced models" warning.
 const FALLBACK = PRICES["opus-5"];
