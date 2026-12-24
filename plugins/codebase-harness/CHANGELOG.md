@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.26.0 (2026-12-24)
+
+### Features
+
+- give worktrees a harness that git hides (f5bcbcd)
+
+## 3.25.0 (2026-12-24)
+
+### Features
+
+- require screenshots of UI changes before main (d602ebc)
+
+## 3.24.0 (2026-12-23)
+
+### Features
+
+- limit the cores that checks and cargo builds take (e9428b7)
+
+## 3.23.0 (2026-12-23)
+
+### Features
+
+- add the rust stack, shell practices and local mode (c0ac353)
+
+## 3.22.0 (2026-12-23)
+
+### Features
+
+- stop runaway check runs and fill new worktrees (4b15ecf)
+
 ## 3.21.1 (2026-12-23)
 
 ### Fixes

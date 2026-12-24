@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+# The audit-packages-rust step of .githooks/pre-push, which CI runs too: the packages in Cargo.lock checked for known
+# vulnerabilities. Needs the network, and cargo-audit (`cargo install cargo-audit --locked`).
+# Way out for a human: SKIP_VERIFY=1 git push skips this step
+[ -n "$SKIP_VERIFY" ] && { echo "pre-push: skipped via SKIP_VERIFY" >&2; exit 0; }
+cat >/dev/null
+
+[ -f Cargo.lock ] || exit 0
+[ -d "$HOME/.cargo/bin" ] && PATH="$PATH:$HOME/.cargo/bin"
+if ! command -v cargo-audit >/dev/null 2>&1; then
+  echo "pre-push: cargo-audit is not installed, so the Rust packages were not checked (cargo install cargo-audit --locked)" >&2
+  exit 0
+fi
+echo "pre-push: checking the packages for known vulnerabilities (cargo audit)"
+cargo audit

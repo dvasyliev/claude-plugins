@@ -15,6 +15,7 @@
   <a href="docs/modules.md#stacks"><img src="https://img.shields.io/badge/Node-5FA04E?logo=nodedotjs&amp;logoColor=white" alt="Node" height="20"></a>
   <a href="docs/modules.md#stacks"><img src="https://img.shields.io/badge/Electron-47848F?logo=electron&amp;logoColor=white" alt="Electron" height="20"></a>
   <a href="docs/modules.md#stacks"><img src="https://img.shields.io/badge/Python-3776AB?logo=python&amp;logoColor=white" alt="Python" height="20"></a>
+  <a href="docs/modules.md#stacks"><img src="https://img.shields.io/badge/Rust-000000?logo=rust&amp;logoColor=white" alt="Rust" height="20"></a>
   <a href="docs/modules.md#stacks"><img src="https://img.shields.io/badge/uv-DE5FE9?logo=uv&amp;logoColor=white" alt="uv" height="20"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-DFB317" alt="MIT license" height="20"></a>
 </p>
@@ -31,7 +32,7 @@
   <a href="#contributing"><b>Contributing</b></a>
 </p>
 
-A Claude Code plugin that makes Claude check its own work. After every change it formats and checks the code, and if something is broken, Claude fixes it before it says "done". It works with React, Next.js (at the root or in a folder), Node, Electron and Python, and puts the rules, tool configs and git hooks into your project's own files. The Claude Code hooks come with the plugin, so whoever works on the project with Claude needs it installed (`--scope project` installs it for the whole team).
+A Claude Code plugin that makes Claude check its own work. After every change it formats and checks the code, and if something is broken, Claude fixes it before it says "done". It works with React, Next.js (at the root or in a folder), Node, Electron, Python and Rust, and puts the rules, tool configs and git hooks into your project's own files. The Claude Code hooks come with the plugin, so whoever works on the project with Claude needs it installed (`--scope project` installs it for the whole team).
 
 > [!NOTE]
 > Used **frontend-harness**? It is now codebase-harness: [how to move](docs/migration.md).
@@ -60,6 +61,10 @@ Run `/codebase-harness:setup`, then `/codebase-harness:audit` and pick what to f
 
 Run `/codebase-harness:open-source`. It looks for secrets and personal data in the history and files, adds a license, security policy and templates, then offers to push and make the repository public, asking before each step.
 
+### 🍴 Someone else's project → Local mode
+
+In your fork of a Rust project, run `/codebase-harness:setup` and say that the project is not yours. The harness stays on your computer: git sees none of it, Claude follows the project's own style, and commits and pull requests hold only your feature. Other stacks do not have this yet.
+
 ## Install
 
 You need [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), [Node.js](https://nodejs.org) and git. In the project's folder:
@@ -69,7 +74,7 @@ claude plugin marketplace add dvasyliev/claude-plugins
 claude plugin install codebase-harness@dvasyliev --scope local
 ```
 
-Then run `/codebase-harness:setup` in Claude Code. It asks which stacks and [modules](docs/modules.md) you want, and whether other authors' skills go into the project or once on this computer (a skill whose security audit on skills.sh fails is not installed). A practice skill comes only when the project needs it (`nodejs-backend-patterns` with a server framework, `python-resilience` with an HTTP client and no retry library), three Python skills are optional and offered unticked, and the SQLite rules come only to a stack whose code uses SQLite. Then it adds the files, runs the checks and commits.
+Then run `/codebase-harness:setup` in Claude Code. It asks which stacks and [modules](docs/modules.md) you want, and whether other authors' skills go into the project or once on this computer (a skill whose security audit on skills.sh fails is not installed). A practice skill comes only when the project needs it (`nodejs-backend-patterns` with a server framework, `python-resilience` with an HTTP client and no retry library), three Python skills and one for async Rust are optional and offered unticked, and the SQLite rules come only to a stack whose code uses SQLite. Then it adds the files, runs the checks and commits.
 
 `--scope local` turns it on only for you in this project, `--scope project` for everyone on the project, `--scope user` in all your projects.
 

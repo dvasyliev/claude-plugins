@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.1.0 (2026-12-23)
+
+### Features
+
+- add babysit and doctor, one plan from four audits (55b556f)
+
+### Fixes
+
+- resolve review findings in doctor, issues and the skills (a29ff64)
+- skip npm scripts run in a sibling folder (73fe299)
+
 ## 4.0.1 (2026-12-23)
 
 ### Fixes

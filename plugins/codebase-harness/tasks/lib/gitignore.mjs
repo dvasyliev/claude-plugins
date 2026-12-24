@@ -3,10 +3,11 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 // .gitignore: the modules' lines go in one block under a harness comment. A line the project already has
 // (with or without its leading or trailing slash) stays the project's; only the lines the harness added go with their module.
 // `previousAdded` is what the last run added; the lines this run adds or keeps are returned.
+// `file` is another file of the same format (local mode's .git/info/exclude).
 const gitignoreHeader = "# Added by the codebase-harness plugin";
 const ignoreKey = (line) => line.trim().replace(/^\/|\/$/g, "");
-export function updateGitignore(ignores, previousAdded = []) {
-  const gitignoreText = existsSync(".gitignore") ? readFileSync(".gitignore", "utf8") : "";
+export function updateGitignore(ignores, previousAdded = [], file = ".gitignore") {
+  const gitignoreText = existsSync(file) ? readFileSync(file, "utf8") : "";
   const gone = previousAdded.filter((line) => !ignores.includes(line));
   const lines = (gitignoreText ? gitignoreText.replace(/\n$/, "").split("\n") : []).filter((line) => !gone.includes(line));
   const stillAdded = previousAdded.filter((line) => ignores.includes(line) && lines.includes(line));
@@ -29,7 +30,7 @@ export function updateGitignore(ignores, previousAdded = []) {
     lines.splice(header - blank, 1 + blank);
   }
   if (lines.some((line) => line.trim())) {
-    if (lines.join("\n") + "\n" !== gitignoreText) writeFileSync(".gitignore", lines.join("\n") + "\n");
-  } else if (gone.length) rmSync(".gitignore", { force: true });
+    if (lines.join("\n") + "\n" !== gitignoreText) writeFileSync(file, lines.join("\n") + "\n");
+  } else if (gone.length) rmSync(file, { force: true });
   return ignoresAdded;
 }

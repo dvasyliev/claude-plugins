@@ -13,6 +13,7 @@ import { editorSettings } from "./lib/editor.mjs";
 import { moduleFiles, removeStale, writeFiles } from "./lib/files.mjs";
 import { updateGitignore } from "./lib/gitignore.mjs";
 import { harnessMd, writeHarnessJson } from "./lib/harness-files.mjs";
+import { startLocal } from "./lib/local.mjs";
 import { installPackages, installPython, runInstalls } from "./lib/install.mjs";
 import { merge, unmerge } from "./lib/json-merge.mjs";
 import { attempt, fail, readJson, write, writeJson } from "./lib/io.mjs";
@@ -34,6 +35,9 @@ const { version } = readJson(join(root, ".claude-plugin", "plugin.json"));
 const stackIds = answers.stacks ?? [];
 attempt(() => checkStacks(catalog, stackIds, answers.stackFolders));
 checkFolders(answers.stackFolders);
+const notes = [];
+// Local mode (the `local` module): git sees no change, so only .claude/ files git does not track are written. Null without it.
+const local = startLocal({ catalog, answers, old, stackIds, notes });
 // package.json is needed only on a `js` stack.
 const isJs = (stackId) => catalog.stacks[stackId].language === "js";
 // A stack in a folder is a second place: it gets its own modules, files, scripts and checks (see lib/places.mjs); the root place
@@ -84,12 +88,12 @@ const collectIn = (list, key) => list.flatMap(([, m]) => m[key] ?? []);
 const collect = (key) => collectIn(rootPlace.modules, key);
 const collectAll = (key) => collectIn(entries, key);
 
-const notes = [];
 const files = moduleFiles(root, catalog, rootPlace.modules, stacksOf);
 if (place) addPlaceFiles(files, root, catalog, place);
 // Two files have no source file: the libraries rule comes from the `libraries` answers, and the Dependabot config from the
 // stacks (one file can name only package managers the project has, which per-language files cannot do for JS + Python).
-if (wanted.has("libraries")) {
+const applied = (id) => rootPlace.modules.some(([m]) => m === id);
+if (applied("libraries")) {
   files[".claude/rules/harness/libraries.md"] = null;
   fillLibraryAnswers(root, catalog, rootIds, wanted, answers, notes);
 }
@@ -97,7 +101,8 @@ if (place?.wanted.has("libraries")) {
   files[`.claude/rules/harness/${folderStack}/libraries.md`] = null;
   fillLibraryAnswers(root, catalog, [folderStack], place.wanted, answers, notes);
 }
-if (wanted.has("dependency-updates")) files[".github/dependabot.yml"] = null;
+if (applied("dependency-updates")) files[".github/dependabot.yml"] = null;
+local?.keepFiles(files);
 // An install or skill with `when` comes only when one of its `files` exists or the named `libraries` answer names its value
 // (an answer may be a library the user typed, such as "shadcn/ui").
 // In the folder place the files are the folder's.
@@ -153,7 +158,7 @@ const projectCopies = scope === "user" ? skills.map((e) => `.claude/skills/${e.s
 const previous = {
   paths: [],
   mcp: [],
-  merged: {
+  merged: local ? {} : {
     "package.json": { scripts: Object.fromEntries((old.scripts ?? []).map((name) => [name, pkg.scripts?.[name]])) },
     ".claude/settings.json": { enabledPlugins: Object.fromEntries((old.plugins ?? []).map((p) => [p, true])), permissions: old.permissions ?? {} },
   },
@@ -192,7 +197,7 @@ for (const path of paths) {
   notes.push(`${old}: moved to ${path}`);
 }
 // The old generated summary .claude/rules/harness.md is rewritten as .claude/rules/harness/harness.md.
-if (existsSync(".claude/rules/harness.md") && readFileSync(".claude/rules/harness.md", "utf8").includes("codebase-harness plugin")) rmSync(".claude/rules/harness.md");
+if (!local && existsSync(".claude/rules/harness.md") && readFileSync(".claude/rules/harness.md", "utf8").includes("codebase-harness plugin")) rmSync(".claude/rules/harness.md");
 
 const stays = removeStale(previous.paths, [...paths, ...projectCopies], base, notes);
 // A hook script the harness no longer brings (it runs from the plugin) but the project edited stays, and so does its entry in
@@ -237,16 +242,17 @@ for (const dir of workspaces) if (ensureWorkspacePackage(dir, pkg)) notes.push(`
 // keys are set, the project's own are kept. A project with no package.json and no `js` stack gets none.
 const editor = rootPlace.modules.find(([id]) => id === "editor")?.[1];
 const folderScripts = place ? scriptsByPackage(catalog, place.perStack)["."] : {};
-const merged = {
+const settings = merge(
+  entries.reduce((all, [, m]) => merge(all, m.settings ?? {}), {}),
+  { ...(Object.keys(plugins.enabled).length && { enabledPlugins: plugins.enabled }), ...(skills.length && { skillOverrides: Object.fromEntries(skills.map((e) => [e.skill, "on"])) }) },
+);
+const merged = local ? { ".claude/settings.local.json": settings } : {
   ...((hasJs || existsSync("package.json")) && {
     "package.json": { scripts: commandsOf(byPackage["."]), ...(workspaces.length && { workspaces }) },
   }),
   ...Object.fromEntries(workspaces.map((dir) => [`${dir}/package.json`, { scripts: commandsOf(byPackage[dir]) }])),
   ...(place && { [`${folder}/package.json`]: { scripts: commandsOf(folderScripts) } }),
-  ".claude/settings.json": merge(
-    entries.reduce((settings, [, m]) => merge(settings, m.settings ?? {}), {}),
-    { ...(Object.keys(plugins.enabled).length && { enabledPlugins: plugins.enabled }), ...(skills.length && { skillOverrides: Object.fromEntries(skills.map((e) => [e.skill, "on"])) }) },
-  ),
+  ".claude/settings.json": settings,
   ".mcp.json": { mcpServers: Object.assign({}, ...entries.map(([, m]) => m.mcpServers ?? {})) },
   ...(editor && { ".vscode/settings.json": editorSettings(editor.editor, answers.editor) }),
 };
@@ -283,13 +289,15 @@ if (port && !scriptPort) {
 if (folderPort.port && !folderPort.devPort) addDevPort(folder, folderPort.port, notes);
 
 // .mcp.json: a server an install added goes with its module too; with no servers left, the file goes.
-const mcpNames = [...collectAll("mcp"), ...Object.keys(merged[".mcp.json"].mcpServers)];
-const mcp = { mcpServers: {}, ...readJson(".mcp.json", {}) };
-for (const name of previous.mcp) if (!mcpNames.includes(name)) delete mcp.mcpServers[name];
-if (Object.keys(mcp.mcpServers).length) writeJson(".mcp.json", mcp);
-else rmSync(".mcp.json", { force: true });
+const mcpNames = local ? [] : [...collectAll("mcp"), ...Object.keys(merged[".mcp.json"].mcpServers)];
+if (!local) {
+  const mcp = { mcpServers: {}, ...readJson(".mcp.json", {}) };
+  for (const name of previous.mcp) if (!mcpNames.includes(name)) delete mcp.mcpServers[name];
+  if (Object.keys(mcp.mcpServers).length) writeJson(".mcp.json", mcp);
+  else rmSync(".mcp.json", { force: true });
+}
 
-const ignoresAdded = updateGitignore([...new Set([...collect("gitignore"), ...collectIn(folderModules, "gitignore").map((line) => folderIgnore(line, folder))])], previous.gitignore);
+const ignoresAdded = updateGitignore([...new Set([...collect("gitignore"), ...collectIn(folderModules, "gitignore").map((line) => folderIgnore(line, folder))])], previous.gitignore, local?.excludeFile);
 
 // .claude/harness.json: what the hooks read, and what this run wrote.
 // The hooks run `command` as written: a package.json script through the project's package manager, else the script's own command
@@ -320,6 +328,9 @@ writeHarnessJson({
   // Where the playwright module runs the whole end-to-end suite: before a push ("push") or on CI ("ci"), with only the
   // changed test files before a push.
   ...(modules.some(([id]) => id === "playwright") && { e2eOn: answers.e2eOn }),
+  // The files whose change needs new screenshots (hooks/ui-check.sh), only when the user named them: without the answer the hook
+  // finds them by the stacks' `ui`.
+  ...(modules.some(([id]) => id === "ui-check") && answers.uiPaths && { uiPaths: answers.uiPaths }),
   // Which parts of the editor settings the editor module writes: "nest" (config files grouped) and "hide" (caches hidden).
   ...(editor && { editor: answers.editor }),
   port,
@@ -336,7 +347,7 @@ writeHarnessJson({
 rmSync(legacyBase, { recursive: true, force: true });
 
 // Before 0.29 the always-loaded summary was .claude/harness.md.
-rmSync(".claude/harness.md", { force: true });
+if (!local) rmSync(".claude/harness.md", { force: true });
 write(
   ".claude/rules/harness/harness.md",
   harnessMd({
@@ -356,11 +367,11 @@ write(
 
 // The harness hooks must be executable (the project's own files next to them keep their mode), and git must use
 // .githooks/ (when a module brings git hooks) even before the next install; without them, git goes back to the
-// project's own hooks. A project whose git hooks live elsewhere (husky) keeps them there.
+// project's own hooks. A project whose git hooks live elsewhere (husky) keeps them there, and so does one in local mode.
 for (const path of Object.keys(files)) {
   if (/(^|\/)(\.claude\/hooks|\.githooks)\//.test(path) && existsSync(path)) chmodSync(path, 0o755);
 }
-try {
+if (!local) try {
   const hooksPath = execSync("git config core.hooksPath || true", { encoding: "utf8" }).trim();
   if (!existsSync(".githooks")) {
     if (hooksPath === ".githooks") execSync("git config --unset core.hooksPath");

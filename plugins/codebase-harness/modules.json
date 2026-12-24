@@ -1,5 +1,5 @@
 {
-  "$comment": "Every stack and module the harness can install. A project chooses one or more `stacks`; each has a `language` (stacks of one language share tools), `srcDirs` (its source folders, the default answer; `srcLayouts` gives other defaults, each used when its `when` path exists, and `pastSrcDirs` the defaults of earlier versions, which a stored answer equal to them follows), `detect`, a default `linter`, and the stacks it `excludes`. An `addon` stack (`electron`) sits beside a stack of its language and takes only a module's <stack>/ files and `by.<stack>` fields; its scripts, checks and npm dev dependencies go into the workspace in its `package` folder, except a script with `root: true`, which stays in the root package.json, and apply.mjs gives its file checks `paths` (the folders they run on). Each module is in a `group` (`groups`: the stacks its modules apply to, every stack when `null`); a module narrows it with its own `stacks` (stack or language names). Its files are in modules/<group>/<module>/: all/ for every stack it applies to, then <language>/, then <stack>/, a later folder replacing the same path; each is written at the same path in the project and merged with the project's edits. A module also brings: `scripts` (in package.json when the module brings the script on a `js` stack; otherwise, such as a `by.python` script even with a `js` stack chosen, the hooks run its `command` as written, its first word from `npx -y <npx>` when the script has an `npx` field), `checks` and `fileChecks` (what the hooks run, read from .claude/harness.json), `reports` (commands for audits, not run by the hooks), `settings` (merged into .claude/settings.json), `mcpServers` (merged into .mcp.json), `editor` (the editor module's `nest` lists and `hide` globs, merged into .vscode/settings.json for the parts in the `editor` answer), `install` (commands, each run when one of the paths it `creates` is missing; with none, every time; one with `when` only when one of its `files` exists or a `libraries` answer names its value), `mcp` (the .mcp.json servers its install adds), npm `devDependencies` (a name, or `name@version` for packages that must match each other), and `audit` (the rule files and skill folders, at their paths in the project, that the audit skill checks existing code against). A `skills` entry is `{ repo, skill }` with: `when` (comes only when one condition holds: `files` exist, a `libraries` answer names a value, a package.json lists one of `dependencies`, pyproject.toml or a requirements file lists one of `pythonDependencies`), `unless: { libraries: [section ids] }` (dropped when one of those sections names a library), and `optional: true` (offered unticked, installed only when its name is in the `optionalSkills` answer). A `by.<language or stack>.detect` may list `imports`: the module applies to that stack only while its source folders import one of the names (so SQLite rules come only to code that uses SQLite), and `scopedRules` lists the rule files whose `paths` then narrow to the folders that do. `by.<language or stack>` holds any of these fields for one language or stack, merged over the module's own for each chosen stack (language first, then stack; a `detect` in it limits the module to stacks where it matches). `{srcDirs}` in a command is the folders of every chosen stack the module applies to, or inside `by` those of its language or stack. `required` modules are always installed, `auto` ones exactly when their `detect` matches (package.json fields, or `files` that exist), and exactly one `linter` module per chosen stack that has one is. The setup skill suggests modules by `detect` and `recommended`, and asks about them by `group`, then by `category` (the kind of check). Modules are listed in the order their checks run. `renamed` maps a module's old name to its new one or ones, for projects that still list the old; a new name that applies to none of the chosen stacks is dropped. A module with `root: true` works on the whole repo: when a stack sits in a folder, it is installed once at the root (its `{srcDirs}` also list the folder's source dirs) and in the folder it brings only its <stack>-folder/ and <stack>/ files and `by.<stack>` fields.",
+  "$comment": "Every stack and module the harness can install. A project chooses one or more `stacks`; each has a `language` (stacks of one language share tools), `srcDirs` (its source folders, the default answer; `srcLayouts` gives other defaults, each used when its `when` path exists, and `pastSrcDirs` the defaults of earlier versions, which a stored answer equal to them follows), `ui` (how the `ui-check` hook knows a file that draws the interface: `files`, git pathspecs, and `code`, a `pattern` (POSIX extended regular expression, no \\b or \\s) looked for in the text of its `files`; it reads them here, so they are not copied into projects), `detect`, a default `linter`, and the stacks it `excludes`. An `addon` stack (`electron`) sits beside a stack of its language and takes only a module's <stack>/ files and `by.<stack>` fields; its scripts, checks and npm dev dependencies go into the workspace in its `package` folder, except a script with `root: true`, which stays in the root package.json, and apply.mjs gives its file checks `paths` (the folders they run on). Each module is in a `group` (`groups`: the stacks its modules apply to, every stack when `null`); a module narrows it with its own `stacks` (stack or language names). Its files are in modules/<group>/<module>/: all/ for every stack it applies to, then <language>/, then <stack>/, a later folder replacing the same path; each is written at the same path in the project and merged with the project's edits. A module also brings: `scripts` (in package.json when the module brings the script on a `js` stack; otherwise, such as a `by.python` script even with a `js` stack chosen, the hooks run its `command` as written, its first word from `npx -y <npx>` when the script has an `npx` field), `checks` and `fileChecks` (what the hooks run, read from .claude/harness.json), `reports` (commands for audits, not run by the hooks), `settings` (merged into .claude/settings.json), `mcpServers` (merged into .mcp.json), `editor` (the editor module's `nest` lists and `hide` globs, merged into .vscode/settings.json for the parts in the `editor` answer), `install` (commands, each run when one of the paths it `creates` is missing; with none, every time; one with `when` only when one of its `files` exists or a `libraries` answer names its value), `mcp` (the .mcp.json servers its install adds), npm `devDependencies` (a name, or `name@version` for packages that must match each other), and `audit` (the rule files and skill folders, at their paths in the project, that the audit skill checks existing code against). A `skills` entry is `{ repo, skill }` with: `when` (comes only when one condition holds: `files` exist, a `libraries` answer names a value, a package.json lists one of `dependencies`, pyproject.toml or a requirements file lists one of `pythonDependencies`), `unless: { libraries: [section ids] }` (dropped when one of those sections names a library), and `optional: true` (offered unticked, installed only when its name is in the `optionalSkills` answer). A `by.<language or stack>.detect` may list `imports`: the module applies to that stack only while its source folders import one of the names (so SQLite rules come only to code that uses SQLite), and `scopedRules` lists the rule files whose `paths` then narrow to the folders that do. `by.<language or stack>` holds any of these fields for one language or stack, merged over the module's own for each chosen stack (language first, then stack; a `detect` in it limits the module to stacks where it matches). `{srcDirs}` in a command is the folders of every chosen stack the module applies to, or inside `by` those of its language or stack. `required` modules are always installed, `auto` ones exactly when their `detect` matches (package.json fields, or `files` that exist), and exactly one `linter` module per chosen stack that has one is. The setup skill suggests modules by `detect` and `recommended`, and asks about them by `group`, then by `category` (the kind of check). Modules are listed in the order their checks run. `renamed` maps a module's old name to its new one or ones, for projects that still list the old; a new name that applies to none of the chosen stacks is dropped. A module with `root: true` works on the whole repo: when a stack sits in a folder, it is installed once at the root (its `{srcDirs}` also list the folder's source dirs) and in the folder it brings only its <stack>-folder/ and <stack>/ files and `by.<stack>` fields. The `local` module turns on local mode, only on stacks with `local: true`: nothing git tracks is written (only .claude/ files, .claude/settings.local.json and .git/info/exclude), and a module with `tracked: true`, which works only through tracked files, is left out.",
   "stacks": {
     "nextjs": {
       "description": "Next.js App Router",
@@ -8,6 +8,9 @@
       "srcDirs": ["app", "components", "lib"],
       "srcLayouts": [{ "when": "src/app", "srcDirs": ["src"] }],
       "pastSrcDirs": [["app", "lib"]],
+      "ui": {
+        "files": ["*.tsx", "*.jsx", "*.css", "*.scss", "*.sass", "*.less", "*.html"]
+      },
       "detect": {
         "dependencies": ["next"]
       },
@@ -17,6 +20,9 @@
       "description": "React (Vite)",
       "language": "js",
       "srcDirs": ["src"],
+      "ui": {
+        "files": ["*.tsx", "*.jsx", "*.css", "*.scss", "*.sass", "*.less", "*.html"]
+      },
       "detect": {
         "dependencies": ["react"]
       },
@@ -27,6 +33,9 @@
       "language": "js",
       "excludes": ["react", "nextjs"],
       "srcDirs": [],
+      "ui": {
+        "files": ["*.tsx", "*.jsx", "*.css", "*.scss", "*.sass", "*.less", "*.html", "*.ejs", "*.hbs", "*.pug"]
+      },
       "detect": {
         "dependencies": ["express", "fastify"]
       },
@@ -36,10 +45,28 @@
       "description": "Python (uv)",
       "language": "python",
       "srcDirs": [],
+      "ui": {
+        "files": ["*.tsx", "*.jsx", "*.css", "*.scss", "*.sass", "*.less", "*.html", "*.jinja", "*.jinja2", "*.j2"],
+        "code": { "files": ["*.py"], "pattern": "^[[:space:]]*(from|import[[:space:]]+([A-Za-z0-9_.]+[[:space:]]*,[[:space:]]*)*|import)[[:space:]]*(tkinter|customtkinter|PyQt[0-9]*|PySide[0-9]*|kivy|streamlit)([^A-Za-z0-9_]|$)" }
+      },
       "detect": {
         "files": ["pyproject.toml"]
       },
       "linter": "ruff"
+    },
+    "rust": {
+      "description": "Rust (Cargo)",
+      "language": "rust",
+      "local": true,
+      "srcDirs": ["src"],
+      "ui": {
+        "files": ["*.tsx", "*.jsx", "*.css", "*.scss", "*.sass", "*.less", "*.html", "*.slint"],
+        "code": { "files": ["*.rs"], "pattern": "(^|[^A-Za-z0-9_])((gpui|iced|egui|slint|leptos|dioxus)(_[a-z0-9_]+)?|eframe)::|impl(<[^>]*>)? Render(Once)? for |(^|[^A-Za-z0-9_.])div\\(\\)|AnyElement" }
+      },
+      "detect": {
+        "files": ["Cargo.toml"]
+      },
+      "linter": "clippy"
     },
     "electron": {
       "description": "Electron desktop app (in desktop/)",
@@ -47,6 +74,9 @@
       "addon": true,
       "package": "desktop",
       "srcDirs": ["desktop/src"],
+      "ui": {
+        "files": ["*.tsx", "*.jsx", "*.css", "*.scss", "*.sass", "*.less", "*.html"]
+      },
       "detect": {
         "files": ["desktop/package.json"]
       }
@@ -76,6 +106,10 @@
     "python": {
       "description": "Python",
       "stacks": ["python"]
+    },
+    "rust": {
+      "description": "Rust",
+      "stacks": ["rust"]
     },
     "electron": {
       "description": "Electron desktop app",
@@ -309,6 +343,27 @@
       "gitignore": ["/.claude/worktrees/"],
       "plugins": ["superpowers@claude-plugins-official"]
     },
+    "local": {
+      "description": "Local mode, for a project that is not yours (a fork of someone's repository): the harness stays on this computer, changes no file git tracks, and a rule makes Claude work in the project's own style and keep the harness out of commits and pull requests.",
+      "group": "shared",
+      "root": true,
+      "category": "workflow",
+      "settings": {
+        "attribution": {
+          "commit": "",
+          "pr": "",
+          "sessionUrl": false
+        }
+      },
+      "gitignore": ["/.claude/", "/CLAUDE.local.md", "/docs/superpowers/", "/CLAUDE-SECURITY-*/"]
+    },
+    "ui-check": {
+      "description": "For an app with a user interface: a rule that Claude looks at screenshots of every changed state, light and dark, before a feature is done, with how to take them on the web, on desktop and on iOS, and a hook that blocks a merge or a push of UI changes to the default branch without newer screenshots.",
+      "group": "shared",
+      "root": true,
+      "category": "workflow",
+      "gitignore": ["/.claude/ui-check/"]
+    },
     "context-size": {
       "description": "Warns before every message once the session is over 200K tokens, so you /compact or start over with /clear.",
       "group": "shared",
@@ -320,6 +375,7 @@
       "description": "VS Code settings (also read by Cursor and Windsurf) in .vscode/settings.json: config files grouped under package.json, pyproject.toml and .gitignore in the file tree, and cache folders hidden from it; each part chosen in the `editor` answer.",
       "group": "shared",
       "root": true,
+      "tracked": true,
       "category": "workflow",
       "detect": {
         "files": [".vscode"]
@@ -539,6 +595,59 @@
       ],
       "devDependencies": ["ruff"]
     },
+    "rustfmt": {
+      "description": "rustfmt formats each .rs file Claude edits, with the project's own rustfmt.toml; `cargo fmt --check` at the end of every turn.",
+      "group": "rust",
+      "category": "formatting",
+      "required": true,
+      "scripts": {
+        "rustfmt": {
+          "command": "cargo fmt --check",
+          "description": "Rust format check only; `cargo fmt` formats"
+        },
+        "rustfmt:file": {
+          "command": "bash .claude/checks/rustfmt-file.sh",
+          "description": "rustfmt on one file (used by the edit hook)"
+        }
+      },
+      "checks": [
+        {
+          "name": "rustfmt",
+          "script": "rustfmt"
+        }
+      ],
+      "fileChecks": [
+        {
+          "name": "rustfmt",
+          "script": "rustfmt:file",
+          "extensions": ["rs"],
+          "blocking": false
+        }
+      ]
+    },
+    "clippy": {
+      "description": "Clippy lints and compiles the Rust code, tests included, at the end of every turn; no warnings allowed. Every cargo build Claude runs uses at most 4 jobs (`CARGO_BUILD_JOBS`).",
+      "group": "rust",
+      "category": "linting",
+      "linter": true,
+      "settings": {
+        "env": {
+          "CARGO_BUILD_JOBS": "4"
+        }
+      },
+      "scripts": {
+        "clippy": {
+          "command": "cargo clippy --all-targets -- -D warnings",
+          "description": "Clippy, no warnings allowed"
+        }
+      },
+      "checks": [
+        {
+          "name": "clippy",
+          "script": "clippy"
+        }
+      ]
+    },
     "file-size": {
       "description": "Fails for a Python file over 500 lines in the source folders, checked at the end of every turn.",
       "group": "python",
@@ -650,6 +759,7 @@
       "group": "shared",
       "root": true,
       "category": "code-health",
+      "stacks": ["js", "python"],
       "recommended": true,
       "by": {
         "js": {
@@ -692,6 +802,7 @@
       "description": "Fails when .env.example, the local env file and the code disagree on which variables exist (names only, never values), checked at the end of every turn; with a rule on naming and grouping them.",
       "group": "shared",
       "category": "code-health",
+      "stacks": ["js", "python"],
       "recommended": true,
       "scripts": {
         "env-sync": {
@@ -842,6 +953,24 @@
       "gitignore": ["/.coverage", "/.testmondata*"],
       "audit": [".claude/rules/harness/tests-python.md"]
     },
+    "cargo-test": {
+      "description": "`cargo test` at the end of every turn that changed the code.",
+      "group": "rust",
+      "category": "testing",
+      "recommended": true,
+      "scripts": {
+        "cargo-test": {
+          "command": "cargo test",
+          "description": "all Rust tests; `cargo test <name>` for some"
+        }
+      },
+      "checks": [
+        {
+          "name": "cargo-test",
+          "script": "cargo-test"
+        }
+      ]
+    },
     "playwright": {
       "description": "Playwright end-to-end tests with axe accessibility checks, the playwright-cli skill for browser checks, and a pre-push hook that runs them.",
       "group": "web",
@@ -875,6 +1004,7 @@
       "description": "Conventional Commits checked by commitlint in a commit-msg hook, plus the skill that writes valid messages.",
       "group": "shared",
       "root": true,
+      "tracked": true,
       "category": "git",
       "recommended": true,
       "by": {
@@ -896,6 +1026,7 @@
       "description": "A pre-commit git hook that looks for secrets in the staged files (secretlint) and formats and lints the staged code (lint-staged), for commits made without Claude.",
       "group": "shared",
       "root": true,
+      "tracked": true,
       "category": "git",
       "recommended": true,
       "by": {
@@ -913,7 +1044,9 @@
     "sync-deps": {
       "description": "post-merge and post-checkout git hooks that run the install when the lockfile changed.",
       "group": "shared",
+      "tracked": true,
       "category": "git",
+      "stacks": ["js", "python"],
       "by": {
         "js": {
           "scripts": {
@@ -929,7 +1062,9 @@
       "description": "Releases from Conventional Commits: the version, CHANGELOG.md, a commit and a vX.Y.Z tag, on push to the default branch or by hand.",
       "group": "shared",
       "root": true,
+      "tracked": true,
       "category": "git",
+      "stacks": ["js", "python"],
       "scripts": {
         "release": {
           "command": "node .githooks/release.mjs",
@@ -950,19 +1085,22 @@
     "ci": {
       "description": "A GitHub Actions workflow that runs every check on each push to main and each pull request.",
       "group": "shared",
+      "tracked": true,
       "category": "ci",
       "recommended": true
     },
     "dependency-updates": {
-      "description": "Dependabot: a weekly pull request per package manager (npm or pnpm, uv, GitHub Actions) with the new versions.",
+      "description": "Dependabot: a weekly pull request per package manager (npm or pnpm, uv, Cargo, GitHub Actions) with the new versions.",
       "group": "shared",
       "root": true,
+      "tracked": true,
       "category": "ci"
     },
     "security": {
-      "description": "Before a push and in CI: zizmor and actionlint on the GitHub workflows, and the app's packages checked for known vulnerabilities (npm or pnpm audit on JavaScript, uv audit on Python); a security review at the end of each feature (with feature-workflow); /codebase-harness:security-audit runs them on the whole project and offers a deep scan with the claude-security plugin. Gives Claude a security rule for Next.js, React (Vite) or a Node server.",
+      "description": "Before a push and in CI: zizmor and actionlint on the GitHub workflows, and the app's packages checked for known vulnerabilities (npm or pnpm audit on JavaScript, uv audit on Python, cargo audit on Rust); a security review at the end of each feature (with feature-workflow); /codebase-harness:security-audit runs them on the whole project and offers a deep scan with the claude-security plugin. Gives Claude a security rule for Next.js, React (Vite) or a Node server.",
       "group": "shared",
       "root": true,
+      "tracked": true,
       "category": "security",
       "recommended": true,
       "by": {
@@ -1055,6 +1193,25 @@
         { "repo": "wshobson/agents", "skill": "python-testing-patterns" }
       ]
     },
+    "rust-practices": {
+      "description": "Apollo's Rust best practices skill (ownership, errors, tests, performance) and, only when ticked (optional), wshobson's async patterns skill for Tokio, with a rule that puts the project's own conventions first.",
+      "group": "rust",
+      "category": "best-practices",
+      "recommended": true,
+      "audit": [".claude/skills/rust-best-practices", ".claude/skills/rust-async-patterns"],
+      "skills": [
+        { "repo": "apollographql/skills", "skill": "rust-best-practices" },
+        { "repo": "wshobson/agents", "skill": "rust-async-patterns", "optional": true }
+      ]
+    },
+    "shell-practices": {
+      "description": "For a project with shell scripts: wshobson's defensive Bash skill, and a rule on macOS's old Bash, the script's own shell and checking with ShellCheck.",
+      "group": "shared",
+      "root": true,
+      "category": "best-practices",
+      "audit": [".claude/skills/bash-defensive-patterns", ".claude/rules/harness/skills-shell.md"],
+      "skills": [{ "repo": "wshobson/agents", "skill": "bash-defensive-patterns" }]
+    },
     "sqlite": {
       "description": "SQLite with node:sqlite or better-sqlite3 (Node, Next.js) or the stdlib sqlite3 (Python): rules for connections, transactions, migrations, backups and tests, the node-sqlite skill with node:sqlite, a check against SQL built from strings in JavaScript, and .gitignore lines for the database's side files. A stack gets them only while its code imports SQLite (`detect.imports`), and its rule covers only the folders that do.",
       "group": "shared",
@@ -1105,6 +1262,7 @@
       "group": "shared",
       "root": true,
       "category": "best-practices",
+      "stacks": ["js", "python"],
       "audit": [".claude/rules/harness/libraries.md"],
       "recommended": true
     },

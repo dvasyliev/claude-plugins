@@ -31,3 +31,6 @@ if printf '%s' "$node_wanted" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then
 else
   node_wanted=""
 fi
+
+# Rust's tools, when the shell profile does not add them (rustup installed with --no-modify-path, or an app started from the Dock).
+[ -d "$HOME/.cargo/bin" ] && PATH="$PATH:$HOME/.cargo/bin" && export PATH

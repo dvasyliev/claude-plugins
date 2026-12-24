@@ -8,21 +8,9 @@ argument-hint: "[--sessions all|this] [--days N]"
 
 First read [common rules](${CLAUDE_PLUGIN_ROOT}/references/common.md): period or one-run scope, before/after compare, levels, report, cost of the review itself. This skill covers every mistake of the agents: the ones the author had to catch (across all sessions of the period, not a sample) and the ones reviewers caught (rework). All go into one Critical/Important/Minor list.
 
-## 1. Measure the author's corrections
+## 1–2. Read the author's messages
 
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --issues [--out <file>] [--sessions all|this] [--days 1 | --since <date> --until <date>]
-```
-
-The script writes the full output to a file (`--out`, else a new folder in the OS temp dir) and prints only: a `Total:` line (sessions, author messages, rejections, repeated errors, ~tokens), a `File:` line (the path), a `Read:` line (who reads the file) and one `batch N: <first id8>..<last id8>[ part i/n], lines <from>-<to>, M author messages (~Xk tokens)` line per batch of about 30k tokens, made of whole sessions; a session bigger than that is cut into parts. In the file, per session (`<id8> <project>: <first prompt>`): every author message with its time (cut to 500 chars), and before it an `after:` line with the agent's last tool call (or `text reply only`); a message whose words repeat an earlier one ends with `(similar to <id8> [time])`; then every tool call the user rejected (tool, input head, and the user's reason when they gave one) and tool errors whose first line repeats 2+ times in the session. Sessions with no author message beyond the first are skipped.
-
-## 2. Read every message
-
-Who reads is the script's `Read:` line: the main session itself for a small file (no subagent costs less), one Sonnet subagent for the whole file, or one Sonnet subagent per batch, all in parallel. A subagent Reads only its line range (`offset` and `limit`); every reader also reads the project's instruction files to check rules against (CLAUDE.md, `.claude/rules/`, the skills and agent files the sessions used).
-
-The task for each reader: mark **every** author message in its range as `correction` (the author corrects, repeats or rejects what the agent did), `task` (new work or an answer to the agent's question) or `ok`. Return the count of each mark, and one item per correction, rejection or repeated error: the catalogue kind (group I of [the catalogue](${CLAUDE_PLUGIN_ROOT}/references/catalogue.md)), session id, the quoted message (or the rejection or the error), what the agent did wrong (the `after:` line says what it had just done), and the rule it broke if one exists. A `similar to` mark is a hint, not a verdict: a repeated command ("continue", a `make` line) is a `task`. Text only, no dumps.
-
-The main session checks that the marks of each reader add up to the batch's `author messages`; a range that does not add up is read again by a new reader. Then it merges the lists.
+Follow [reading.md](${CLAUDE_PLUGIN_ROOT}/references/reading.md) with the **mistakes** set.
 
 ## 3. Measure rework (what reviewers caught)
 

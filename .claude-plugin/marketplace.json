@@ -11,7 +11,7 @@
     {
       "name": "codebase-harness",
       "source": "./plugins/codebase-harness",
-      "description": "Claude Code plugin that sets up hooks, rules and checks so Claude writes code that fits your project, whatever its stack (React, Next.js, Python, Node, Electron)"
+      "description": "Claude Code plugin that sets up hooks, rules and checks so Claude writes code that fits your project, whatever its stack (React, Next.js, Python, Node, Rust, Electron)"
     },
     {
       "name": "promo-video",
@@ -21,7 +21,7 @@
     {
       "name": "session-audit",
       "source": "./plugins/session-audit",
-      "description": "Reviews your Claude Code sessions: where tokens, money and time go, and what to change to spend less."
+      "description": "Reviews your Claude Code sessions and instructions: cost, mistakes, your manual work and contradicting rules, with one plan of what to change."
     }
   ]
 }

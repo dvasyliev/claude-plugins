@@ -2,9 +2,8 @@
 // The `chore(deps)` commit messages pass commitlint.
 // With folder apps their package.json folders join the npm entry (`directories`).
 export function dependabotConfig(catalog, stackIds, folders = []) {
-  const isJs = (stackId) => catalog.stacks[stackId].language === "js";
-  const hasJs = stackIds.some(isJs);
-  const ecosystems = ["github-actions", ...(hasJs ? ["npm"] : []), ...(stackIds.some((id) => !isJs(id)) ? ["uv"] : [])];
+  const languages = stackIds.map((stackId) => catalog.stacks[stackId].language);
+  const ecosystems = ["github-actions", ...Object.entries({ js: "npm", python: "uv", rust: "cargo" }).filter(([language]) => languages.includes(language)).map(([, name]) => name)];
   const update = (ecosystem) =>
     [
       `  - package-ecosystem: ${ecosystem}`,

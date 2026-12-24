@@ -1,8 +1,41 @@
 #!/usr/bin/env bash
 # Tells Claude the project state when a session starts.
+input=$(cat)
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 
 echo "Project state at session start:"
+
+# A new worktree (.claude/worktrees/<name>, .delta/worktrees/<id>/<name>) lacks the gitignored files: copy them from the main
+# checkout, each only when it is missing. Packages and pytest-testmon's data (which tests the code affects) fit only the same lock
+# file. Not .venv: its scripts and its link to the project hold absolute paths, so it would run the main checkout's code.
+copy_to_worktree() {
+  local tree=$PWD cwd main tmp lock copied=""
+  cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null)
+  [[ "$cwd" == "$PWD"/.claude/worktrees/* ]] && tree=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)
+  case $tree in
+    */.delta/worktrees/*) main=${tree%%/.delta/worktrees/*} ;;
+    */.claude/worktrees/*) main=${tree%%/.claude/worktrees/*} ;;
+    *) return ;;
+  esac
+  # Copied next to the git data first, then moved, so a stopped copy never looks like a finished one.
+  tmp=$(mktemp -d "$(git -C "$tree" rev-parse --absolute-git-dir)/copy.XXXXXX") || return
+  if [ -f "$main/.env.local" ] && [ ! -e "$tree/.env.local" ]; then
+    cp -p "$main/.env.local" "$tmp/" && mv "$tmp/.env.local" "$tree/" && copied+=", .env.local"
+  fi
+  for lock in package-lock.json pnpm-lock.yaml yarn.lock bun.lock; do
+    [ -d "$main/node_modules" ] && [ ! -e "$tree/node_modules" ] && cmp -s "$main/$lock" "$tree/$lock" || continue
+    # A copy-on-write clone (macOS, then Linux), which takes no disk space; a plain copy where the disk has none.
+    { cp -cR "$main/node_modules" "$tmp/" || { rm -rf "$tmp/node_modules"; cp -R --reflink=auto "$main/node_modules" "$tmp/"; }; } 2>/dev/null &&
+      mv "$tmp/node_modules" "$tree/" && copied+=", node_modules"
+  done
+  if [ -f "$main/.testmondata" ] && [ ! -e "$tree/.testmondata" ] && cmp -s "$main/uv.lock" "$tree/uv.lock"; then
+    # Through sqlite3, because a test run may be writing to it.
+    sqlite3 "$main/.testmondata" ".backup '$tmp/data'" 2>/dev/null && mv "$tmp/data" "$tree/.testmondata" && copied+=", .testmondata"
+  fi
+  rm -rf "$tmp"
+  [ -n "$copied" ] && echo "- Copied from the main checkout: ${copied#, }."
+}
+copy_to_worktree
 
 # The dev server port: the `port` in .claude/harness.json (PORT if set); none without a dev server.
 port=$(jq -r '.port // empty' .claude/harness.json 2>/dev/null)

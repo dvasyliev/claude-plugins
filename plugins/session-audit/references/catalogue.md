@@ -112,6 +112,20 @@ Source: `measure.mjs --issues`, read by batch subagents (see the `issues` skill)
 
 Format, language, style and wording corrections are Minor.
 
+## J. Manual work (the `babysit` group: what the author did by hand)
+
+Source: `measure.mjs --issues`, read as [reading.md](reading.md) says. Every item names a session id and the quoted message. Skip when: the message carried something only the author knew.
+
+**J1. Nudge.** "continue", "what's up?", "is it done?" where the agent could have gone on or reported by itself. Fix: the step that stops names what comes next; a background run reports on completion; an allow rule when the call that waited is read-only.
+
+**J2. Approval that is always yes.** An `ASKED:` line, or "ok, do it", with the same answer every time. Fix: the agent does it and names it in one line ("do not ask about this"). Never for something irreversible, paid beyond the plan, publishing, deleting or taste.
+
+**J3. The same request or explanation in different sessions.** Fix: a rule or skill step where the agent reads it.
+
+**J4. Steps the author dictates one by one, every time.** Fix: a skill or a script for the sequence.
+
+**J5. A check the author does for the agent** (looks at the result, runs the command, reports the error). Fix: a check the agent runs before it says done.
+
 ## G. One run (the run that just finished in this conversation)
 
 **G1. Missing or weak verification.** Something reported done turned out wrong, or only a sample was checked. Fix: a check step covering every item, with its expected result.
@@ -120,4 +134,4 @@ Format, language, style and wording corrections are Minor.
 
 **G3. Steps redone.** The same action on the same item more than once: find why (a missing state, a flaky page) and fix that.
 
-Do not propose: loosening rules on deleting, publishing or permissions; edits to vendored or third-party skills (propose them upstream); generic advice without a concrete edit.
+Do not propose: loosening rules on deleting, publishing or permissions (except an allow rule for a read-only call the author always approved); edits to vendored or third-party skills (propose them upstream); generic advice without a concrete edit.

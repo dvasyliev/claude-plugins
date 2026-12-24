@@ -2,13 +2,14 @@
 // rejected (with their reason) and which tool errors repeat; before each message the agent's last tool call, after a
 // message that repeats an earlier one the session and time of that one. The output goes to a file: stdout gets the
 // total, who reads it (main session, one subagent or one per batch) and the batches (line ranges of about 30k tokens).
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const short = (s, n) => String(s).replace(/\s+/g, " ").trim().slice(0, n);
 const MESSAGE_CHARS = 500;
 const BATCH_TOKENS = 30_000;
+const SHORT_MESSAGE = 200;
 const USER_SAID = /the user said:\s*([\s\S]*)$/i;
 const tokens = (chars) => Math.round(chars / 4);
 const k = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`);
@@ -61,23 +62,38 @@ export function similarMessages(messages) {
   return found;
 }
 
-// One block of lines per session that has an author message beyond the first. `message` marks the author-message lines.
+// The author's picks in dialogs. The first option is the recommended one by convention, whatever the language.
+function dialogAnswers(calls) {
+  return calls.flatMap((c) => Object.entries(c.answers ?? {}).map(([question, answer]) => {
+    const first = c.input.questions?.find((q) => q.question === question)?.options?.[0]?.label;
+    return { ts: c.ts, line: `[${c.ts.slice(5, 16)}] ASKED: ${short(question, 200)} -> ${short(answer, 120)}${answer === first ? " (first option)" : ""}` };
+  }));
+}
+
+// One block of lines per session with an author message beyond the first, a dialog answer, or a message another
+// session repeats. `message` marks the author-message lines.
 export function issueBlocks(sessions) {
-  const all = sessions.filter((s) => s.main.prompts.length >= 2).flatMap((s) => s.main.prompts.map((p) => Object.assign(p, { session: s.id.slice(0, 8) })));
+  const all = sessions.flatMap((s) => s.main.prompts.map((p) => Object.assign(p, { session: s.id.slice(0, 8) })));
   const similar = similarMessages(all);
+  const repeated = new Set([...similar].flatMap(([m, earlier]) => (m.session === earlier.session ? [] : [m.session, earlier.session])));
   const blocks = [];
   for (const s of sessions) {
     const m = s.main;
-    if (m.prompts.length < 2) continue;
+    const answers = dialogAnswers(m.calls);
     const denied = m.calls.filter((c) => c.denied);
     const errors = repeatedErrors(m.calls);
+    // A one-message session is a run nobody answered, unless something in it went wrong.
+    if (!m.prompts.length || (m.prompts.length < 2 && !answers.length && !denied.length && !errors.length && !repeated.has(s.id.slice(0, 8)))) continue;
     const events = [
       ...m.prompts.flatMap((p, i) => {
         const like = similar.get(p);
         const repeat = like ? ` (similar to ${like.session} [${like.ts.slice(5, 16)}])` : "";
         const msg = { ts: p.ts, line: `[${p.ts.slice(5, 16)}] ${short(p.text, MESSAGE_CHARS)}${repeat}`, message: true };
-        return i ? [{ ts: p.ts, line: lastAction(m.calls, p.ts, m.prompts[i - 1].ts) }, msg] : [msg];
+        if (!i) return [msg];
+        const said = p.said && p.text.length <= SHORT_MESSAGE ? [{ ts: p.ts, line: `  said: ${short(p.said, 300)}` }] : [];
+        return [{ ts: p.ts, line: lastAction(m.calls, p.ts, m.prompts[i - 1].ts) }, ...said, msg];
       }),
+      ...answers,
       ...denied.map((c) => ({ ts: c.ts, line: `[${c.ts.slice(5, 16)}] REJECTED ${c.name}: ${inputHead(c)} (${rejectionReason(c)})` })),
     ].sort((a, b) => a.ts.localeCompare(b.ts));
     const rows = [
@@ -124,6 +140,7 @@ export function printIssues(sessions, out) {
   const blocks = issueBlocks(sessions);
   const file = typeof out === "string" ? out : join(mkdtempSync(join(tmpdir(), "session-audit-")), "issues.txt");
   const lines = blocks.flatMap((b) => b.lines);
+  mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, lines.length ? `${lines.join("\n")}\n` : "");
   const sum = (f) => blocks.reduce((n, b) => n + f(b), 0);
   const total = tokens(lines.reduce((n, l) => n + l.length + 1, 0));

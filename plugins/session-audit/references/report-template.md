@@ -2,7 +2,7 @@
 
 Fill every section from `measure.mjs` output and your reading; drop a section only when it has nothing (say "none" in Summary instead). Numbers come from the script, never estimated. Write in the language the user speaks; keep ids, file names and commands as they are. Name sessions by their first prompt with the short id after it; when that prompt says nothing ("go", a pasted JSON), use the id and what the session did, from `--prompts` if you read it. The window is the script's `Window` line: `--days N` counts back N×24 h from now, so it spans N+1 dates.
 
-Every report ends with a "Findings and fixes" section in three levels, **Critical**, **Important** and **Minor**, with the thresholds of the skill. Nothing is dropped for being small: small items go to Minor. A level with no items says "none". Every table has these columns:
+Every report splits its findings into three levels, **Critical**, **Important** and **Minor**, with the thresholds of the skill. Nothing is dropped for being small: small items go to Minor. A level with no items says "none". `babysit`, `doctor` and `all` take their columns from their own templates below. A `cost` or `issues` report ends with a "Findings and fixes" section, and every table there has these columns:
 
 | # | Issue/Fix | Sessions (count) | Change (file and edit) | Saving or why |
 |--:|:--|:--|:--|:--|
@@ -16,7 +16,8 @@ After the three levels, add **Already covered**: one short line per finding that
 
 - `cost`: the Cost template below (sections 1–10).
 - `issues`: the Issues template below.
-- `all`: one report: Summary (the cost lines, the issues lines, then "Do first"), then Cost (sections 2–9, with its Findings and fixes), Issues (with its rework table and Findings and fixes), and one Limits at the end.
+- `babysit`, `doctor`: their templates below.
+- `all`: the All template below. The numbers of the parts stay as evidence under it, short.
 
 ## Cost
 
@@ -149,5 +150,103 @@ One list for both kinds of mistake. For an author-caught item: the catalogue ID 
 ### Minor
 
 <same table: answer format, language, style, wording>
+```
+
+## Babysit
+
+```markdown
+# Babysit: <project>, <from> – <to>
+
+## Summary
+
+- Read: <N> sessions, <N> author messages (the `Total:` line), in <N> batches.
+- Manual work: <N> Critical, <N> Important, <N> Minor.
+- Do first: <the 1–2 Critical fixes>.
+
+## Findings and fixes
+
+### Critical
+
+| # | What the author did by hand | Times (sessions) | Cause | Fix (file and edit) |
+|--:|:--|:--|:--|:--|
+| 1 | <J2: "<quoted message or question -> answer>"> | <N> (<ids>) | <missing rule / rule did not fire / needless question / missing script> | <one fix> |
+
+### Important
+
+<same table>
+
+### Minor
+
+<same table>
+```
+
+## Doctor
+
+```markdown
+# Doctor: <project>, <date>
+
+## Summary
+
+- Instructions: <N> files, ~<N> tokens, ~<N> loaded in every session (the script).
+- Findings: <N> Critical, <N> Important, <N> Minor.
+- Do first: <the 1–2 Critical fixes>.
+
+## Findings and fixes
+
+### Critical
+
+| # | Finding | Where (`file:line`, both quotes for a contradiction) | Fix | Why |
+|--:|:--|:--|:--|:--|
+
+### Important
+
+<same table>
+
+### Minor
+
+<same table>
+
+## Limits
+
+- <built-in checks that did not run, with the command to type>; this review cost $<from `--total`>.
+```
+
+## All
+
+```markdown
+# Improvement plan: <project>, <from> – <to>
+
+## Summary
+
+- Cost: $<total>, <N> sessions. Messages read: <N>. Instructions: <N> files.
+- Found: <N> Critical, <N> Important, <N> Minor.
+- Do first: <the 1–2 fixes>.
+
+## Plan
+
+### Critical
+
+| # | Problem (parts that saw it) | Evidence (sessions, count, `file:line`) | Fix | File | Expected benefit |
+|--:|:--|:--|:--|:--|:--|
+
+### Important
+
+<same table>
+
+### Minor
+
+<same table>
+
+## Order
+
+<the item numbers in the order to carry them out, with why that order>
+
+## Evidence
+
+<from `cost`: cost and shares, costliest sessions; from `issues`: the rework table. Short.>
+
+## Limits
+
+<what was not read or not run; this review cost $<from `--total`>>
 ```
 

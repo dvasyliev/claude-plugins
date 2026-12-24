@@ -54,6 +54,7 @@ export function removeStale(previousPaths, paths, base, notes) {
     for (; dir !== "." && existsSync(dir) && !readdirSync(dir).length; dir = dirname(dir)) rmSync(dir, { recursive: true });
   };
   const lock = readJson("skills-lock.json", null);
+  let unlocked = false;
   for (const path of previousPaths) {
     if (paths.includes(path)) continue;
     // A skill folder an install made (or the user) is not the harness's to delete.
@@ -67,9 +68,13 @@ export function removeStale(previousPaths, paths, base, notes) {
     } else rmSync(path, { recursive: true, force: true });
     delete base[path];
     prune(dirname(path));
-    if (lock?.skills && path.startsWith(".claude/skills/")) delete lock.skills[path.slice(".claude/skills/".length)];
+    const skill = path.startsWith(".claude/skills/") && path.slice(".claude/skills/".length);
+    if (skill && lock?.skills && skill in lock.skills) {
+      delete lock.skills[skill];
+      unlocked = true;
+    }
   }
-  if (lock) writeJson("skills-lock.json", lock);
+  if (unlocked) writeJson("skills-lock.json", lock);
   return stays;
 }
 

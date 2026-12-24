@@ -1,6 +1,6 @@
 # Common rules of the session-audit skills
 
-Read this first. Every skill (`cost`, `issues`, `all`) follows it. A script measures; you judge. Change nothing until the user picks.
+Read this first. Every skill (`cost`, `issues`, `babysit`, `doctor`, `all`) follows it. A script measures; you judge. Change nothing until the user picks.
 
 Claude Code's own `/usage` (which skills, subagents, plugins and MCP servers used the plan's limit, over 24 h or 7 days), `/insights` (an HTML report of the last month) and `/context` (the current context) show how much. These skills add why, per session, and what to change. When the user only asks how much of the limit is left or went where, point them to `/usage` instead.
 
@@ -27,7 +27,7 @@ Findings and fixes are split into **Critical**, **Important** and **Minor**. Not
 
 ## Decisions log
 
-A log kept outside any git repo: `~/.claude/session-audit/<project>/decisions.md`, where `<project>` is the audited project's folder name (for example `castly-agent`). Create the folder when it is missing. It remembers what earlier audits found and what the author decided, so a fixed mistake is not reported again.
+A log kept outside any git repo: `~/.claude/session-audit/<project>/decisions.md`, where `<project>` is the audited project's folder name (for example `my-project`). Create the folder when it is missing. It remembers what earlier audits found and what the author decided, so a fixed mistake is not reported again.
 
 1. **Before judging**, read the log (when it exists). A mistake or signal dated before the `fixed` date of a log entry for the same issue is not reported again. One that happens after the fix date is reported as "the fix did not work", naming the entry.
 2. **Challenge every finding before showing it.** Check whether a rule, skill line or check already covers it (grep the project's CLAUDE.md and `.claude/`), and compare that rule's date (`git log -S`) with the dates of the mistake. Covered and not recurring after the rule's date = "already covered": one short line under it in the report, never proposed as a fix. Also check whether a model or agent choice the finding questions was deliberate (frontmatter comment, orchestrator rule, an earlier report) before proposing to change it. (The 2026-12-12 audit marked 6 items critical that rules written 10–11 Dec already covered.)
@@ -53,7 +53,7 @@ Entry format, one `##` per entry:
 
 ## Report
 
-Fill [report-template.md](report-template.md) for the skill. Every fact carries its number; every fix names the file and the edit. Keep a finding only when it names at least one session id and a number from the script (or, for a **Read** item, the quoted message or line).
+Fill [report-template.md](report-template.md) for the skill. Every fact carries its number; every fix names the file and the edit. Keep a finding only when it names at least one session id and a number from the script (or, for a **Read** item, the quoted message or line). A `doctor` finding has no session: its `file:line` is the evidence.
 
 Save the period report where the project's instructions put reports (for example `docs/superpowers/reports/…`); without such a place, give it in chat. A one-run review goes in chat.
 
@@ -65,12 +65,12 @@ Last, measure what the review itself cost and put it under Limits:
 node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --session ${CLAUDE_SESSION_ID} --days 1 --total
 ```
 
-Before asking, give a short summary in chat, even when the full report went to a file (the question dialog hides what is above it): per group (Cost, Issues), the counts of Critical, Important and Minor, then one line per Critical and Important item (what happened, how often or how much, the fix) and the Minor items as one line, with the link to the saved report.
+Before asking, give a short summary in chat, even when the full report went to a file (the question dialog hides what is above it): per group (Cost, Issues, Babysit, Doctor; one list for `all`), the counts of Critical, Important and Minor, then one line per Critical and Important item (what happened, how often or how much, the fix) and the Minor items as one line, with the link to the saved report.
 
 Then ask the user which fixes to apply (multi-select). Make no changes before that. After the answer, write the decisions log entries (see "Decisions log"); after the fixes, set their status.
 
 ## Do not propose
 
-- Loosening rules on deleting, publishing or permissions.
+- Loosening rules on deleting, publishing or permissions. The one exception: an allow rule for a read-only call the author approved every time.
 - Edits to vendored or third-party skills and plugins (suggest them upstream).
 - Generic advice ("write shorter prompts") without a concrete edit and a number.

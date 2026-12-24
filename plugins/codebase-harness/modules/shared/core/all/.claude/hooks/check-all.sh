@@ -9,6 +9,8 @@ force=false
 
 # Do nothing on the retry after a block, or while background subagents are still working.
 if ! $force; then
+  # A Claude session that a test started: its checks would run the tests, which start the session again, without end.
+  [ -n "${PYTEST_CURRENT_TEST:-}${PYTEST_VERSION:-}${VITEST:-}" ] && exit 0
   input=$(cat)
   [ "$(jq -r '.stop_hook_active // false' <<<"$input" 2>/dev/null)" = "true" ] && exit 0
   # In a Claude worktree (.claude/worktrees/<name>/), check that worktree instead of the main checkout.
@@ -43,19 +45,38 @@ if ! $force; then
   [ "$(cat "$stamp" 2>/dev/null)" = "$state" ] && exit 0
 fi
 
+# One run at a time per worktree. The lock is a symlink to the pid of the run, so it is made and filled in one step; the lock of
+# a killed run (no such process, or the pid now belongs to something else) is taken over.
+lock="$(git rev-parse --absolute-git-dir)/checks-running"
+if ! ln -s "$$" "$lock" 2>/dev/null; then
+  if ps -p "$(readlink "$lock")" -o command= 2>/dev/null | grep -q check-all; then
+    message="Checks are already running in this worktree; not starting a second run."
+    $force && { echo "$message" >&2; exit 1; }
+    jq -n --arg m "$message" '{systemMessage: $m}'
+    exit 0
+  fi
+  ln -sfn "$$" "$lock"
+fi
+trap 'rm -f "$lock"' EXIT
+
 # Each check runs in the background with its output in its own file; the results are read in catalog order afterwards.
+# At most 4 run at a time, at low priority, and Vitest gets 4 workers, so several sessions' checks leave the computer usable.
+max_checks=4
+export VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-4}"
 tmp=$(mktemp -d) || exit 0
-trap 'rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp" "$lock"' EXIT
 count=0
 start() {
   local name=$1 i=$count
   shift
   count=$((count + 1))
+  # The Bash of macOS (3.2) has no `wait -n`.
+  while [ "$(jobs -rp | wc -l)" -ge "$max_checks" ]; do sleep 0.1; done
   printf '%s' "$name" >"$tmp/$i.name"
-  ("$@" >"$tmp/$i.out" 2>&1 </dev/null; echo $? >"$tmp/$i.rc") &
+  (nice -n 10 "$@" >"$tmp/$i.out" 2>&1 </dev/null; echo $? >"$tmp/$i.rc") &
 }
 
-# The checks the installed harness modules list in .claude/harness.json, all started at once.
+# The checks the installed harness modules list in .claude/harness.json.
 # One JSON record per line, so a command keeps its backslashes and newlines.
 # At the end of a turn a check's `turnCommand` (only the tests the changes affect) runs in place of its full `command`.
 while IFS= read -r check; do

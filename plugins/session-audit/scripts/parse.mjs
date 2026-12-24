@@ -89,7 +89,10 @@ export function bashHead(command = "") {
   return words.slice(i, i + 3);
 }
 
-const INLINE_SCRIPT = /\b(python3?|node|bun|uv run python|deno)\b[^\n|;]*?(\s-c\s|\s-e\s|\s-\s*<<|<<-?\s*['"]?[A-Z]+)/;
+// What the agent said last before an author message: its end holds the question or the offer the message answers.
+const SAID_CHARS = 300;
+
+const INLINE_SCRIPT =/\b(python3?|node|bun|uv run python|deno)\b[^\n|;]*?(\s-c\s|\s-e\s|\s-\s*<<|<<-?\s*['"]?[A-Z]+)/;
 
 /**
  * Parse one transcript file. Returns {requests, calls, prompts, compactions, hooks, shape, listing, deferred, meta}.
@@ -109,7 +112,8 @@ export function parseFile(file) {
   let openFires = [], step = null;
   let prompt = "";
   let afterCompact = false;
-  let handback = "", lastText = "";
+  // `said` is what the agent wrote since the last author message; `lastText` is its last text, for the report.
+  let handback = "", lastText = "", said = "";
   for (const line of readFileSync(file, "utf8").split("\n")) {
     if (!line) continue;
     let d;
@@ -165,7 +169,8 @@ export function parseFile(file) {
       const typed = authorText(d);
       if (typed) {
         prompt = typed;
-        out.prompts.push({ ts: d.timestamp, text: prompt });
+        out.prompts.push({ ts: d.timestamp, text: prompt, said: said.slice(-SAID_CHARS) });
+        said = "";
       }
       for (const c of Array.isArray(d.message?.content) ? d.message.content : []) {
         if (c.type !== "tool_result") continue;
@@ -173,6 +178,7 @@ export function parseFile(file) {
         if (!call) continue;
         const text = resultText(c.content);
         call.resultChars = text.length;
+        if (call.name === "AskUserQuestion") call.answers = d.toolUseResult?.answers;
         call.error = Boolean(c.is_error);
         if (call.error) call.errorText = text.slice(0, 600);
         call.denied = d.permissionDecision?.decision === "reject" || (call.error && text.startsWith("The user doesn't want to proceed"));
@@ -219,7 +225,7 @@ export function parseFile(file) {
       out.requests.push(req);
     }
     const texts = (Array.isArray(msg.content) ? msg.content : []).filter((c) => c.type === "text").map((c) => c.text ?? "");
-    if (texts.length) lastText = texts.join("\n");
+    if (texts.length) lastText = said = texts.join("\n");
     for (const c of Array.isArray(msg.content) ? msg.content : []) {
       if (c.type === "text") req.textChars += (c.text ?? "").length;
       if (c.type !== "tool_use") continue;

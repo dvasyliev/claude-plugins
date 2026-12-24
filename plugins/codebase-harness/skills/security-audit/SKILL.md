@@ -15,14 +15,14 @@ Ask as `../../references/questions.md` (from this skill's base directory) says.
 
 ## 1. Look at the project
 
-1. If `.claude/harness.json` is missing, or its `modules` has no `security`, the project lacks the checks: ask whether to run `/codebase-harness:setup` (to add the `security` module) now or stop.
+1. If `.claude/harness.json` is missing, or its `modules` has neither `security` nor `local`, the project lacks the checks: ask whether to run `/codebase-harness:setup` (to add the `security` module) now or stop.
 2. Run `git status --short`. If anything is uncommitted, stop and tell the user: the fixes are committed one by one, and the changes may be another agent's.
 
 ## 2. Run the checks
 
 From the project root, each one to the end even when an earlier one fails:
 
-- Each `.githooks/pre-push.d/audit-*` step, as `sh <step> </dev/null` (the workflows with zizmor and actionlint; the packages with `npm audit`, `pnpm audit` or `uv audit`). A step that says it skipped (no uv, no lockfile) is named in the report, not a finding.
+- Each `.githooks/pre-push.d/audit-*` step, as `sh <step> </dev/null` (the workflows with zizmor and actionlint; the packages with `npm audit`, `pnpm audit`, `uv audit` or `cargo audit`). With `local` there are no such steps: run `cargo audit` when there is a `Cargo.lock` and it is installed. A step that says it skipped (no uv, no cargo-audit, no lockfile) is named in the report, not a finding.
 - `node <template>/tasks/skills-audit.mjs`: the security audits on skills.sh of the installed skills this project uses, the ones it had before the harness included: those in `.claude/skills/`, and in `user` scope the ones in `~/.claude/skills/` that `.claude/harness.json` turns on (never the user's other machine skills). It prints a line for each skill an audit fails (a finding), and for each it could not check (no audit on skills.sh, or no repo known: named in the report as "no audit", not a finding). Each line says the skill's scope (`project` or `user`) and `harness` when the harness chose it. A `harness` skill whose failure the plugin accepts (at that provider and risk level, with why) is printed as "accepted by the harness": named in the report with its reason, not a finding.
 - `node <template>/tasks/hidden-text.mjs`: invisible characters (zero-width, text-direction overrides, Unicode tags) in what Claude reads as instructions: `.claude/` (skills, rules, agents, commands, settings), `CLAUDE.md`, `AGENTS.md`, `.mcp.json`, and in `user` scope the machine skills `.claude/harness.json` turns on. They can hide an instruction a person never sees. It prints `<file>:<line>: <code points>` for each line that has one (a finding), and `not checked (binary): <file>` for a binary file it did not read (name these to the user).
 - The `check` script (`bash .claude/hooks/check-all.sh --force` in a project without `package.json`): its linters carry the security rules (oxlint or ESLint, ruff `S`), and on `electron` the desktop security test.
@@ -43,7 +43,7 @@ Skills are never changed here but in one case:
 - A file with invisible characters: show the line with each character as its code point (`<U+200B>`) and say whether it hides text. The fix offered is deleting the characters; in a `user` skill or a `harness` one, report only, as above.
 - A skill with no audit: offer, as one multiple-choice question with one option per skill, to read it. For each one picked, read its folder (in `~/.claude/skills/` for a `user` one) and say whether it runs scripts, downloads anything, sends data anywhere or tells Claude to run commands, and what. Nothing is changed.
 
-Ask which findings to fix: one question per check, one option per finding (its number and a short label; the fix as description). Then fix each chosen one as the rule of its check says (`package-audit-js.md`, `package-audit-python.md`, `github-workflows.md`, the stack's `security-*.md`), run that check again to confirm the finding is gone, and commit. A finding the user did not pick stays in the report as it is.
+Ask which findings to fix: one question per check, one option per finding (its number and a short label; the fix as description). Then fix each chosen one as the rule of its check says (`package-audit-js.md`, `package-audit-python.md`, `package-audit-rust.md`, `github-workflows.md`, the stack's `security-*.md`), run that check again to confirm the finding is gone, and commit. With `local`, only report: a fix to someone else's project is a change of its own, made when the user asks for it. A finding the user did not pick stays in the report as it is.
 
 ## 5. Offer the deep scan
 

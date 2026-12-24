@@ -12,7 +12,12 @@ A project can have several stacks. Setup offers the ones it detects, and you get
 | `nextjs` | Next.js (App Router); replaces `react` | ESLint | tsc, Prettier, knip, Vitest |
 | `node` | Node.js: Express, Fastify, loose scripts; replaces `react` and `nextjs` | oxlint | tsc (when the project has `tsconfig.json`), Prettier, knip, Vitest |
 | `python` | Python, with uv | Ruff | basedpyright, vulture, deptry, pytest |
+| `rust` | Rust, with Cargo | Clippy | rustfmt, `cargo test` |
 | `electron` | Electron desktop app in `desktop/`, beside `react`, `nextjs` or `node` (setup adds `node` when none is chosen); npm only | oxlint (its own) | electron-vite, electron-builder, `tsc -b`, oxlint, Vitest |
+
+### Local mode
+
+For a project that is not yours, such as a fork: pick the `local` module. Git sees no change: the harness writes only files in `.claude/` that git does not track, keeps its settings in `.claude/settings.local.json`, adds its ignore lines to `.git/info/exclude`, and installs skills once on this computer. The modules that work only through files in git are left out: `editor`, `commitlint`, `pre-commit`, `sync-deps`, `ci`, `releases`, `dependency-updates` and `security` (the security review of each feature and `/codebase-harness:security-audit` still work). Only for `rust` so far.
 
 ### A Next.js app in a folder
 
@@ -35,6 +40,8 @@ Each module is one tool or one set of rules. Modules are grouped by the stacks t
 | `core` | Formats and checks each file Claude edits. Runs all checks before Claude finishes, and sends Claude back to fix them once for each new set of failing checks. Blocks risky commands. Keeps `CLAUDE.md` and the rules under 200 lines. Gives Claude a rule for where code goes (the structure rule, by stack), and on JavaScript a rule for reusing helpers, not swallowing errors and retrying in one place. At session start it names a Node version that does not match `.nvmrc` or `.node-version`. | Required |
 | `feature-workflow` | Claude works in steps: describe the feature, plan it, write tests first, check it in the browser. Offers a separate worktree when another agent or session works in the repo at the same time, or for an experiment. | Recommended |
 | `context-size` | Warns before every message once the chat is over 200K tokens, so you `/compact` it or start over with `/clear`. | Recommended |
+| `ui-check` | For an app with a user interface: Claude looks at screenshots of every changed state, light and dark, before a feature is done, and shows you a few. Blocks a merge or a push of UI changes to the main branch when there are no newer screenshots. | Suggested when the project has a user interface |
+| `local` | [Local mode](#local-mode) for a project that is not yours. Claude follows the project's own style, makes a branch for each feature, and leaves no trace of the harness or of Claude in commits and pull requests. | Optional |
 | `editor` | For VS Code, Cursor and Windsurf (`.vscode/settings.json`): groups config files under `package.json`, `pyproject.toml` and `.gitignore` in the file tree, and hides cache folders (`node_modules`, `.venv`, tool caches). Setup asks which of the two you want. Your own settings stay. | Suggested with a `.vscode/` folder |
 | `dupes` | Finds copied code in JavaScript, TypeScript and Python files (jscpd). | Recommended |
 | `env-sync` | Fails when `.env.example` and your local env file differ in variables, or the code reads a variable neither has, so the example never goes stale. Reads only names, never values, and only the code in your source folders, minus the paths you list in `.harness-env-sync-ignore` (vendored code); a `$NAME` line there is a variable only your tests set. Gives Claude a rule to keep the two files in one order, name variables after their provider and group them with a comment. | Recommended |
@@ -44,7 +51,8 @@ Each module is one tool or one set of rules. Modules are grouped by the stacks t
 | `ci` | Runs every check on GitHub (GitHub Actions) on each push to `main` and each pull request, so code pushed without the hooks is checked too. | Recommended |
 | `releases` | Makes a release from your commit messages: raises the version, writes `CHANGELOG.md`, commits and tags `vX.Y.Z`. Runs on a push of the default branch, or only when you run `npm run release` (`node .githooks/release.mjs` without a JavaScript stack). After a release the push stops; push again to send the release commit and tag. `SKIP_RELEASE=1` skips it. Without Conventional Commits every release is a patch. Needs Node, and uv 0.7 or newer for Python. Setup offers it only when the project has no release tool of its own. | Optional |
 | `dependency-updates` | Dependabot opens a pull request each week with new versions of your packages and GitHub Actions. | Optional |
-| `security` | Before each push and on GitHub: checks your GitHub Actions workflows for security holes (zizmor) and mistakes (actionlint), and your app's packages for known vulnerabilities (`npm audit` or `pnpm audit` on JavaScript, `uv audit` on Python). `SKIP_VERIFY=1` skips it. Needs the network, and uv for the workflow check (it runs zizmor and actionlint) on any stack. With `feature-workflow`, Claude runs a security review of each feature's changes before it finishes. `/codebase-harness:security-audit` runs all of these checks on the whole project at once, checks the skills the project uses against their security audits on skills.sh, and offers a deep scan of the code with the Claude Security plugin, turned on only for the scan. It also gives Claude security rules for Next.js (checks in every Server Action and route, server-only data access), React (Vite) (`VITE_` variables, the dev server) or a Node server (helmet, rate limits, `trust proxy`). | Recommended |
+| `security` | Before each push and on GitHub: checks your GitHub Actions workflows for security holes (zizmor) and mistakes (actionlint), and your app's packages for known vulnerabilities (`npm audit` or `pnpm audit` on JavaScript, `uv audit` on Python, `cargo audit` on Rust when it is installed). `SKIP_VERIFY=1` skips it. Needs the network, and uv for the workflow check (it runs zizmor and actionlint) on any stack. With `feature-workflow`, Claude runs a security review of each feature's changes before it finishes. `/codebase-harness:security-audit` runs all of these checks on the whole project at once, checks the skills the project uses against their security audits on skills.sh, and offers a deep scan of the code with the Claude Security plugin, turned on only for the scan. It also gives Claude security rules for Next.js (checks in every Server Action and route, server-only data access), React (Vite) (`VITE_` variables, the dev server) or a Node server (helmet, rate limits, `trust proxy`). | Recommended |
+| `shell-practices` | Gives Claude a guide for safe Bash scripts, and a rule on macOS's old Bash, plain `sh` scripts and ShellCheck. | Suggested when the project has shell scripts |
 | `context7` | Lets Claude read the current docs of your libraries, not old ones from memory: the Context7 plugin, installed once on your computer, and a rule for when to use it. | Recommended |
 | `libraries` | One chosen library for each job, so Claude does not add new ones. | Recommended |
 | `sqlite` | For an app that keeps its data in SQLite, on Node, Next.js or Python (not React (Vite) or Electron): rules for opening the database, transactions, migrations, backups and tests. On Node and Next.js, with `libraries`, you choose the driver (`node:sqlite`, built in, or `better-sqlite3`), and `node:sqlite` brings the `node-sqlite` skill; on Python it is the standard `sqlite3`. Each JavaScript file Claude edits is checked for SQL built from strings (Ruff does it on Python). Keeps the database's side files out of git. | Optional; suggested with `better-sqlite3` |
@@ -104,6 +112,15 @@ Some modules also install skills by other authors (such as `python-code-style` o
 | `import-linter` | Checks the imports: the default contracts from the structure rule (shared never imports a unit, no cycles between units), plus the project's own, as written in `.importlinter` or `[tool.importlinter]` in `pyproject.toml`. Offered when the code has two or more units or packages. | Optional |
 | `pytest` | Runs unit tests (pytest), with coverage and mocked HTTP: at the end of a turn only those the changed code affects (pytest-testmon), all of them before a push. | Recommended |
 | `python-practices` | Gives Claude guides for Python: patterns to avoid, code style, errors, project structure, retries and tests. Calls to other services get time limits, and retries only inside a service's client. | Recommended |
+
+### Rust
+
+| Module | What it does for you | Status |
+|---|---|---|
+| `rustfmt` | Formats each `.rs` file Claude edits with the project's `rustfmt.toml`, and checks formatting before Claude finishes. | Required |
+| `clippy` | Compiles and lints the code, tests included. No warnings allowed. Cargo builds Claude runs use at most 4 jobs, so the computer stays usable. | Linter |
+| `cargo-test` | Runs `cargo test` at the end of a turn that changed the code. | Recommended |
+| `rust-practices` | Gives Claude Apollo's guide for Rust: ownership, errors, tests, speed. A skill for async code on Tokio is optional. The project's own conventions come first. | Recommended |
 
 ### Electron
 

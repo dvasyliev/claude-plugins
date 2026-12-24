@@ -1,8 +1,8 @@
 // The hooks run the commands that .claude/harness.json lists.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -182,6 +182,19 @@ test('check-all.sh runs the checks in parallel and reports the failing ones in c
   assert.equal(existsSync(join(dir, '.git/checks-green')), false);
 });
 
+test('check-all.sh runs at most 4 checks at a time, at low priority, with 4 Vitest workers', () => {
+  // Each check notes how many run beside it.
+  const command = 'touch "run.$$"; ls run.* | wc -l >>seen; sleep 0.5; rm "run.$$"; echo $(ps -o ni= -p $$) $VITEST_MAX_WORKERS >>limits';
+  const dir = project({ checks: Array.from({ length: 9 }, (_, i) => ({ name: `c${i}`, command })), fileChecks: [] });
+  const r = run(dir, 'check-all.sh', ['--force'], '', { VITEST_MAX_WORKERS: '' });
+  assert.equal(r.status, 0, r.stderr);
+  const seen = readFileSync(join(dir, 'seen'), 'utf8').trim().split('\n').map(Number);
+  assert.equal(seen.length, 9);
+  assert.equal(Math.max(...seen), 4);
+  const limits = readFileSync(join(dir, 'limits'), 'utf8').trim().split('\n');
+  for (const line of limits) assert.match(line, /^[1-9]\d* 4$/);
+});
+
 test('check-all.sh writes the green stamp after parallel checks all pass, and leaves no temp files', () => {
   const dir = project({ checks: [{ name: 'a', command: 'sleep 0.2' }, { name: 'b', command: 'true' }], fileChecks: [] });
   const tmp = mkdtempSync(join(tmpdir(), 'tmpdir-'));
@@ -229,6 +242,166 @@ test('format-lint-file.sh runs the file checks from the worktree the edited file
   const r = run(dir, 'format-lint-file.sh', [], JSON.stringify(input));
   assert.equal(r.status, 2);
   assert.match(r.stderr, /\.claude\/worktrees\/wt\n/);
+});
+
+test('check-all.sh does nothing in a session that a test started, but --force still runs', () => {
+  const dir = project({ checks: [{ name: 'a', command: 'false' }], fileChecks: [] });
+  writeFileSync(join(dir, 'a.ts'), 'x\n');
+  for (const name of ['PYTEST_CURRENT_TEST', 'PYTEST_VERSION', 'VITEST']) {
+    assert.equal(run(dir, 'check-all.sh', [], '{}', { [name]: '1' }).status, 0, name);
+  }
+  assert.equal(run(dir, 'check-all.sh', ['--force'], '', { PYTEST_VERSION: '9' }).status, 2);
+});
+
+test('check-all.sh does not start while another run is going in the same worktree', async () => {
+  const dir = project({ checks: [{ name: 'a', command: 'echo x >>.git/ran; sleep 2' }], fileChecks: [] });
+  writeFileSync(join(dir, 'a.ts'), 'x\n');
+  const first = spawn('bash', [runner, 'check-all', '--force'], { cwd: dir, stdio: 'ignore', env: cleanEnv({ CLAUDE_PROJECT_DIR: dir }) });
+  const done = new Promise((resolve) => first.on('exit', resolve));
+  while (!existsSync(join(dir, '.git/ran'))) await new Promise((resolve) => setTimeout(resolve, 20));
+  const turn = run(dir, 'check-all.sh', [], '{}');
+  assert.equal(turn.status, 0, turn.stderr);
+  assert.match(JSON.parse(turn.stdout).systemMessage, /already running/);
+  const forced = run(dir, 'check-all.sh', ['--force']);
+  assert.equal(forced.status, 1);
+  assert.match(forced.stderr, /already running/);
+  assert.equal(await done, 0);
+  assert.equal(readFileSync(join(dir, '.git/ran'), 'utf8'), 'x\n');
+  assert.equal(run(dir, 'check-all.sh', ['--force']).status, 0, 'the lock is gone after the run');
+});
+
+test('check-all.sh takes over the lock of a run that was killed', () => {
+  const dir = project({ checks: [{ name: 'a', command: 'true' }], fileChecks: [] });
+  // The pid of a live process that is not a check run: the number was reused.
+  symlinkSync(String(process.pid), join(dir, '.git/checks-running'));
+  assert.equal(run(dir, 'check-all.sh', ['--force']).status, 0);
+  assert.deepEqual(readdirSync(join(dir, '.git')).filter((f) => f === 'checks-running'), []);
+});
+
+// A main checkout with the gitignored files a worktree lacks, and a worktree in `folder` of it.
+function freshWorktree(folder, worktreeFiles = {}) {
+  const dir = project({ checks: [], fileChecks: [] }, {
+    '.gitignore': `/${folder}/\nnode_modules/\n.env.local\n.testmondata\n.venv/\n`,
+    'package.json': '{}',
+    'package-lock.json': '{"lockfileVersion":3}',
+    'uv.lock': 'version = 1\n',
+  });
+  writeFileSync(join(dir, '.env.local'), 'A=1\n');
+  mkdirSync(join(dir, '.venv'));
+  mkdirSync(join(dir, 'node_modules/pkg'), { recursive: true });
+  writeFileSync(join(dir, 'node_modules/pkg/index.js'), 'x\n');
+  assert.equal(spawnSync('sqlite3', [join(dir, '.testmondata'), 'create table t(a); insert into t values (7)']).status, 0);
+  const wt = join(dir, folder, 'wt');
+  const r = spawnSync('git', ['worktree', 'add', '-q', '-b', 'wt', wt], { cwd: dir, encoding: 'utf8', env: cleanEnv() });
+  assert.equal(r.status, 0, r.stderr);
+  for (const [path, text] of Object.entries(worktreeFiles)) writeFileSync(join(wt, path), text);
+  return { dir, wt };
+}
+
+test('session-start.sh gives a new worktree the gitignored files of the main checkout, but not .venv', { skip: spawnSync('sqlite3', ['-version']).status !== 0 }, () => {
+  // Delta makes the worktree the project folder; Claude Code may keep the main checkout there and name the worktree in cwd.
+  for (const folder of ['.delta/worktrees', '.claude/worktrees']) {
+    const { dir, wt } = freshWorktree(folder);
+    const r = run(folder.startsWith('.delta') ? wt : dir, 'session-start.sh', [], JSON.stringify({ cwd: wt }));
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Copied from the main checkout: \.env\.local, node_modules, \.testmondata\./);
+    assert.equal(readFileSync(join(wt, '.env.local'), 'utf8'), 'A=1\n');
+    assert.equal(readFileSync(join(wt, 'node_modules/pkg/index.js'), 'utf8'), 'x\n');
+    assert.equal(spawnSync('sqlite3', [join(wt, '.testmondata'), 'select a from t'], { encoding: 'utf8' }).stdout, '7\n');
+    assert.equal(existsSync(join(wt, '.venv')), false);
+    assert.doesNotMatch(run(wt, 'session-start.sh', [], '{}').stdout, /Copied/);
+  }
+});
+
+const HIDDEN = '/.claude/\n/CLAUDE.local.md\n/docs/superpowers/\n/.delta/\n';
+
+// A project whose harness git does not see (local mode), in the main checkout only.
+function hidden() {
+  const dir = makeProject({ 'a.txt': '1\n', '.claude/own.md': 'tracked\n' });
+  const git = (cwd, ...args) => {
+    const r = spawnSync('git', args, { cwd, encoding: 'utf8', env: cleanEnv() });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  writeFileSync(join(dir, '.git/info/exclude'), HIDDEN);
+  const files = {
+    '.claude/harness.json': JSON.stringify({ modules: ['core', 'local'], checks: [{ name: 'where', command: 'pwd; false' }], fileChecks: [] }),
+    '.claude/settings.local.json': '{}',
+    '.claude/rules/harness/local.md': 'rule\n',
+    '.claude/ui-check/a.png': 'x',
+    'CLAUDE.local.md': 'mine\n',
+    'docs/superpowers/specs/a.md': 'spec\n',
+  };
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  return { dir, git };
+}
+
+test('a worktree gets links to the harness git hides in the main checkout, and git does not see them', () => {
+  const { dir, git } = hidden();
+  const delta = join(dir, '.delta/worktrees/id/app');
+  const inside = join(dir, '.delta/plain');
+  const outside = join(mkdtempSync(join(tmpdir(), 'harness-wt-')), 'app');
+  // Delta's worktree is a clone, without the main checkout's info/exclude.
+  git(dir, 'clone', '-q', dir, delta);
+  git(dir, 'worktree', 'add', '-q', '-b', 'in', inside);
+  git(dir, 'worktree', 'add', '-q', '-b', 'out', outside);
+  for (const wt of [delta, inside, outside]) {
+    assert.equal(run(wt, 'check-all.sh', ['--force']).status, 0, 'off before the first session');
+    const r = run(wt, 'session-start.sh', [], '{}');
+    assert.match(r.stdout, /Harness: linked from the main checkout/);
+    assert.match(r.stdout, /Project state at session start:/);
+    assert.equal(readFileSync(join(wt, '.claude/rules/harness/local.md'), 'utf8'), 'rule\n');
+    assert.equal(readFileSync(join(wt, 'docs/superpowers/specs/a.md'), 'utf8'), 'spec\n');
+    assert.ok(existsSync(join(wt, '.claude/settings.local.json')));
+    assert.equal(existsSync(join(wt, '.claude/ui-check')), false);
+    assert.equal(existsSync(join(wt, 'CLAUDE.local.md')), wt === outside);
+    assert.equal(git(wt, 'status', '--porcelain'), '');
+    // The checks run on the worktree's code.
+    const checks = run(wt, 'check-all.sh', ['--force']);
+    assert.equal(checks.status, 2);
+    assert.ok(checks.stderr.includes(wt.slice(wt.lastIndexOf('/harness') + 1)), checks.stderr);
+    // A later session adds only what is new.
+    assert.doesNotMatch(run(wt, 'session-start.sh', [], '{}').stdout, /linked/);
+    writeFileSync(join(dir, '.claude/rules/harness/new.md'), 'new\n');
+    assert.match(run(wt, 'session-start.sh', [], '{}').stdout, /linked/);
+    assert.ok(existsSync(join(wt, '.claude/rules/harness/new.md')));
+    unlinkSync(join(dir, '.claude/rules/harness/new.md'));
+  }
+});
+
+test('no links for a main checkout, a project without the harness, a tracked harness or a worktree with its own', () => {
+  const quiet = (dir) => assert.doesNotMatch(run(dir, 'session-start.sh', [], '{}').stdout, /linked/);
+  const { dir, git } = hidden();
+  quiet(dir);
+  const own = join(dir, '.delta/own');
+  git(dir, 'worktree', 'add', '-q', '-b', 'own', own);
+  writeFileSync(join(own, '.claude/harness.json'), '{}');
+  quiet(own);
+  assert.equal(existsSync(join(own, '.claude/rules')), false);
+
+  const old = join(dir, '.delta/old');
+  git(dir, 'worktree', 'add', '-q', '-b', 'old', old);
+  git(dir, 'add', '-f', '.claude/harness.json');
+  quiet(old);
+  assert.equal(existsSync(join(old, '.claude/harness.json')), false);
+
+  const bare = makeProject({ 'a.txt': '1\n' });
+  const wt = join(bare, 'wt');
+  git(bare, 'worktree', 'add', '-q', '-b', 'x', wt);
+  quiet(wt);
+  assert.equal(existsSync(join(wt, '.claude')), false);
+});
+
+test('session-start.sh copies no packages or test data when the lock files differ, and never replaces a file', () => {
+  const { wt } = freshWorktree('.delta/worktrees', { 'package-lock.json': '{}', 'uv.lock': 'version = 2\n', '.env.local': 'B=2\n' });
+  const r = run(wt, 'session-start.sh', [], '{}');
+  assert.doesNotMatch(r.stdout, /Copied/);
+  assert.equal(readFileSync(join(wt, '.env.local'), 'utf8'), 'B=2\n');
+  assert.equal(existsSync(join(wt, 'node_modules')), false);
+  assert.equal(existsSync(join(wt, '.testmondata')), false);
 });
 
 test('session-start.sh asks for uv sync in a Python project without .venv, and names no port without one', () => {
@@ -384,7 +557,7 @@ const own = (name) => ({
 
 test('every hook does nothing in a project without .claude/harness.json', () => {
   const dir = makeProject({});
-  for (const [name, input] of [['guard', forcePush], ['session-start', ''], ['format-lint-file', JSON.stringify({ tool_input: { file_path: join(dir, 'a.ts') } })], ['check-all', '{}'], ['context-size', '{}']]) {
+  for (const [name, input] of [['guard', forcePush], ['session-start', ''], ['format-lint-file', JSON.stringify({ tool_input: { file_path: join(dir, 'a.ts') } })], ['check-all', '{}'], ['context-size', '{}'], ['ui-check', '{}']]) {
     const r = run(dir, name, [], input);
     assert.deepEqual([name, r.status, r.stdout, r.stderr], [name, 0, '', '']);
   }
@@ -422,7 +595,7 @@ test('hooks.json registers each hook through run.sh, and every name it passes is
   const { hooks } = JSON.parse(readFileSync(join(root, 'hooks/hooks.json'), 'utf8'));
   assert.deepEqual(Object.keys(hooks).sort(), ['PostToolUse', 'PreToolUse', 'SessionStart', 'Stop', 'UserPromptSubmit']);
   const names = Object.values(hooks).flat().flatMap((e) => e.hooks.map((h) => h.command.match(/\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/run\.sh" (\S+)/)?.[1]));
-  assert.deepEqual(names.sort(), ['check-all', 'context-size', 'format-lint-file', 'guard', 'session-start']);
+  assert.deepEqual(names.sort(), ['check-all', 'context-size', 'format-lint-file', 'guard', 'session-start', 'ui-check']);
   for (const name of names) assert.ok(existsSync(join(root, 'hooks', `${name}.sh`)) || existsSync(join(root, 'modules/shared/core/all/.claude/hooks', `${name}.sh`)), name);
 });
 
