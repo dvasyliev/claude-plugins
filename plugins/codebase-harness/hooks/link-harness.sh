@@ -10,15 +10,8 @@
 tree=$(cd "${1:-.}" 2>/dev/null && pwd -P) || exit 0
 # Its own harness (tracked, or installed there): nothing to do. Links from an earlier session: only the missing ones are added.
 [ -e "$tree/.claude/harness.json" ] && [ ! -L "$tree/.claude/harness.json" ] && exit 0
-case $tree in
-  # Delta's worktree is a clone with git data of its own.
-  */.delta/worktrees/*) main=${tree%%/.delta/worktrees/*} ;;
-  *)
-    main=$(cd "$tree" && common=$(git rev-parse --git-common-dir 2>/dev/null) && cd "$common/.." && pwd -P) || exit 0
-    [ "$(git -C "$tree" rev-parse --show-toplevel 2>/dev/null)" = "$tree" ] || exit 0
-    ;;
-esac
-[ "$main" != "$tree" ] && [ -f "$main/.claude/harness.json" ] || exit 0
+. "$(dirname "${BASH_SOURCE[0]}")/main-checkout.sh"
+main=$(main_checkout "$tree") || exit 0
 # Tracked in the main checkout: this branch is from before the harness, which is not for it.
 git -C "$main" ls-files --error-unmatch .claude/harness.json >/dev/null 2>&1 && exit 0
 
@@ -33,7 +26,7 @@ link() {
   if ! git -C "$tree" check-ignore -q "$1"; then
     mkdir -p "$(dirname "$exclude")" && echo "${2:-/$1}" >>"$exclude" || return 0
   fi
-  mkdir -p "$(dirname "$tree/$1")" && ln -s "$main/$1" "$tree/$1" && linked=1
+  mkdir -p "$(dirname "$tree/$1")" && ln -s "$main/$1" "$tree/$1" && linked+=" $1"
 }
 
 while IFS= read -r -d '' path; do link "$path" "/.claude/"; done \
@@ -41,4 +34,14 @@ while IFS= read -r -d '' path; do link "$path" "/.claude/"; done \
 [ -n "$(git -C "$main" ls-files -- docs/superpowers | head -n 1)" ] || link docs/superpowers
 [[ "$tree" == "$main"/* ]] || git -C "$main" ls-files --error-unmatch CLAUDE.local.md >/dev/null 2>&1 || link CLAUDE.local.md
 [ -z "$linked" ] || echo "Harness: linked from the main checkout $main."
+
+# Claude loaded its plugins before the settings were linked, so the ones only this project turns on are missing until the next session.
+[[ "$linked " == *" .claude/settings.local.json "* ]] && command -v jq >/dev/null 2>&1 || exit 0
+config=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+jq -r '.enabledPlugins // {} | to_entries[] | select(.value == true) | .key' "$tree/.claude/settings.local.json" 2>/dev/null | while IFS= read -r id; do
+  jq -e --arg id "$id" '.enabledPlugins[$id] == true' "$config/settings.json" >/dev/null 2>&1 && continue
+  path=$(jq -r --arg id "$id" '.plugins[$id][0].installPath // empty' "$config/plugins/installed_plugins.json" 2>/dev/null)
+  [ -n "$path" ] && [ -d "$path/skills" ] || continue
+  echo "Plugin not loaded in this first session. When its skill is needed and not listed, read the file and follow it: ${id%@*}: $path/skills/<skill>/SKILL.md"
+done
 exit 0

@@ -5,18 +5,16 @@ cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 
 echo "Project state at session start:"
 
-# A new worktree (.claude/worktrees/<name>, .delta/worktrees/<id>/<name>) lacks the gitignored files: copy them from the main
+# A new worktree or clone of the main checkout lacks the gitignored files: copy them from the main
 # checkout, each only when it is missing. Packages and pytest-testmon's data (which tests the code affects) fit only the same lock
 # file. Not .venv: its scripts and its link to the project hold absolute paths, so it would run the main checkout's code.
 copy_to_worktree() {
-  local tree=$PWD cwd main tmp lock copied=""
+  local tree cwd main tmp lock copied=""
+  tree=$(pwd -P)
   cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null)
   [[ "$cwd" == "$PWD"/.claude/worktrees/* ]] && tree=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)
-  case $tree in
-    */.delta/worktrees/*) main=${tree%%/.delta/worktrees/*} ;;
-    */.claude/worktrees/*) main=${tree%%/.claude/worktrees/*} ;;
-    *) return ;;
-  esac
+  . "$(dirname "${BASH_SOURCE[0]}")/main-checkout.sh"
+  main=$(main_checkout "$tree") || return
   # Copied next to the git data first, then moved, so a stopped copy never looks like a finished one.
   tmp=$(mktemp -d "$(git -C "$tree" rev-parse --absolute-git-dir)/copy.XXXXXX") || return
   if [ -f "$main/.env.local" ] && [ ! -e "$tree/.env.local" ]; then

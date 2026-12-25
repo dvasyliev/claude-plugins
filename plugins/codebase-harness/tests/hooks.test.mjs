@@ -299,10 +299,10 @@ function freshWorktree(folder, worktreeFiles = {}) {
 }
 
 test('session-start.sh gives a new worktree the gitignored files of the main checkout, but not .venv', { skip: spawnSync('sqlite3', ['-version']).status !== 0 }, () => {
-  // Delta makes the worktree the project folder; Claude Code may keep the main checkout there and name the worktree in cwd.
-  for (const folder of ['.delta/worktrees', '.claude/worktrees']) {
+  // A tool may make the worktree the project folder; Claude Code may keep the main checkout there and name the worktree in cwd.
+  for (const folder of ['.tool/worktrees', '.claude/worktrees']) {
     const { dir, wt } = freshWorktree(folder);
-    const r = run(folder.startsWith('.delta') ? wt : dir, 'session-start.sh', [], JSON.stringify({ cwd: wt }));
+    const r = run(folder.startsWith('.tool') ? wt : dir, 'session-start.sh', [], JSON.stringify({ cwd: wt }));
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /Copied from the main checkout: \.env\.local, node_modules, \.testmondata\./);
     assert.equal(readFileSync(join(wt, '.env.local'), 'utf8'), 'A=1\n');
@@ -313,7 +313,7 @@ test('session-start.sh gives a new worktree the gitignored files of the main che
   }
 });
 
-const HIDDEN = '/.claude/\n/CLAUDE.local.md\n/docs/superpowers/\n/.delta/\n';
+const HIDDEN = '/.claude/\n/CLAUDE.local.md\n/docs/superpowers/\n/.tool/\n';
 
 // A project whose harness git does not see (local mode), in the main checkout only.
 function hidden() {
@@ -341,14 +341,14 @@ function hidden() {
 
 test('a worktree gets links to the harness git hides in the main checkout, and git does not see them', () => {
   const { dir, git } = hidden();
-  const delta = join(dir, '.delta/worktrees/id/app');
-  const inside = join(dir, '.delta/plain');
+  const clone = join(dir, '.tool/worktrees/id/app');
+  const inside = join(dir, '.tool/plain');
   const outside = join(mkdtempSync(join(tmpdir(), 'harness-wt-')), 'app');
-  // Delta's worktree is a clone, without the main checkout's info/exclude.
-  git(dir, 'clone', '-q', dir, delta);
+  // A clone has git data of its own, without the main checkout's info/exclude.
+  git(dir, 'clone', '-q', dir, clone);
   git(dir, 'worktree', 'add', '-q', '-b', 'in', inside);
   git(dir, 'worktree', 'add', '-q', '-b', 'out', outside);
-  for (const wt of [delta, inside, outside]) {
+  for (const wt of [clone, inside, outside]) {
     assert.equal(run(wt, 'check-all.sh', ['--force']).status, 0, 'off before the first session');
     const r = run(wt, 'session-start.sh', [], '{}');
     assert.match(r.stdout, /Harness: linked from the main checkout/);
@@ -372,17 +372,46 @@ test('a worktree gets links to the harness git hides in the main checkout, and g
   }
 });
 
+test('the first session of a worktree is told where to read the plugins it started without', () => {
+  const { dir, git } = hidden();
+  const home = mkdtempSync(join(tmpdir(), 'harness home-'));
+  const plugin = (name) => {
+    mkdirSync(join(home, '.claude/cache', name, 'skills'), { recursive: true });
+    return [{ installPath: join(home, '.claude/cache', name) }];
+  };
+  mkdirSync(join(home, '.claude/plugins'), { recursive: true });
+  const plugins = { 'new@m': plugin('new'), 'everywhere@m': plugin('everywhere'), 'off@m': plugin('off') };
+  writeFileSync(join(home, '.claude/plugins/installed_plugins.json'), JSON.stringify({ plugins }));
+  writeFileSync(join(home, '.claude/settings.json'), JSON.stringify({ enabledPlugins: { 'everywhere@m': true, 'new@m': false } }));
+  const enabledPlugins = { 'new@m': true, 'everywhere@m': true, 'off@m': false, 'missing@m': true };
+  writeFileSync(join(dir, '.claude/settings.local.json'), JSON.stringify({ enabledPlugins }));
+  const wt = join(dir, '.tool/first');
+  git(dir, 'worktree', 'add', '-q', '-b', 'first', wt);
+  const env = { HOME: home, CLAUDE_CONFIG_DIR: '' };
+  const first = run(wt, 'session-start.sh', [], '{}', env).stdout;
+  assert.ok(first.includes(`new: ${join(home, '.claude/cache/new/skills')}/<skill>/SKILL.md`), first);
+  assert.doesNotMatch(first, /everywhere|off:|missing/);
+  assert.doesNotMatch(run(wt, 'session-start.sh', [], '{}', env).stdout, /SKILL\.md/);
+});
+
 test('no links for a main checkout, a project without the harness, a tracked harness or a worktree with its own', () => {
   const quiet = (dir) => assert.doesNotMatch(run(dir, 'session-start.sh', [], '{}').stdout, /linked/);
   const { dir, git } = hidden();
   quiet(dir);
-  const own = join(dir, '.delta/own');
+  // Another repository inside the project is not a clone of it.
+  const other = join(dir, '.tool/other');
+  mkdirSync(other, { recursive: true });
+  git(other, 'init', '-q');
+  git(other, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'other');
+  quiet(other);
+  assert.equal(existsSync(join(other, '.claude')), false);
+  const own = join(dir, '.tool/own');
   git(dir, 'worktree', 'add', '-q', '-b', 'own', own);
   writeFileSync(join(own, '.claude/harness.json'), '{}');
   quiet(own);
   assert.equal(existsSync(join(own, '.claude/rules')), false);
 
-  const old = join(dir, '.delta/old');
+  const old = join(dir, '.tool/old');
   git(dir, 'worktree', 'add', '-q', '-b', 'old', old);
   git(dir, 'add', '-f', '.claude/harness.json');
   quiet(old);
@@ -396,7 +425,7 @@ test('no links for a main checkout, a project without the harness, a tracked har
 });
 
 test('session-start.sh copies no packages or test data when the lock files differ, and never replaces a file', () => {
-  const { wt } = freshWorktree('.delta/worktrees', { 'package-lock.json': '{}', 'uv.lock': 'version = 2\n', '.env.local': 'B=2\n' });
+  const { wt } = freshWorktree('.tool/worktrees', { 'package-lock.json': '{}', 'uv.lock': 'version = 2\n', '.env.local': 'B=2\n' });
   const r = run(wt, 'session-start.sh', [], '{}');
   assert.doesNotMatch(r.stdout, /Copied/);
   assert.equal(readFileSync(join(wt, '.env.local'), 'utf8'), 'B=2\n');

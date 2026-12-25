@@ -6,7 +6,7 @@
   ".claude/hooks/on-changed.sh": "0f41a86e9c513f05b3d598ac8121312a9fdd7c2ca225d14a822566274d77a607",
   ".claude/rules/harness/claude-config.md": "17a99552fc2af1df89a7e698b61af183146a6d95a7ed2e0ea8759fc54778bfa8",
   ".claude/rules/harness/harness.md": "8bc2d4f74231de98b388bfe90f995d1f6c57f7e74cf03e0fb48ae5b331bc6c4d",
-  ".claude/rules/harness/hooks.md": "21739d040d3c7ea82584745853bd2004a948c00aa35f61598ae7c35e42a926de",
+  ".claude/rules/harness/hooks.md": "f6b4ad34df8968babed499d06a3a4e31f18bb67831f07c9ae1727ae2842d59d3",
   ".claude/rules/harness/javascript.md": "ac2f57b4119c9b9f5c542f0e11ad3277dead563ecd7bdcb0a8270effa789ac63",
   ".claude/rules/harness/libraries.md": "c0d548258a60d023ad07c479698c9fe2efbf3db979390dd7d1964b3db7be52f3",
   ".claude/rules/harness/nextjs/data-loading.md": "1f4adb5343bff95db4d85db70e9aa11946f2b42f0ca63b8fb1c401a5d9cd3f75",

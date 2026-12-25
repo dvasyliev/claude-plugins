@@ -79,6 +79,17 @@ test("bringing the official repository's main in needs no screenshots", () => {
   passes(hook(dir, 'git merge upstream/main'));
 });
 
+// A clone whose git directory is kept apart, so `git worktree list` names that directory, not the folder worked in.
+test('screenshots count in a working folder that git worktree list does not name', () => {
+  const dir = repo();
+  git(dir, ['init', '-q', `--separate-git-dir=${join(mkdtempSync(join(tmpdir(), 'ui-check-')), 'clone.git')}`]);
+  git(dir, ['config', 'core.worktree', dir]);
+  assert.doesNotMatch(git(dir, ['worktree', 'list', '--porcelain']), new RegExp(`^worktree .*${dir.split('/').pop()}$`, 'm'));
+  blocked(hook(dir, 'git merge feat'));
+  shot(dir, T + 60);
+  passes(hook(dir, 'git merge feat'));
+});
+
 test('a rebase keeps the screenshots good, and those of a worktree count', () => {
   const dir = repo();
   git(dir, ['worktree', 'add', '-q', '.claude/worktrees/feat', 'feat']);

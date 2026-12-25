@@ -21,21 +21,24 @@ Every turn re-reads the whole conversation, so a feature built after another one
 
 ## Spec
 
-Start from the feature's spec in `docs/superpowers/specs/`, if it has one. Note what existing code is reused and what the feature replaces.
+Start from the feature's spec in `docs/superpowers/specs/`, if it has one. A draft, a mock-up or a list of decisions in the request is input, not the spec: check it against the code.
+
+List the **places** the feature touches: find where the most similar existing feature appears in the code (screens, menus, shortcuts, search, settings, notifications). One line each: what the new feature does there, or "not here" and what the user sees instead. Note what existing code is reused and what the feature replaces.
 
 Specs and plans go where superpowers puts them, in the docs language given in `.claude/rules/harness/harness.md`: a spec (from `superpowers:brainstorming` or written by hand) in `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, a plan in `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md` with the `writing-plans` header and a `**Spec:**` line pointing to its spec.
 
 Then decide what the request needs:
 
+- **Big:** three or more places, and it changes how existing things work or stores something new. Say so in one line, with "quick" to skip, and follow [references/deep-spec.md](references/deep-spec.md) instead of the points below. The user can also ask for it with "deep".
 - **Intent unclear** (vague or garbled request, several readings): ask with `AskUserQuestion` before anything else, as many questions as it takes, with a recommended option first. Never ask what the code or existing patterns already answer.
 - **Intent clear, but a real design choice is open:** use `superpowers:brainstorming`.
-- **Intent and design both clear:** go straight to the plan.
+- **Intent and design both clear:** go straight to the plan, with the places in it.
 
 ## Plan
 
-Use `superpowers:writing-plans`. List each scenario's user steps with the expected outcome on `- expect:` lines.
+Use `superpowers:writing-plans`. List each scenario's user steps with the expected outcome on `- expect:` lines. Every place where the feature works gets one.
 
-Show the plan and wait for the user's approval when `superpowers:brainstorming` produced a written spec, or when the plan does something hard to undo: a database schema change or migration, a change to a public API, deleting data, or removing something users have. Otherwise start at once.
+Show the plan and wait for the user's approval when `superpowers:brainstorming` produced a written spec, or when the plan does something hard to undo: a database schema change or migration, a change to a public API, deleting data, or removing something users have. Otherwise, and after an approved deep spec, start at once.
 
 Before the first task, decide where to work (`main` or a worktree) as the `feature-workflow` rule says; when it calls for offering a worktree, ask in the same `AskUserQuestion` call as the plan approval, if there is one. Then carry out the plan as `.claude/rules/harness/plan-execution.md` says.
 

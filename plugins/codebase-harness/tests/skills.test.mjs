@@ -46,7 +46,8 @@ test('playwright writes the browser-check rule with the screenshot steps', () =>
 });
 
 test("the feature skill names no stack and no other author's skill", () => {
-  const text = read(plugin, 'skills/feature/SKILL.md').replaceAll('react-practices', '').replaceAll('electron-app', '');
+  const text = ['skills/feature/SKILL.md', 'skills/feature/references/deep-spec.md']
+    .map((file) => read(plugin, file)).join('\n').replaceAll('react-practices', '').replaceAll('electron-app', '');
   for (const word of ['react', 'next\\.?js', 'electron', 'python', 'node', 'playwright-cli', 'frontend-design', 'shadcn', 'vercel-', 'web-design-guidelines', 'agent-browser'])
     assert.doesNotMatch(text, new RegExp(`\\b${word}`, 'i'), word);
 });

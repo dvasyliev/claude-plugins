@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.27.0 (2026-12-25)
+
+### Features
+
+- write a deeper spec for a big feature (d6206e6)
+
+### Fixes
+
+- point a worktree's first session at the plugins it started without (e175e0d)
+
+## 3.26.1 (2026-12-24)
+
+### Fixes
+
+- find screenshots and the main checkout in a clone with git data of its own (43f4c90)
+
 ## 3.26.0 (2026-12-24)
 
 ### Features

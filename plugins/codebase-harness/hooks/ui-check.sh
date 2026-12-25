@@ -87,7 +87,8 @@ check() {
     [ -n "$pending" ] && last=$(date +%s)
   fi
   [ -n "$last" ] || return 0
-  newest=$(git -C "$top" worktree list --porcelain | sed -n 's/^worktree //p' | while IFS= read -r tree; do
+  # `$top` too: with the git directory kept apart from the working folder, `worktree list` names only that directory.
+  newest=$({ printf '%s\n' "$top"; git -C "$top" worktree list --porcelain | sed -n 's/^worktree //p'; } | while IFS= read -r tree; do
     [ -d "$tree/.claude/ui-check" ] || continue
     # GNU stat, then the BSD one of macOS.
     find "$tree/.claude/ui-check" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) \
