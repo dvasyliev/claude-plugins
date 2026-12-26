@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.27.1 (2026-12-25)
+
+### Fixes
+
+- make a second end-to-end run wait for the first (36f84b9)
+
 ## 3.27.0 (2026-12-25)
 
 ### Features

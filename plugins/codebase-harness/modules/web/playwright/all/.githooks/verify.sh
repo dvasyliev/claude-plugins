@@ -17,6 +17,24 @@ state() {
 
 [ "${1:-}" = "--state" ] && { state; exit $?; }
 
+# One run at a time in a worktree: two share test-results/ and the test servers,
+# and the second wipes the first's files. A lock whose run is gone is taken over.
+lock="$(git rev-parse --git-dir)/e2e-lock"
+waited=""
+until mkdir "$lock" 2>/dev/null; do
+	pid=$(cat "$lock/pid" 2>/dev/null)
+	if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+		rm -rf "$lock"
+		continue
+	fi
+	[ -n "$waited" ] || echo "verify: waiting for another run (process ${pid:-unknown}); lock: $lock" >&2
+	waited=1
+	sleep 1
+done
+echo $$ >"$lock/pid"
+trap 'rm -rf "$lock"' EXIT
+trap 'exit 130' INT TERM HUP
+
 stamp="$(git rev-parse --git-dir)/e2e-green"
 before=$(state)
 rm -f "$stamp"
