@@ -33,11 +33,11 @@ In a worktree:
 
 - First commit the feature's spec and plan on `main` (only those files): the worktree starts from the local `HEAD`, and you cannot edit `main`'s files from inside it.
 - Create it with `EnterWorktree` (name: the feature, in kebab-case), never with `superpowers:using-git-worktrees` or `git worktree add`. It gets the env files listed in `.worktreeinclude`.
-- First install the dependencies there (`npm install`, and `uv sync` on Python): the worktree has none.
-- With a dev server: run it on a free port other than the one in `.claude/harness.json`, and set `PORT` to that port for every command that needs it (`PORT=<port> npx playwright test ...`).
+- First install the dependencies there, with the **Install** line of each `stack-*.md` rule: the worktree has none.
+- With a dev server: run it on a free port other than the one in `.claude/harness.json`, and set `PORT` to that port for every command that needs it (`PORT=<port> <command>`).
 - Commit there as on `main`. The hooks check the worktree.
 - When the feature is done and its checks are green, bring it to `main`:
-  1. In the worktree: `git rebase main`. If it moved the commits, run the `check` script there.
+  1. In the worktree: `git rebase main`. If it moved the commits, run the full check (`bash .claude/hooks/check-all.sh --force`) there.
   2. `ExitWorktree` with `keep`.
   3. On `main`: `git merge --ff-only worktree-<name>`, then `git worktree remove .claude/worktrees/<name>` (after `git worktree unlock` if git says it is locked) and `git branch -d worktree-<name>`.
   

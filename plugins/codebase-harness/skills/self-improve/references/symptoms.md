@@ -49,7 +49,7 @@ Each entry: symptom, causes, and a check you can run yourself.
 
 ## Work finished while checks are red
 
-- Stop hook reused the last green state. Check: `npm run check`. Delete `.git/checks-green` to force a run.
+- Stop hook reused the last green state. Check: `bash .claude/hooks/check-all.sh --force`. Delete `.git/checks-green` to force a run.
 - Only `.md` files changed. Expected, the Stop hook skips them.
 
 ## Claude keeps stopping and starting again
@@ -75,16 +75,16 @@ Each entry: symptom, causes, and a check you can run yourself.
 
 ## Lint passes on bad code
 
-- File is ignored. Check: `npx eslint <file>` or `npx oxlint <file>`.
-- Rule is off or a warning. Check: `npx eslint --print-config <file>`, or the rule in `.oxlintrc.json`.
+- File is ignored. Check: the linter's command from `harness.md` on that file.
+- Rule is off or a warning. Check: the file the **Lint rules** line of the `stack-*.md` rule names.
 
 ## Lint fails on code nobody touched
 
-- An old warning fails `--max-warnings 0` (ESLint) or `--deny-warnings` (oxlint). Check: `npm run lint`.
+- An old warning fails a linter that allows none. Check: the linter's command from `harness.md`.
 
 ## A git hook does not run
 
-- Git does not use `.githooks`. Check: `git config core.hooksPath`. Fix: `npm install`.
+- Git does not use `.githooks`. Check: `git config core.hooksPath`. Fix: `git config core.hooksPath .githooks`.
 - Hook is not executable. Check: `ls -l .githooks/`.
 
 ## A bad commit message gets through

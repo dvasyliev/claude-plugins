@@ -12,6 +12,6 @@
 
 ## Checklist
 
-- [ ] The `check` script passes.
+- [ ] The checks in CONTRIBUTING.md pass.
 - [ ] Tests cover the change.
 - [ ] Docs are updated where the change needs it.

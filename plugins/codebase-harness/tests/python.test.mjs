@@ -185,7 +185,7 @@ test('python-only: pytest, vulture, deptry, jscpd through npx, and the reports',
   const command = (name) => checks.find((c) => c.name === name)?.command;
   // Code only: no Markdown, HTML, CSS or JSON (.claude/harness.json sits in .claude/, a source folder when the
   // project keeps scripts there).
-  assert.equal(command('dupes'), 'npx -y jscpd@5.4.3 app tools --threshold 0 --reporters console --format "javascript,typescript,jsx,tsx,python"');
+  assert.equal(command('dupes'), 'npx -y jscpd@5.4.3 app tools --threshold 0 --reporters console --format "javascript,typescript,jsx,tsx,python,rust,swift,kotlin" --ignore "**/target/**,**/.build/**,**/DerivedData/**"');
   assert.equal(command('vulture'), 'uv run vulture app tools --min-confidence 80');
   assert.equal(command('deptry'), 'uv run deptry . --experimental-namespace-package');
   assert.equal(command('pytest'), 'uv run pytest || [ $? -eq 5 ]');

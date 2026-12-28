@@ -478,6 +478,13 @@ test('session-start.sh says nothing about node without a version file or with an
   }
 });
 
+test('guard.sh blocks signing keys, and lets the debug keystore and Java package names through', () => {
+  const dir = project({ checks: [], fileChecks: [] });
+  const guard = (tool_input) => run(dir, 'guard.sh', [], JSON.stringify({ tool_input })).status;
+  for (const blocked of [{ file_path: '/p/release.jks' }, { file_path: '/p/keystore.properties' }, { command: 'cat app/upload.keystore' }, { command: 'base64 -i certs/dist.p12' }, { command: 'cat AuthKey_ABC.p8' }, { file_path: '/p/app.mobileprovision' }, { command: 'cat app/*.p8' }, { command: 'ls *.p12' }, { glob: '*.{kt,jks}' }, { command: 'cat key*.properties' }]) assert.equal(guard(blocked), 2, JSON.stringify(blocked));
+  for (const allowed of [{ command: 'keytool -list -keystore ~/.android/debug.keystore' }, { command: 'grep -rn android.security.keystore app/src' }, { file_path: '/p/KeyStore.kt' }, { file_path: '/p/local.properties' }, { glob: '*.{kt,swift,properties}' }, { command: 'cat *.properties' }]) assert.equal(guard(allowed), 0, JSON.stringify(allowed));
+});
+
 test('guard.sh blocks force push, skipped git hooks, discarding the whole tree, secret env files and invisible characters, and lets the rest through', () => {
   const dir = project({ checks: [], fileChecks: [] });
   const guard = (tool_input) => run(dir, 'guard.sh', [], JSON.stringify({ tool_input })).status;
@@ -657,4 +664,15 @@ test('session start reports the folder port', () => {
   const over = run(dir, 'session-start.sh', [], '', { PORT: '3999' });
   assert.match(over.stdout, /port 3999/);
   assert.match(over.stdout, /port 4123/);
+});
+
+test('session-start.sh says "Dependencies: installed." only for a project with a package file, and gives a worktree local.properties', () => {
+  const dir = project({ checks: [], fileChecks: [] }, { 'Cargo.toml': '', '.gitignore': '/.claude/worktrees/\nlocal.properties\n' });
+  assert.doesNotMatch(run(dir, 'session-start.sh', [], '{}').stdout, /Dependencies/);
+  writeFileSync(join(dir, 'local.properties'), 'sdk.dir=/sdk\n');
+  const wt = join(dir, '.claude/worktrees/wt');
+  const r = spawnSync('git', ['worktree', 'add', '-q', '-b', 'wt', wt], { cwd: dir, encoding: 'utf8', env: cleanEnv() });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(run(wt, 'session-start.sh', [], JSON.stringify({ cwd: wt })).stdout, /Copied from the main checkout: local\.properties\./);
+  assert.equal(readFileSync(join(wt, 'local.properties'), 'utf8'), 'sdk.dir=/sdk\n');
 });

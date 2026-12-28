@@ -43,6 +43,12 @@ test('folder scripts land in the folder package.json', () => {
   assert.equal(pkg.scripts.dev, `next dev --port ${port}`);
 });
 
+test('the folder app gets its own stack rule', () => {
+  const dir = project();
+  run(dir, answers());
+  assert.match(read(dir, '.claude/rules/harness/nextjs/stack-js.md'), /^ {2}- "apps\/reports\/\*\*"$/m);
+});
+
 test('rule paths are prefixed', () => {
   const dir = project();
   run(dir, answers());
@@ -222,6 +228,9 @@ test('next-docs in the folder: harness.md imports the folder AGENTS.md', () => {
   run(dir, answers());
   assert.ok(existsSync(join(dir, 'apps/reports/AGENTS.md')));
   assert.match(read(dir, '.claude/rules/harness/harness.md'), /^@\.\.\/\.\.\/\.\.\/apps\/reports\/AGENTS\.md$/m);
+  // Claude Code reads agents from the root, so the folder app's agent goes there.
+  assert.ok(existsSync(join(dir, '.claude/agents/next-debugger.md')));
+  assert.equal(existsSync(join(dir, 'apps/reports/.claude/agents')), false);
 });
 
 test('dependabot updates the folder app packages', () => {

@@ -52,11 +52,11 @@ Before the first task's code, read the skills rule of each stack the feature tou
 
 When the feature builds a new screen or changes how an existing one looks or works for the user (layout, cards, tables, spacing, flow), invoke the design skill that rule names for a new or changed screen before the first code, also when the plan is carried out by subagents, and pass its direction to them. Before calling it done, look at the result on a screenshot of every screen it touched (with `ui-check`: the "UI check" step). A feature that does not change the look skips this.
 
-## Unit tests first (with `vitest`, `pytest` or `cargo-test`)
+## Unit tests first (with a unit test module)
 
-Use `superpowers:test-driven-development`: write the tests, watch them fail in the unit tests (`npm test`, `uv run pytest` or `cargo test <name>`), then implement.
+Use `superpowers:test-driven-development`: write the tests, watch them fail (run one with the **One test** line of the `stack-*.md` rule), then implement.
 
-With `cargo-test`: run the whole `cargo test` once before the last commit, also when `skipChecks` in `.claude/harness.json` leaves it out of the end of a turn.
+When `skipChecks` in `.claude/harness.json` leaves a test check out of the end of a turn, run its full command from `harness.md` once before the last commit.
 
 ## Browser check
 
@@ -66,7 +66,7 @@ Drive the feature as the project's browser or app rule says (`browser-check.md`,
 
 With `playwright`: write them for the feature's happy paths only, one per main scenario.
 
-While working, run only the feature's own spec files (`npx playwright test tests/x/y.spec.ts`). Commits after each task are fine; run the whole suite with `npm run verify` once, before the last commit (with `e2eOn: "ci"` in `.claude/harness.json`, CI runs it after the push instead). After every run, read its log for errors as `tests-e2e.md` says; a run that passes but logs an error the feature caused is not done.
+Run them as `tests-e2e.md` says: the feature's own specs while working, the whole suite once before the last commit. After every run, read its log for errors; a run that passes but logs an error the feature caused is not done.
 
 ## UI check (with `ui-check`)
 

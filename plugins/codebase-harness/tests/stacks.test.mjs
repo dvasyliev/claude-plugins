@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chooseModules } from '../tasks/lib/choose.mjs';
 import { applies, checkPaths, checkStacks, combine, effective, mergeBy, renameModules } from '../tasks/lib/stacks.mjs';
+import { ECOSYSTEMS } from '../tasks/lib/dependabot.mjs';
 
 const cat = {
   stacks: {
@@ -173,4 +174,39 @@ test('prettier is not a folder module', () => {
 test('a folder name the shell would read is refused', () => {
   assert.doesNotThrow(() => checkPaths('srcDirs', ['.', 'src', 'apps/reports/app', '@scope/x', 'код']));
   for (const bad of ['a;b', 'a b', '$(id)', 'a`id`', "a'b", 'a|b', 'a&b']) assert.throws(() => checkPaths('srcDirs', [bad]), /may hold only/, bad);
+});
+
+test('each stack has a stack-*.md in core, with the same labels', () => {
+  const core = new URL('../modules/shared/core/', import.meta.url);
+  const filesOf = (layer) => {
+    const rules = new URL(`${layer}/.claude/rules/harness/`, core);
+    return existsSync(rules) ? readdirSync(rules).filter((f) => f.startsWith('stack-')).map((f) => new URL(f, rules)) : [];
+  };
+  for (const [id, { language }] of Object.entries(real.stacks)) {
+    const files = [...filesOf(id), ...filesOf(language)];
+    assert.ok(files.length > 0, `${id} has no stack-*.md`);
+    for (const file of files)
+      for (const label of ['Install', 'One test', 'Lint rules', 'Version', 'License'])
+        assert.match(readFileSync(file, 'utf8'), new RegExp(`^- \\*\\*${label}:\\*\\* \\S`, 'm'), `${file.pathname} lacks ${label}`);
+  }
+});
+
+test('the shared skills and rules name no stack\'s tools', () => {
+  const rules = 'modules/shared/feature-workflow/all/.claude/rules/harness';
+  const files = [
+    ...['feature', 'audit', 'libraries', 'self-improve'].map((skill) => `skills/${skill}/SKILL.md`),
+    `${rules}/feature-workflow.md`,
+    `${rules}/plan-execution.md`,
+    'modules/shared/core/all/.claude/rules/harness/structure.md',
+  ];
+  const tools = /\b(npm|npx|pnpm|uv|cargo|pytest|vitest|gradlew|xcodebuild|ruff|eslint|oxlint|package\.json|pyproject\.toml)\b/i;
+  for (const file of files)
+    for (const line of readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').split('\n')) assert.doesNotMatch(line, tools, file);
+});
+
+test('each language has its editor lists and its Dependabot package manager', () => {
+  for (const { language } of Object.values(real.stacks)) {
+    assert.ok(real.modules.editor.by[language]?.editor, `editor.by ${language}`);
+    assert.ok(ECOSYSTEMS[language], `ECOSYSTEMS ${language}`);
+  }
 });

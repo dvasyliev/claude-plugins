@@ -108,7 +108,7 @@ git commit -m "chore: first public version"
 git branch -D "$branch" && git branch -m "$branch"
 ```
 
-Then, each after a yes: delete the other local branches (`git branch -D <branch>`) and the tags (`git tag -d $(git tag -l)`), since they hold the old history. Tag the version from `package.json` (`version`) or `pyproject.toml` (`[project] version`) on the new commit: `git tag -a v<version> -m "v<version>"`; with no version, no tag. With `releases`, that tag is where the next release counts from.
+Then, each after a yes: delete the other local branches (`git branch -D <branch>`) and the tags (`git tag -d $(git tag -l)`), since they hold the old history. Tag the project's version (the **Version** line of the `stack-*.md` rule) on the new commit: `git tag -a v<version> -m "v<version>"`; with no version, no tag. With `releases`, that tag is where the next release counts from.
 
 The old commits stay in this folder until git drops them. Drop them only after the new history is pushed and checked, and only after a yes to this step, since it cannot be undone here (the backup still has them): `git reflog expire --expire=now --all && git gc --prune=now`.
 
@@ -120,7 +120,7 @@ The old commits stay in this folder until git drops them. Drop them only after t
 - Replace strings: a file with one rule per line (`<secret>==>REMOVED`, `regex:[a-z]+@corp[.]example==>user@example.com`), then `git filter-repo --replace-text <file>`. Keep the file outside the project and delete it after: it holds the secrets.
 - Map emails: a mailmap file (`Jane Doe <123+jane@users.noreply.github.com> <jane@personal.example>`), then `git filter-repo --mailmap <file>`.
 
-Check with the scans above that the findings are gone, and that the newest commit has the same files as before apart from the ones the rewrite changed: compare `git ls-tree -r <branch>` in the project and in the rewritten clone, and run the `check` script there (install the dependencies first). `git filter-repo` removes the `origin` remote: add the GitHub one back in the clone (`git remote add origin <url>`) before the push.
+Check with the scans above that the findings are gone, and that the newest commit has the same files as before apart from the ones the rewrite changed: compare `git ls-tree -r <branch>` in the project and in the rewritten clone, and run the full check (`bash .claude/hooks/check-all.sh --force`) there (install the dependencies first). `git filter-repo` removes the `origin` remote: add the GitHub one back in the clone (`git remote add origin <url>`) before the push.
 
 The project folder keeps the old history. From here on, the skill's steps 3 to 7 run in the rewritten clone, never in the project folder: a commit there would sit on the old history. A clone has no git hooks turned on, so turn them on there first, before steps 3 to 7: with the project's install when it sets `core.hooksPath` (`pnpm install`, `npm install`), else `git config core.hooksPath .githooks`. Tell the user to work from the rewritten clone (or a fresh clone of the new history once it is pushed), copy over the ignored files they need (such as `.env`), and delete the old folder when done.
 

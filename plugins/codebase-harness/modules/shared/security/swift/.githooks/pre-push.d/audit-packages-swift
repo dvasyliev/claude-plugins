@@ -1,0 +1,23 @@
+#!/usr/bin/env sh
+# The audit-packages-swift step of .githooks/pre-push, which CI runs too: the packages in Package.resolved checked for known
+# vulnerabilities. Needs the network, and osv-scanner (`brew install osv-scanner`).
+# Way out for a human: SKIP_VERIFY=1 git push skips this step
+[ -n "$SKIP_VERIFY" ] && { echo "pre-push: skipped via SKIP_VERIFY" >&2; exit 0; }
+cat >/dev/null
+
+files=$(git ls-files -- 'Package.resolved' '*/Package.resolved')
+if [ -z "$files" ]; then
+  echo "pre-push: no Package.resolved in git, so the Swift packages were not checked" >&2
+  exit 0
+fi
+if ! command -v osv-scanner >/dev/null 2>&1; then
+  echo "pre-push: osv-scanner is not installed, so the packages were not checked (brew install osv-scanner)" >&2
+  exit 0
+fi
+echo "pre-push: checking the packages for known vulnerabilities (osv-scanner)"
+set --
+[ -f osv-scanner.toml ] && set -- --config osv-scanner.toml
+while IFS= read -r file; do set -- "$@" --lockfile "$file"; done <<END
+$files
+END
+osv-scanner scan source --verbosity error --allow-no-lockfiles "$@"

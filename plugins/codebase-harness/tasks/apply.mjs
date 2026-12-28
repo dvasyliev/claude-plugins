@@ -224,6 +224,8 @@ const installedSkills = new Set([...skills.map((e) => e.skill), ...answers.skipS
 const placed = placeTransform(folder, folderStack);
 const transform = (path, text) => {
   const out = path in scopes ? scopeRule(placed(path, text), scopes[path]) : placed(path, text);
+  // Xcode and the simulators are only on a macOS runner.
+  if (path === ".github/workflows/ci.yml" && stackIds.includes("swift")) return out.replace("runs-on: ubuntu-latest", "runs-on: macos-latest");
   return path.startsWith(".claude/rules/") ? onlyInstalledSkills(out, knownSkills, installedSkills) : out;
 };
 writeFiles(files, base, previous.paths, renderFile, notes, transform);
@@ -361,6 +363,7 @@ write(
       ...Object.entries(scripts).map(([name, s]) => (inPackage.has(name) ? `${pm} run ${name}`.padEnd(24) : `${direct(name)}  `) + `# ${s.description}`),
       ...workspaces.flatMap((dir) => Object.entries(byPackage[dir] ?? {}).map(([name, s]) => `${pm} run -w ${dir} ${name}  `.padEnd(24) + `# ${s.description}`)),
       ...Object.entries(folderScripts).map(([name, s]) => `npm --prefix ${folder} run ${name}  `.padEnd(24) + `# ${s.description}`),
+      "bash .claude/hooks/check-all.sh --force  # every check, in full",
     ],
   }),
 );

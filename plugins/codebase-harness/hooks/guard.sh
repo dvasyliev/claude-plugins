@@ -10,7 +10,9 @@
 # - the project's secret env files (.env, .env.local, .env.production, ...):
 #   no reading, editing, searching or shell command that names one. Only
 #   files ending in .example (.env.example) stay open, so new variables can be
-#   added to them. The user edits the secret files.
+#   added to them. The user edits the secret files;
+# - signing keys the same way (*.jks, *.keystore, keystore.properties, *.p8,
+#   *.p12, *.mobileprovision). Android's debug.keystore is no secret.
 # Prose is not checked: the text of -m/--message/--title/--body and a heredoc
 # body (unless a shell or interpreter reads it) are dropped from the command;
 # both stay when the shell would run a $(...) or backticks inside them.
@@ -72,8 +74,18 @@ shopt -u nocasematch
 # Rule 3: no secret env file: .env or .env.<anything> (a .env.* glob too),
 # except a name ending in .example.
 # Any letter case: macOS and Windows open .ENV as .env. The exemption is exact.
+signing() {
+  shopt -s nocasematch
+  local found=
+  # A Java package such as android.security.keystore is no file.
+  [[ "$1" =~ (.\.(jks|keystore|p8|p12|mobileprovision)|^keystore\.properties)$ && "$1" != debug.keystore \
+    && ! "$1" =~ ^(android|androidx|java|javax)\. ]] && found=1
+  shopt -u nocasematch
+  [[ -n "$found" ]] && deny "$1 is a signing key; Claude never reads or changes it. Ask the user to do that step."
+}
 secret() {
   [[ "$1" == *.example ]] && return
+  signing "$1"
   shopt -s nocasematch
   local found=
   [[ "$1" =~ ^\.env(\..*)?$ ]] && found=1
@@ -90,6 +102,15 @@ secretglob() {
   [[ "$1" == .*[*?[]* && "$1" =~ ^\.e|en|nv && ".env" == $1 ]] && found=1
   shopt -u nocasematch
   [[ -n "$found" ]] && secret ".env"
+  # A glob for signing keys: one ending in their extension (app/*.jks), or
+  # key*.properties. *.properties stays open.
+  [[ "$1" == *[*?[]* ]] || return 0
+  shopt -s nocasematch
+  found=
+  # shellcheck disable=SC2053
+  [[ "$1" =~ \.(jks|keystore|p8|p12|mobileprovision)$ || ( "$1" == k* && "keystore.properties" == $1 ) ]] && found=1
+  shopt -u nocasematch
+  [[ -n "$found" ]] && deny "$1 matches signing keys; Claude never reads or changes them. Ask the user to do that step."
 }
 # Grep's file filter is a glob by itself, or a list of them: each item, its
 # {a,b} written out, must not match a secret file.
@@ -98,6 +119,7 @@ grepglob() {
   while IFS= read -r item; do
     [[ "$item" == '!'* ]] && continue
     item=${item##*/}
+    secretglob "$item"
     shopt -s nocasematch
     local found=
     for name in .env .env.local .env.production; do

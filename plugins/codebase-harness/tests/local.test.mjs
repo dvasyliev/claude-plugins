@@ -106,3 +106,48 @@ test('rustfmt-file.sh formats only the given file, with the edition and rustfmt.
   assert.notEqual(run('app/src/broken.rs').status, 0);
   assert.equal(readFileSync(join(dir, 'app/src/broken.rs'), 'utf8'), 'fn (\n');
 });
+
+test('the swift stack in local mode builds and tests through one script, and leaves the format check out without .swift-format', () => {
+  const dir = makeProject({ 'Package.swift': '// swift-tools-version: 6.0\n' });
+  ok(apply(dir, { stacks: ['swift'], modules: ['core', 'local', 'ui-check', 'swift-format', 'swift-build', 'swift-test', 'swift-practices', 'ci'], pluginIds: [] }, home()));
+  const harness = json(dir, '.claude/harness.json');
+  assert.deepEqual(harness.checks.map((c) => c.command), ['bash .claude/checks/swift-check.sh build', 'bash .claude/checks/swift-check.sh test']);
+  assert.deepEqual(harness.modules.filter((m) => ['swift-format', 'ci'].includes(m)), []);
+  assert.ok(existsSync(join(dir, '.claude/rules/harness/skills-swift.md')));
+  assert.equal(git(dir, 'status', '--porcelain', '--', '.claude'), '');
+});
+
+test('swift-format comes with the project\'s .swift-format, and its hook lints only the changed files at the end of a turn', () => {
+  const dir = makeProject({ 'Package.swift': '// swift-tools-version: 6.0\n', '.swift-format': '{}' });
+  ok(apply(dir, { stacks: ['swift'], modules: ['core', 'swift-build'], pluginIds: [] }));
+  const harness = json(dir, '.claude/harness.json');
+  const format = harness.checks.find((c) => c.name === 'swift-format');
+  assert.deepEqual([format.command, format.turnCommand], ['bash .claude/checks/swift-format.sh all', 'bash .claude/checks/swift-format.sh changed']);
+  assert.deepEqual(harness.fileChecks.map((c) => c.extensions), [['swift']]);
+});
+
+test('the android stack in local mode compiles and tests through gradlew, with ktlint on Kotlin files', () => {
+  const dir = makeProject({ 'settings.gradle.kts': '' });
+  ok(apply(dir, { stacks: ['android'], modules: ['core', 'local', 'ui-check', 'ktlint', 'android-build', 'android-test', 'android-practices', 'ci'], pluginIds: [] }, home()));
+  const harness = JSON.parse(readFileSync(join(dir, '.claude/harness.json'), 'utf8'));
+  assert.deepEqual(harness.checks.map((c) => c.command), ['bash .claude/checks/ktlint.sh all', 'bash .claude/checks/android-check.sh build', 'bash .claude/checks/android-check.sh test']);
+  assert.deepEqual(harness.modules.filter((m) => m === 'ci'), []);
+  assert.deepEqual(harness.fileChecks.map((c) => c.extensions), [['kt', 'kts']]);
+  assert.ok(existsSync(join(dir, '.claude/rules/harness/skills-android.md')));
+});
+
+test('ci runs a Swift project on macOS and an Android one on Linux, and dependabot names their packages', () => {
+  for (const [files, stack, runner, ecosystem] of [[{ 'Package.swift': '// swift-tools-version: 6.0\n' }, 'swift', 'macos-latest', 'swift'], [{ 'settings.gradle.kts': '' }, 'android', 'ubuntu-latest', 'gradle']]) {
+    const dir = makeProject(files);
+    ok(apply(dir, { stacks: [stack], modules: ['core', `${stack}-build`, 'ci', 'dependency-updates'], pluginIds: [] }, home()));
+    assert.match(readFileSync(join(dir, '.github/workflows/ci.yml'), 'utf8'), new RegExp(`runs-on: ${runner}`));
+    assert.match(readFileSync(join(dir, '.github/dependabot.yml'), 'utf8'), new RegExp(`package-ecosystem: ${ecosystem}\n`));
+  }
+});
+
+test('harness.md names the full check in a project without package.json', () => {
+  const dir = makeProject({ 'Cargo.toml': '[package]\nname = "a"\nversion = "0.1.0"\n' });
+  ok(apply(dir, { stacks: ['rust'], modules: ['core', 'clippy'], pluginIds: [] }));
+  assert.match(readFileSync(join(dir, '.claude/rules/harness/harness.md'), 'utf8'), /^bash \.claude\/hooks\/check-all\.sh --force /m);
+  assert.ok(existsSync(join(dir, '.claude/rules/harness/stack-rust.md')));
+});

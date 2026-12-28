@@ -39,7 +39,8 @@ done < <(jq -r --slurpfile harness "$harness" '
 ' "$(dirname "$0")/../modules.json" 2>/dev/null)
 [ $((${#names[@]} + ${#codes[@]})) -gt 0 ] || exit 0
 tests=(':(exclude)*.test.*' ':(exclude)*.spec.*' ':(exclude)*_test.*' ':(exclude)*_tests.*'
-  ':(exclude)test_*.py' ':(exclude)*/test_*.py' ':(exclude)tests/*' ':(exclude)*/tests/*')
+  ':(exclude)test_*.py' ':(exclude)*/test_*.py' ':(exclude)tests/*' ':(exclude)*/tests/*' ':(exclude)*Tests/*'
+  ':(exclude)*src/test/*' ':(exclude)*src/androidTest/*')
 
 dir=$(jq -r '.cwd // empty' <<<"$input")
 dir=${dir:-${CLAUDE_PROJECT_DIR:-.}}

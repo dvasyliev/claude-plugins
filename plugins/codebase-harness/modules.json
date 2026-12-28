@@ -68,6 +68,44 @@
       },
       "linter": "clippy"
     },
+    "swift": {
+      "description": "Swift (iOS app with Xcode, or a Swift package)",
+      "language": "swift",
+      "local": true,
+      "srcDirs": [],
+      "ui": {
+        "files": ["*.storyboard", "*.xib", "*.xcassets/*", "*.xcstrings"],
+        "code": { "files": ["*.swift"], "pattern": "(^|[^A-Za-z0-9_])import[[:space:]]+(SwiftUI|UIKit|AppKit)([^A-Za-z0-9_]|$)" }
+      },
+      "detect": {
+        "files": ["Package.swift", "project.yml"]
+      },
+      "linter": "swift-build"
+    },
+    "android": {
+      "description": "Android (Kotlin, Gradle)",
+      "language": "kotlin",
+      "local": true,
+      "srcDirs": [],
+      "ui": {
+        "files": [
+          "*/res/*.xml"
+        ],
+        "code": {
+          "files": [
+            "*.kt"
+          ],
+          "pattern": "(^|[^A-Za-z0-9_])(@Composable|import[[:space:]]+android\\.(view|widget)\\.)"
+        }
+      },
+      "detect": {
+        "files": [
+          "settings.gradle.kts",
+          "settings.gradle"
+        ]
+      },
+      "linter": "android-build"
+    },
     "electron": {
       "description": "Electron desktop app (in desktop/)",
       "language": "js",
@@ -110,6 +148,16 @@
     "rust": {
       "description": "Rust",
       "stacks": ["rust"]
+    },
+    "swift": {
+      "description": "Swift",
+      "stacks": ["swift"]
+    },
+    "android": {
+      "description": "Android",
+      "stacks": [
+        "android"
+      ]
     },
     "electron": {
       "description": "Electron desktop app",
@@ -358,7 +406,7 @@
       "gitignore": ["/.claude/", "/CLAUDE.local.md", "/docs/superpowers/", "/CLAUDE-SECURITY-*/"]
     },
     "ui-check": {
-      "description": "For an app with a user interface: a rule that Claude looks at screenshots of every changed state, light and dark, before a feature is done, with how to take them on the web, on desktop and on iOS, and a hook that blocks a merge or a push of UI changes to the default branch without newer screenshots.",
+      "description": "For an app with a user interface: a rule that Claude looks at screenshots of every changed state, light and dark, before a feature is done, with how to take them, and a hook that blocks a merge or a push of UI changes to the default branch without newer screenshots.",
       "group": "shared",
       "root": true,
       "category": "workflow",
@@ -372,7 +420,7 @@
       "recommended": true
     },
     "editor": {
-      "description": "VS Code settings (also read by Cursor and Windsurf) in .vscode/settings.json: config files grouped under package.json, pyproject.toml and .gitignore in the file tree, and cache folders hidden from it; each part chosen in the `editor` answer.",
+      "description": "VS Code settings (also read by Cursor and Windsurf) in .vscode/settings.json: config files grouped under their package file in the file tree, and cache and build folders hidden from it; each part chosen in the `editor` answer.",
       "group": "shared",
       "root": true,
       "tracked": true,
@@ -402,6 +450,30 @@
               "pyproject.toml": ["uv.lock", ".python-version", "ruff.toml", "pyrightconfig.json", "pytest.ini", ".coveragerc", ".importlinter", "setup.cfg", "tox.ini", "requirements.txt", "requirements-dev.txt"]
             },
             "hide": [".venv", "**/__pycache__", ".pytest_cache", ".ruff_cache", ".grimp_cache", ".import_linter_cache", ".testmondata", ".coverage"]
+          }
+        },
+        "rust": {
+          "editor": {
+            "nest": {
+              "Cargo.toml": ["Cargo.lock"]
+            },
+            "hide": ["target"]
+          }
+        },
+        "swift": {
+          "editor": {
+            "nest": {
+              "Package.swift": ["Package.resolved"]
+            },
+            "hide": [".build", "DerivedData"]
+          }
+        },
+        "kotlin": {
+          "editor": {
+            "nest": {
+              "settings.gradle.kts": ["gradlew", "gradlew.bat", "gradle.properties", "local.properties"]
+            },
+            "hide": [".gradle", ".kotlin", "**/build"]
           }
         },
         "nextjs": {
@@ -755,11 +827,11 @@
       "devDependencies": ["deptry"]
     },
     "dupes": {
-      "description": "jscpd: duplicated JavaScript, TypeScript and Python code in the source folders, checked at the end of every turn. Often red in older projects.",
+      "description": "jscpd: duplicated JavaScript, TypeScript, Python, Rust, Swift and Kotlin code in the source folders, checked at the end of every turn. Often red in older projects.",
       "group": "shared",
       "root": true,
       "category": "code-health",
-      "stacks": ["js", "python"],
+      "stacks": ["js", "python", "rust", "swift", "kotlin"],
       "recommended": true,
       "by": {
         "js": {
@@ -768,7 +840,7 @@
       },
       "scripts": {
         "dupes": {
-          "command": "jscpd {srcDirs} --threshold 0 --reporters console --format \"javascript,typescript,jsx,tsx,python\"",
+          "command": "jscpd {srcDirs} --threshold 0 --reporters console --format \"javascript,typescript,jsx,tsx,python,rust,swift,kotlin\" --ignore \"**/target/**,**/.build/**,**/DerivedData/**\"",
           "npx": "jscpd@5.4.3",
           "description": "duplicated code (jscpd)"
         }
@@ -1084,20 +1156,21 @@
     },
     "ci": {
       "description": "A GitHub Actions workflow that runs every check on each push to main and each pull request.",
+      "stacks": ["js", "python", "rust", "swift", "kotlin"],
       "group": "shared",
       "tracked": true,
       "category": "ci",
       "recommended": true
     },
     "dependency-updates": {
-      "description": "Dependabot: a weekly pull request per package manager (npm or pnpm, uv, Cargo, GitHub Actions) with the new versions.",
+      "description": "Dependabot: a weekly pull request per package manager (npm or pnpm, uv, Cargo, Gradle, Swift packages, GitHub Actions) with the new versions.",
       "group": "shared",
       "root": true,
       "tracked": true,
       "category": "ci"
     },
     "security": {
-      "description": "Before a push and in CI: zizmor and actionlint on the GitHub workflows, and the app's packages checked for known vulnerabilities (npm or pnpm audit on JavaScript, uv audit on Python, cargo audit on Rust); a security review at the end of each feature (with feature-workflow); /codebase-harness:security-audit runs them on the whole project and offers a deep scan with the claude-security plugin. Gives Claude a security rule for Next.js, React (Vite) or a Node server.",
+      "description": "Before a push and in CI: zizmor and actionlint on the GitHub workflows, and the app's packages checked for known vulnerabilities (npm or pnpm audit on JavaScript, uv audit on Python, cargo audit on Rust, osv-scanner on Swift and Android); a security review at the end of each feature (with feature-workflow); /codebase-harness:security-audit runs them on the whole project and offers a deep scan with the claude-security plugin. Gives Claude a security rule for Next.js, React (Vite) or a Node server.",
       "group": "shared",
       "root": true,
       "tracked": true,
@@ -1204,6 +1277,171 @@
         { "repo": "wshobson/agents", "skill": "rust-async-patterns", "optional": true }
       ]
     },
+    "swift-format": {
+      "description": "Only for a project with a `.swift-format` file (`swift format dump-configuration > .swift-format` adds one): Apple's swift-format formats each .swift file Claude edits, and lints the changed files at the end of every turn.",
+      "group": "swift",
+      "category": "formatting",
+      "auto": true,
+      "detect": { "files": [".swift-format"] },
+      "scripts": {
+        "swift-format": { "command": "bash .claude/checks/swift-format.sh all", "description": "Swift format check of every file; `swift format -i -r <folder>` formats" },
+        "swift-format:changed": { "command": "bash .claude/checks/swift-format.sh changed", "description": "the same, only the changed files" },
+        "swift-format:file": { "command": "bash .claude/checks/swift-format.sh file", "description": "format one file (used by the edit hook)" }
+      },
+      "checks": [{ "name": "swift-format", "script": "swift-format", "turnScript": "swift-format:changed" }],
+      "fileChecks": [{ "name": "swift-format", "script": "swift-format:file", "extensions": ["swift"], "blocking": false }]
+    },
+    "swift-build": {
+      "description": "Builds the Swift code at the end of every turn that changed it: `swift build` for a package, `xcodebuild` on an iPhone simulator for an Xcode or XcodeGen project.",
+      "group": "swift",
+      "category": "linting",
+      "linter": true,
+      "scripts": { "swift-build": { "command": "bash .claude/checks/swift-check.sh build", "description": "Swift build" } },
+      "checks": [{ "name": "swift-build", "script": "swift-build" }]
+    },
+    "swift-test": {
+      "description": "The Swift tests (`swift test` or `xcodebuild test`) at the end of every turn that changed the code.",
+      "group": "swift",
+      "category": "testing",
+      "recommended": true,
+      "scripts": { "swift-test": { "command": "bash .claude/checks/swift-check.sh test", "description": "all Swift tests" } },
+      "checks": [{ "name": "swift-test", "script": "swift-test" }]
+    },
+    "swift-practices": {
+      "description": "Paul Hudson's SwiftUI, Swift concurrency and Swift Testing skills and, only when ticked (optional), SwiftData, with a rule that puts the project's own conventions first and keeps signing, secrets and the generated project safe.",
+      "group": "swift",
+      "category": "best-practices",
+      "recommended": true,
+      "audit": [".claude/skills/swiftui-pro", ".claude/skills/swift-concurrency-pro", ".claude/skills/swift-testing-pro", ".claude/skills/swiftdata-pro"],
+      "skills": [
+        { "repo": "twostraws/SwiftUI-Agent-Skill", "skill": "swiftui-pro" },
+        { "repo": "twostraws/Swift-Concurrency-Agent-Skill", "skill": "swift-concurrency-pro" },
+        { "repo": "twostraws/Swift-Testing-Agent-Skill", "skill": "swift-testing-pro" },
+        { "repo": "twostraws/SwiftData-Agent-Skill", "skill": "swiftdata-pro", "optional": true }
+      ]
+    },
+    "ktlint": {
+      "description": "ktlint (`brew install ktlint`) formats each .kt and .kts file Claude edits, and checks the changed ones at the end of every turn, with the project's .editorconfig.",
+      "group": "android",
+      "category": "formatting",
+      "recommended": true,
+      "scripts": {
+        "ktlint": {
+          "command": "bash .claude/checks/ktlint.sh all",
+          "description": "ktlint check of every Kotlin file; `ktlint -F` formats"
+        },
+        "ktlint:changed": {
+          "command": "bash .claude/checks/ktlint.sh changed",
+          "description": "the same, only the changed files"
+        },
+        "ktlint:file": {
+          "command": "bash .claude/checks/ktlint.sh file",
+          "description": "format one file (used by the edit hook)"
+        }
+      },
+      "checks": [
+        {
+          "name": "ktlint",
+          "script": "ktlint",
+          "turnScript": "ktlint:changed"
+        }
+      ],
+      "fileChecks": [
+        {
+          "name": "ktlint",
+          "script": "ktlint:file",
+          "extensions": [
+            "kt",
+            "kts"
+          ],
+          "blocking": false
+        }
+      ]
+    },
+    "android-build": {
+      "description": "Compiles the Kotlin code and its unit tests with `./gradlew` at the end of every turn that changed it.",
+      "group": "android",
+      "category": "linting",
+      "linter": true,
+      "scripts": {
+        "android-build": {
+          "command": "bash .claude/checks/android-check.sh build",
+          "description": "Kotlin compile"
+        }
+      },
+      "checks": [
+        {
+          "name": "android-build",
+          "script": "android-build"
+        }
+      ]
+    },
+    "android-lint": {
+      "description": "Android Lint (`./gradlew lintDebug`) at the end of every turn that changed the code.",
+      "group": "android",
+      "category": "code-health",
+      "scripts": {
+        "android-lint": {
+          "command": "bash .claude/checks/android-check.sh lint",
+          "description": "Android Lint"
+        }
+      },
+      "checks": [
+        {
+          "name": "android-lint",
+          "script": "android-lint"
+        }
+      ]
+    },
+    "android-test": {
+      "description": "The unit tests (`./gradlew testDebugUnitTest`) at the end of every turn that changed the code.",
+      "group": "android",
+      "category": "testing",
+      "recommended": true,
+      "scripts": {
+        "android-test": {
+          "command": "bash .claude/checks/android-check.sh test",
+          "description": "Android unit tests"
+        }
+      },
+      "checks": [
+        {
+          "name": "android-test",
+          "script": "android-test"
+        }
+      ]
+    },
+    "android-practices": {
+      "description": "Google's Android skills for testing, edge-to-edge screens and Compose performance and, only when ticked (optional), Navigation 3, with a rule that puts the project's own conventions first and keeps signing and secrets safe.",
+      "group": "android",
+      "category": "best-practices",
+      "recommended": true,
+      "audit": [
+        ".claude/skills/testing-setup",
+        ".claude/skills/edge-to-edge",
+        ".claude/skills/jetpack-compose-performance",
+        ".claude/skills/navigation-3"
+      ],
+      "skills": [
+        {
+          "repo": "android/skills",
+          "skill": "testing-setup"
+        },
+        {
+          "repo": "android/skills",
+          "skill": "edge-to-edge"
+        },
+        {
+          "repo": "android/skills",
+          "skill": "jetpack-compose-performance"
+        },
+        {
+          "repo": "android/skills",
+          "skill": "navigation-3",
+          "optional": true
+        }
+      ]
+    },
     "shell-practices": {
       "description": "For a project with shell scripts: wshobson's defensive Bash skill, and a rule on macOS's old Bash, the script's own shell and checking with ShellCheck.",
       "group": "shared",
@@ -1267,18 +1505,12 @@
       "recommended": true
     },
     "next-docs": {
-      "description": "AGENTS.md, which tells Claude to read the Next.js docs bundled in node_modules, and the Next.js DevTools MCP server (Next.js versions that ship them).",
+      "description": "AGENTS.md, which tells Claude to read the Next.js docs bundled in node_modules, and the next-debugger agent, the only one that starts the Next.js DevTools MCP server (Next.js versions that ship them).",
       "group": "nextjs",
       "category": "best-practices",
       "auto": true,
       "detect": {
         "files": ["node_modules/next/dist/docs"]
-      },
-      "mcpServers": {
-        "next-devtools": {
-          "command": "npx",
-          "args": ["-y", "next-devtools-mcp@0.4.0"]
-        }
       }
     },
     "page-speed": {

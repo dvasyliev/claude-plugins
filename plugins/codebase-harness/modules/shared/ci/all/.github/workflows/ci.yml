@@ -53,6 +53,52 @@ jobs:
       - if: hashFiles('pyproject.toml') != ''
         run: uv sync
 
+      # Android: the JDK for ./gradlew (the Android SDK is on the runner). The basic cache is the open-source one.
+      - if: hashFiles('gradlew') != ''
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: hashFiles('gradlew') != ''
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+      - if: hashFiles('.claude/checks/ktlint.sh') != ''
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/ktlint" https://github.com/ktlint/ktlint/releases/download/2.0.0/ktlint
+          echo "863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5  $RUNNER_TEMP/ktlint" | shasum -a 256 -c -
+          chmod +x "$RUNNER_TEMP/ktlint"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      # Swift: the job runs on macOS, with its Xcode. XcodeGen for a project.yml.
+      - if: runner.os == 'macOS' && hashFiles('project.yml') != ''
+        run: brew install xcodegen
+
+      # With the security module: the tools of the Rust, Swift and Android package audits, checked by SHA-256.
+      - if: hashFiles('.githooks/pre-push.d/audit-packages-swift', '.githooks/pre-push.d/audit-packages-android') != ''
+        run: |
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64) file=osv-scanner_linux_amd64 sum=57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f ;;
+            macOS-ARM64) file=osv-scanner_darwin_arm64 sum=93c32a5854767fe0d99a5065ee082d9d9f62a20499b3dae2d0d7d21e62d84fe5 ;;
+            *) echo "no osv-scanner for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
+          esac
+          curl -sSfL -o "$RUNNER_TEMP/osv-scanner" "https://github.com/google/osv-scanner/releases/download/v2.8.1/$file"
+          echo "$sum  $RUNNER_TEMP/osv-scanner" | shasum -a 256 -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - if: hashFiles('.githooks/pre-push.d/audit-packages-rust') != ''
+        run: |
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64) target=x86_64-unknown-linux-gnu sum=b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59 ;;
+            macOS-ARM64) target=aarch64-apple-darwin sum=84101204e5b8013c9a8d7251766aebdef3e7fa1a3ef040cde44d65b48b8c4056 ;;
+            *) echo "no cargo-audit for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
+          esac
+          name="cargo-audit-$target-v0.23.0"
+          curl -sSfL -o "$RUNNER_TEMP/$name.tgz" "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/$name.tgz"
+          echo "$sum  $RUNNER_TEMP/$name.tgz" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/$name.tgz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+
       - run: bash .claude/hooks/check-all.sh --force
 
       # With the security module: the workflow and package audits that run before a push, each

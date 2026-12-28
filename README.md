@@ -24,7 +24,7 @@
 
 | Plugin | What it does |
 |---|---|
-| [codebase-harness](plugins/codebase-harness/README.md) | Sets up hooks, rules and checks so Claude checks its own work and writes code that fits your project: React, Next.js, Python, Node, Rust or Electron. |
+| [codebase-harness](plugins/codebase-harness/README.md) | Sets up hooks, rules and checks so Claude checks its own work and writes code that fits your project: React, Next.js, Python, Node, Rust, Swift, Android or Electron. |
 | [session-audit](plugins/session-audit/README.md) | Reviews your Claude Code sessions and instructions: cost, mistakes, your manual work and contradicting rules, with one plan of what to change. |
 | [promo-video](plugins/promo-video/README.md) | Makes a promo video of any product: a HyperFrames composition with a soundtrack mixed by ffmpeg. |
 

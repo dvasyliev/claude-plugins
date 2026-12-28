@@ -117,6 +117,20 @@ test('audit-packages-python audits uv.lock, and fails with the audit', () => {
   assert.equal(runStep(PYTHON, { 'uv.lock': '' }, { FAIL: 'uv' }).status, 1);
 });
 
+test('the Swift and Android audits give osv-scanner the tracked lockfiles, and say when there is nothing to check', () => {
+  const nothing = { swift: /no Package\.resolved/, android: /no gradle\.lockfile/ };
+  for (const [name, folder, file] of [['swift', 'swift', 'App.xcodeproj/swiftpm/Package.resolved'], ['android', 'kotlin', 'app/gradle.lockfile']]) {
+    const step = readFileSync(join(MODULE, folder, `.githooks/pre-push.d/audit-packages-${name}`), 'utf8');
+    const dir = makeProject({ [file]: '{}', 'step.sh': step, 'bin/osv-scanner': '#!/bin/sh\necho "$@"\n' });
+    chmodSync(join(dir, 'bin/osv-scanner'), 0o755);
+    const run = () => spawnSync('sh', ['step.sh'], { cwd: dir, input: '', encoding: 'utf8', env: cleanEnv({ PATH: `${join(dir, 'bin')}:${process.env.PATH}` }) });
+    spawnSync('git', ['add', file], { cwd: dir, env: cleanEnv() });
+    assert.match(run().stdout, new RegExp(`--lockfile ${file.replaceAll('.', '\\.')}`));
+    spawnSync('git', ['rm', '-q', '--cached', file], { cwd: dir, env: cleanEnv() });
+    assert.match(run().stderr, nothing[name]);
+  }
+});
+
 test('SKIP_VERIFY skips every audit step', () => {
   const files = { '.github/workflows/ci.yml': 'on: push\n', 'package-lock.json': '{}', 'uv.lock': '' };
   for (const step of [WORKFLOWS, JS, PYTHON]) {

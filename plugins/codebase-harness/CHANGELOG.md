@@ -1,5 +1,36 @@
 # Changelog
 
+## 3.32.0 (2026-12-28)
+
+### Features
+
+- give Rust, Swift and Android structure rules and audits (c79b27e)
+- make the shared rules fit every stack (fee356b)
+
+## 3.31.0 (2026-12-28)
+
+### Features
+
+- run Swift and Android in CI and guard signing keys (7410fd8)
+
+## 3.30.0 (2026-12-28)
+
+### Features
+
+- add the Android stack (3e57b53)
+
+## 3.29.0 (2026-12-28)
+
+### Features
+
+- add the Swift stack (e69de24)
+
+## 3.28.0 (2026-12-27)
+
+### Features
+
+- start next-devtools only in a next-debugger agent (1f74cd9)
+
 ## 3.27.1 (2026-12-25)
 
 ### Fixes

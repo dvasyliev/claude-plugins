@@ -20,6 +20,23 @@ test('a second run with no answers changes nothing, libraries defaults included'
   assert.deepEqual(snapshot(dir), first);
 });
 
+test('next-docs gives the next-devtools tools to the next-debugger agent only, and an update takes its server back', () => {
+  const answers = { stacks: ['nextjs'], modules: ['core', 'eslint', 'next-docs'] };
+  const dir = makeProject({ 'package.json': NEXT_PKG, 'node_modules/next/dist/docs/index.md': '# docs\n' });
+  const old = join(mkdtempSync(join(tmpdir(), 'harness-old-')), 'plugin');
+  cpSync(join(dirname(fileURLToPath(import.meta.url)), '..'), old, { recursive: true });
+  const catalog = JSON.parse(readFileSync(join(old, 'modules.json'), 'utf8'));
+  catalog.modules['next-docs'].mcpServers = { 'next-devtools': { command: 'npx', args: ['-y', 'next-devtools-mcp@0.4.0'] } };
+  writeFileSync(join(old, 'modules.json'), JSON.stringify(catalog));
+  assert.equal(applyFrom(join(old, 'tasks', 'apply.mjs'), dir, answers).status, 0);
+  assert.ok(readFileSync(join(dir, '.mcp.json'), 'utf8').includes('next-devtools'));
+
+  const r = apply(dir, {});
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(join(dir, '.mcp.json')), false);
+  assert.match(readFileSync(join(dir, '.claude/agents/next-debugger.md'), 'utf8'), /^---\nname: next-debugger\n[\s\S]*mcpServers:\n {2}- next-devtools:/);
+});
+
 test('an old harness.json with framework becomes stacks', () => {
   const old = { framework: 'react', modules: ['core', 'oxlint'] };
   const dir = makeProject({ 'package.json': REACT_PKG, '.claude/harness.json': JSON.stringify(old) });

@@ -18,6 +18,7 @@ The plugin's `ui-check.sh` hook blocks `gh pr merge`, `git merge` into the defau
 
 - **Web:** the `playwright-cli` skill on the running dev server, as `browser-check.md` says when the project has it; save with `--filename`.
 - **Desktop:** the app's own screenshot or test-render mode first. Without one, start the app off screen or hidden with its own option, never in front of the user's windows, give the focus back if it takes it, run one copy at a time, and quit it when done. When it cannot stay off screen, ask the user before starting it. A screen capture (`screencapture` on macOS) does not work while the screen is locked; rendering inside the app does.
-- **iOS:** `xcrun simctl io booted screenshot <file>`; the theme with `xcrun simctl ui booted appearance dark`.
+- **iOS:** boot a simulator (`xcrun simctl boot <udid>`, without opening the Simulator window), build for it, `xcrun simctl install booted <App.app>`, `xcrun simctl launch booted <bundle id>` with the app's sample-data launch arguments; then `xcrun simctl io booted screenshot <file>`; the theme with `xcrun simctl ui booted appearance dark`.
+- **Android:** with an emulator or a device connected (`adb devices`; start an emulator with `-no-window`), `./gradlew installDebug`, `adb shell am start -n <package>/<activity>`; then `adb exec-out screencap -p > <file>`; the theme with `adb shell cmd uimode night yes`.
 
 When the app needs extra code to render itself and that code does not belong in the project (someone else's repository), keep it as a patch, `.claude/ui-check/render.patch` in the main checkout: apply it in a temporary copy of the repository, take the screenshots there, delete the copy, and never commit it. Update the patch when it no longer applies.

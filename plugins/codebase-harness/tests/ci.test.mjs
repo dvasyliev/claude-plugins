@@ -53,7 +53,7 @@ test('every action is pinned to a commit, checkout keeps no token, and no step g
   const text = readFileSync(ci, 'utf8');
   const uses = [...text.matchAll(/uses: (\S+)(.*)$/gm)];
   assert.ok(uses.length >= 3);
-  for (const [, ref, comment] of uses) assert.match(`${ref}${comment}`, /^[\w.-]+\/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/, ref);
+  for (const [, ref, comment] of uses) assert.match(`${ref}${comment}`, /^[\w.-]+(\/[\w.-]+)+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/, ref);
   assert.match(text, /uses: actions\/checkout@.*\n\s+with:\n\s+persist-credentials: false\n/);
   assert.doesNotMatch(text, /toJSON\(secrets\)/);
 });

@@ -8,12 +8,13 @@ import { applies } from "./stacks.mjs";
 const GIT_HOOK = /^\.githooks\/(pre-push|pre-commit|commit-msg|post-checkout|post-merge)(\.d\/|$)/;
 const RULE = /^\.claude\/rules\/(?:.+\/)?([^/]+\.md)$/;
 
-// Where a file of `stackId` goes: "" folder keeps `path`; a rule goes to its stack's rules folder; git-run hooks stay in the root.
+// Where a file of `stackId` goes: "" folder keeps `path`; a rule goes to its stack's rules folder; git-run hooks and agents
+// (Claude Code reads them from the root) stay in the root.
 export function placePath(path, folder, stackId) {
   if (!folder) return path;
   const rule = RULE.exec(path);
   if (rule) return `.claude/rules/harness/${stackId}/${rule[1]}`;
-  if (GIT_HOOK.test(path)) return path;
+  if (GIT_HOOK.test(path) || path.startsWith(".claude/agents/")) return path;
   return `${folder}/${path}`;
 }
 

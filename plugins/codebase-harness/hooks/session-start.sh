@@ -20,6 +20,10 @@ copy_to_worktree() {
   if [ -f "$main/.env.local" ] && [ ! -e "$tree/.env.local" ]; then
     cp -p "$main/.env.local" "$tmp/" && mv "$tmp/.env.local" "$tree/" && copied+=", .env.local"
   fi
+  # Android: sdk.dir, without which Gradle does not build.
+  if [ -f "$main/local.properties" ] && [ ! -e "$tree/local.properties" ]; then
+    cp -p "$main/local.properties" "$tmp/" && mv "$tmp/local.properties" "$tree/" && copied+=", local.properties"
+  fi
   for lock in package-lock.json pnpm-lock.yaml yarn.lock bun.lock; do
     [ -d "$main/node_modules" ] && [ ! -e "$tree/node_modules" ] && cmp -s "$main/$lock" "$tree/$lock" || continue
     # A copy-on-write clone (macOS, then Linux), which takes no disk space; a plain copy where the disk has none.
@@ -49,7 +53,7 @@ if [ -f pyproject.toml ] && [ ! -d .venv ]; then
   echo "- WARNING: Python dependencies are not installed (uv sync)."
   installed=false
 fi
-$installed && echo "- Dependencies: installed."
+$installed && { [ -f package.json ] || [ -f pyproject.toml ]; } && echo "- Dependencies: installed."
 
 # The hooks run their checks on the Node version the project asks for; say which, or warn when it is not installed.
 node_path=$(node --version 2>/dev/null)

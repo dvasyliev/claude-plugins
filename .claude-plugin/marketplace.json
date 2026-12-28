@@ -11,7 +11,7 @@
     {
       "name": "codebase-harness",
       "source": "./plugins/codebase-harness",
-      "description": "Claude Code plugin that sets up hooks, rules and checks so Claude writes code that fits your project, whatever its stack (React, Next.js, Python, Node, Rust, Electron)"
+      "description": "Claude Code plugin that sets up hooks, rules and checks so Claude writes code that fits your project, whatever its stack (React, Next.js, Python, Node, Rust, Swift, Android, Electron)"
     },
     {
       "name": "promo-video",
