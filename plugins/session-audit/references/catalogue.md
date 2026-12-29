@@ -6,7 +6,7 @@ Price a fix before proposing it. A change worth $5 a month is not worth a rule e
 
 ## A. Start context (paid on every step of every session)
 
-**A1. Big start context.** Signal: `A1`, first request of a session over 80k. Why: every step re-reads it from cache, and every compaction can free only what is above it. Fix: the parts below (A2–A6). A session whose first request in the window is far above the rest (150k+) is a resumed old session, not a big start: that is B3/C2.
+**A1. Big start context.** Signal: `A1`, first request of a session over 80k. Why: every step re-reads it from cache, and every compaction can free only what is above it. Fix: the parts below (A2–A6).
 
 **A2. Long work in Claude Desktop.** Signal: `A2`, entry `claude-desktop`. Why: Desktop loads its own tools, connectors and system prompt (seen: 126k start against 70k in VS Code), so it compacts several times as often (seen: 44 compactions in one session). Fix: long sessions run in VS Code or the terminal, with Remote Control (`/rc`) for the phone; a line in the project's CLAUDE.md. Skip when: the session is short.
 
@@ -58,7 +58,7 @@ Price a fix before proposing it. A change worth $5 a month is not worth a rule e
 
 **D4. Many agents of one type in one session.** Signal: `D4`. Why: each reloads the same rules (seen: one item per agent $0.26, five per agent $0.11). Fix: give one agent 2–5 items of the same kind; batch reviews of adjacent tasks. Skip when: the items are big (a whole video, a whole lab) or the saving is a few dollars a month.
 
-**D5. Outlier agent runs.** Signal: `D5`, 3× the median steps of their type, or compacting inside. Read the agent's description: repeated work (re-trying a page, re-reading the same rules) means a missing script or rule; a job too big for one agent means split it. Fix: a script for the repeated part; a turn limit; split the job.
+**D5. Outlier agent runs.** Signal: `D5`, over 3× the median steps of their type and over 50 steps, or compacting inside. Read the agent's description: repeated work (re-trying a page, re-reading the same rules) means a missing script or rule; a job too big for one agent means split it. Fix: a script for the repeated part; a turn limit; split the job.
 
 **D6. A job that should be split into subagents, or merged back.** Read: a main session with C1 + B1 that spent long stretches on one separable sub-job (a code plan, a batch of uploads) should hand it to subagents; a session with many D3/D4 agents doing what one agent or the main session could do should merge them.
 
@@ -70,7 +70,7 @@ Price a fix before proposing it. A change worth $5 a month is not worth a rule e
 
 ## E. Instructions that should be scripts
 
-**E1. Scripts written anew each time.** Signal: `E1`, inline `python -`/`node -e`/heredoc scripts per session; `--scripts <id>` prints their first lines. Look for the same purpose across sessions (reading the same JSON, the same API call, the same page script). Fix: one script in the skill's `scripts/` (or a `make` target), and the skill step names it.
+**E1. Scripts written anew each time.** Signal: `E1`, inline `python -`/`node -e`/heredoc scripts per session; `--scripts <id>` prints their first lines. Look for the same purpose across sessions (reading the same JSON, the same API call, the same page script). Fix: one script in the skill's `scripts/` (or a `make` target), and the skill step names it. Skip when: the calls paste one ready script of the project into the browser (the same first lines in `--scripts`): that is one script, not new code.
 
 **E2. The same commands over and over.** Signal: `E2`, command shapes used 15+ times in 2+ sessions. A sequence always run together (sync, then check, then upload) belongs in one command.
 
@@ -102,11 +102,11 @@ Source: `measure.mjs --issues`, read by batch subagents (see the `issues` skill)
 
 **I2. Repeated instruction.** The same thing said 2+ times, in one session or several ("don't ...", "always ..."), even without "fix it". Always Critical. Fix: the rule goes where the agent reads it at that step (the skill or agent file, not a long CLAUDE.md), and a check when possible.
 
-**I3. Broken existing rule.** The agent did what a rule in CLAUDE.md, `.claude/rules/`, a skill or an agent file forbids, or skipped what it requires. Always Critical. Two causes, find which: the rule is not where the agent reads it at that step (move it), or it is too long or buried (shorten it, or make a check or hook).
+**I3. Broken existing rule.** The agent did what a rule in CLAUDE.md, `.claude/rules/`, a skill or an agent file forbids, or skipped what it requires. Critical only when it also did real harm or cost (see the `issues` skill), else Important. Two causes, find which: the rule is not where the agent reads it at that step (move it), or it is too long or buried (shorten it, or make a check or hook).
 
 **I4. The agent repeats its own mistake.** The same failing command, the same rejected approach or the same tool error 2+ times in a session (`error N×:` lines, repeated rejections), with no author message about it. Fix: a fixed script or one sentence at that step.
 
-**I5. User rejection.** A tool call the user rejected (`REJECTED` lines), with their reason when given. The reason is a correction: read it as I1/I2. A rejection with no reason: read the author's next message. A call refused by a rule or hook is not a user rejection: say so, and ask whether the rule or the agent is wrong (F2).
+**I5. User rejection.** A tool call the user rejected (`REJECTED` lines), with their reason when given. The reason is a correction: read it as I1/I2. A rejection with no reason: read the author's next message; in a session another agent started, it may be that agent's interrupt, not the author's. A call refused by a rule or hook is not a user rejection: say so, and ask whether the rule or the agent is wrong (F2).
 
 **I6. Damage.** The mistake broke, deleted or published something, or wasted a paid step. Always Critical, even when said once. Fix: a check or hook before the action, or a confirmation step.
 
@@ -114,7 +114,7 @@ Format, language, style and wording corrections are Minor.
 
 ## J. Manual work (the `babysit` group: what the author did by hand)
 
-Source: `measure.mjs --issues`, read as [reading.md](reading.md) says. Every item names a session id and the quoted message. Skip when: the message carried something only the author knew.
+Source: `measure.mjs --issues`, read as [reading.md](reading.md) says. Every item names a session id and the quoted message. Skip when: the message carried something only the author knew, or was the author's own decision: what runs next, or a prompt for another session.
 
 **J1. Nudge.** "continue", "what's up?", "is it done?" where the agent could have gone on or reported by itself. Fix: the step that stops names what comes next; a background run reports on completion; an allow rule when the call that waited is read-only.
 

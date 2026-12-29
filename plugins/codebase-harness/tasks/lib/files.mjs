@@ -45,10 +45,18 @@ export function moduleFiles(root, catalog, modules, stacksOf, place = { folder: 
 // The harness version of a file the skill merges by hand; the skill deletes the folder once merged.
 const mergePath = (path) => join(".claude/harness-merge", path);
 
+// Where a file is now: Claude Code reads agents from the subfolders of .claude/agents/ too, so the project may have moved one there.
+const placeOf = (path) => {
+  const dir = dirname(path);
+  if (dir !== ".claude/agents" || existsSync(path) || !existsSync(dir)) return path;
+  const moved = readdirSync(dir, { recursive: true }).find((f) => basename(f) === basename(path));
+  return moved ? join(dir, moved) : path;
+};
+
 // Paths no module needs any more are removed, except a file the project has edited. Returns the edited ones that stay.
 export function removeStale(previousPaths, paths, base, notes) {
   const stays = [];
-  const edited = (path) => path in base && existsSync(path) && readFileSync(path, "utf8") !== base[path];
+  const edited = (path, at) => path in base && existsSync(at) && readFileSync(at, "utf8") !== base[path];
   // A folder a removed file leaves empty goes too.
   const prune = (dir) => {
     for (; dir !== "." && existsSync(dir) && !readdirSync(dir).length; dir = dirname(dir)) rmSync(dir, { recursive: true });
@@ -62,12 +70,13 @@ export function removeStale(previousPaths, paths, base, notes) {
       notes.push(`${path}: no module needs it here any more; setup asks whether to delete it`);
       continue;
     }
-    if (edited(path)) {
-      notes.push(`${path}: no module needs it any more, but the project edited it, so it stays`);
+    const at = placeOf(path);
+    if (edited(path, at)) {
+      notes.push(`${at}: no module needs it any more, but the project edited it, so it stays`);
       stays.push(path);
-    } else rmSync(path, { recursive: true, force: true });
+    } else rmSync(at, { recursive: true, force: true });
     delete base[path];
-    prune(dirname(path));
+    prune(dirname(at));
     const skill = path.startsWith(".claude/skills/") && path.slice(".claude/skills/".length);
     if (skill && lock?.skills && skill in lock.skills) {
       delete lock.skills[skill];
@@ -119,7 +128,8 @@ export function writeFiles(files, base, previousPaths, render, notes, transform 
       base[path] = next;
       continue;
     }
-    const current = existsSync(path) ? readFileSync(path, "utf8") : next;
+    const at = placeOf(path);
+    const current = existsSync(at) ? readFileSync(at, "utf8") : next;
     if (current !== next && path in base) {
       if (current !== base[path]) {
         const json = path.endsWith(".json") && parseAll([base[path], current, next]);
@@ -136,9 +146,9 @@ export function writeFiles(files, base, previousPaths, render, notes, transform 
           // An ignore file is a list of lines: lines both sides added at one spot all stay.
           const union = basename(path).endsWith("ignore") ? "--union " : "";
           try {
-            execSync(`git merge-file ${union}-L project -L last-install -L harness "${path}" "${join(tmp, "base")}" "${join(tmp, "next")}"`, { stdio: "ignore" });
+            execSync(`git merge-file ${union}-L project -L last-install -L harness "${at}" "${join(tmp, "base")}" "${join(tmp, "next")}"`, { stdio: "ignore" });
           } catch {
-            notes.push(`${path}: merge conflicts; resolve the <<<<<<< markers`);
+            notes.push(`${at}: merge conflicts; resolve the <<<<<<< markers`);
           }
         }
         base[path] = next;
@@ -151,7 +161,7 @@ export function writeFiles(files, base, previousPaths, render, notes, transform 
       base[path] = next;
       continue;
     }
-    write(path, next);
+    write(at, next);
     base[path] = next;
   }
   rmSync(tmp, { recursive: true });

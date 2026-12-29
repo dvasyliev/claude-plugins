@@ -114,7 +114,7 @@ const FILE_KIND = (kind, detail) => (detail ? `${kind}: ${detail}` : kind);
 
 /** The three tables and the agent type × kind table, as text lines. */
 export function sourcesLines(sessions, { since, until, top = 15 }) {
-  const maps = { kind: new Map(), main: new Map(), agents: new Map(), type: new Map() };
+  const maps = { kind: new Map(), main: new Map(), agents: new Map(), type: new Map(), rules: new Map() };
   const bump = (map, key, tok, steps, cost) => {
     const a = map.get(key) ?? map.set(key, { tok: 0, cost: 0, n: 0, steps: 0 }).get(key);
     a.tok += tok; a.n++; a.steps += steps; a.cost += cost;
@@ -128,6 +128,7 @@ export function sourcesLines(sessions, { since, until, top = 15 }) {
         bump(maps.kind, kind, tok, steps, cost);
         bump(maps[scope], FILE_KIND(kind, detail), tok, steps, cost);
         bump(maps.type, `${agentType ?? "main"} | ${kind}`, tok, steps, cost);
+        if (kind === "attachment: nested_memory") bump(maps.rules, detail, tok, steps, cost);
       });
     }
   }
@@ -142,5 +143,6 @@ export function sourcesLines(sessions, { since, until, top = 15 }) {
     "", `Main sessions, top ${top}:`, head("source"), ...rows(maps.main, top),
     "", `Subagents, top ${top}:`, head("source"), ...rows(maps.agents, top),
     "", `By agent type × kind, top ${top}:`, head("type | kind"), ...rows(maps.type, top),
+    "", "Rules and CLAUDE.md files read during sessions, all of them:", head("file"), ...rows(maps.rules, Infinity),
   ];
 }

@@ -75,7 +75,11 @@ node scripts/measure.mjs --days 14
 node scripts/measure.mjs --sessions this
 node scripts/measure.mjs --prompts <session id>
 node scripts/measure.mjs --steps <session id> --around "<words of an author message>"   # what the agent did before and after it
+node scripts/measure.mjs --steps <session id>#<n> --days 7   # the prompt and every call of a "run" row of the coverage table
+node scripts/measure.mjs --help                              # every option; an unknown one is refused
 node scripts/measure.mjs --sources --days 7   # $ per source of context: tool results, attachments, hooks, skill texts
 node scripts/measure.mjs --issues --days 7   # writes a file, prints the total, who reads it and the batches
+node scripts/measure.mjs --coverage coverage.md --days 7   # one row per flagged thing; coverage.mjs checks that the report judged them all
+node scripts/measure.mjs --fails <reviewer type> --days 7   # the reports in which this reviewer failed something
 node scripts/measure.mjs --agents --since 2026-12-01 --compare 2026-11-24..2026-11-30
 ```

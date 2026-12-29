@@ -30,7 +30,7 @@ claude -p "/doctor prompt-audit" --no-session-persistence --permission-mode dont
 
 ## 3. Readers
 
-One Sonnet subagent per reader batch of the script, all in parallel. Each reads its batch and the always-loaded files, and returns only these, at most 15, worst first:
+One Sonnet subagent per reader batch of the script, all in parallel. Each reads its batch and the always-loaded files, and returns every one of these it finds, worst first:
 
 - **Contradiction**: two rules that cannot both be followed. Two quotes, each with `file:line`.
 - **Duplicate**: the same rule written in several places. Each place with `file:line` and quote.

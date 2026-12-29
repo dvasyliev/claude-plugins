@@ -25,6 +25,8 @@
 <p>
   <a href="https://youtu.be/kzCszA_YlKs"><b>▶️ Watch the video</b></a>
   &nbsp;&nbsp;&nbsp;
+  <a href="#how-it-works"><b>How it works</b></a>
+  &nbsp;&nbsp;&nbsp;
   <a href="#use-cases"><b>Use cases</b></a>
   &nbsp;&nbsp;&nbsp;
   <a href="#install"><b>Install</b></a>
@@ -34,7 +36,9 @@
   <a href="#contributing"><b>Contributing</b></a>
 </p>
 
-A Claude Code plugin that makes Claude check its own work. After every change it formats and checks the code, and if something is broken, Claude fixes it before it says "done". It works with React, Next.js (at the root or in a folder), Node, Electron, Python, Rust, Swift (iOS) and Android (Kotlin), and puts the rules, tool configs and git hooks into your project's own files. The Claude Code hooks come with the plugin, so whoever works on the project with Claude needs it installed (`--scope project` installs it for the whole team).
+A Claude Code plugin that makes Claude check its own work. After every edit it formats and checks the file, and before Claude says "done" it runs the project's checks and sends Claude back to fix what fails.
+
+It works with React, Next.js (at the root or in a folder), Node, Electron, Python, Rust, Swift (iOS apps and packages) and Android (Kotlin), and with projects that mix them.
 
 > [!NOTE]
 > Used **frontend-harness**? It is now codebase-harness: [how to move](docs/migration.md).
@@ -43,11 +47,30 @@ A Claude Code plugin that makes Claude check its own work. After every change it
 
 | Without it | With it |
 |---|---|
-| ❌ Claude says "done", but the code has errors, bad formatting or failing tests. | ✅ Each edit is checked at once, and all checks run before "done". Claude fixes what fails. |
-| ❌ You repeat the same rules in every chat. | ✅ The rules are written down once, and Claude follows them. |
+| ❌ Claude says "done", but the code has errors, bad formatting or failing tests. | ✅ Each edit is checked at once, and the project's checks run before "done". Claude fixes what fails. |
+| ❌ You repeat the same rules in every chat. | ✅ The rules are written down once, for your stack, and Claude follows them. |
+| ❌ Claude starts coding before it knows what you want. | ✅ A feature goes step by step: spec, plan, tests first, a check in the browser or app. |
+| ❌ Claude changes a screen and never looks at it. | ✅ UI changes reach the main branch only with fresh screenshots. |
 | ❌ Claude adds a new library for a job the project already has one for. | ✅ One library for each job, and Claude uses it. |
-| ❌ A force push, a bad commit message or a leaked password slips through. | ✅ Risky commands are blocked, and every commit is checked. |
+| ❌ A force push, a bad commit message or a leaked password slips through. | ✅ Risky commands are blocked, Claude cannot open your secret files, and every commit is checked. |
 | ❌ Setting all this up by hand takes days. | ✅ One command sets it up, another updates it. |
+
+What you get depends on the [modules](docs/modules.md) you pick.
+
+## How it works
+
+The harness has two parts:
+
+- **In your project:** rules for Claude, tool configs, checks and git hooks, as plain files you can read and edit. Updates keep your edits.
+- **In the plugin:** the Claude Code hooks, which run by themselves while Claude works. Everyone who works on the project with Claude needs the plugin installed.
+
+| When | What the hooks do |
+|---|---|
+| A session starts | Tell Claude the project's state: packages, dev server, uncommitted files. Copy env files and packages into a new worktree. |
+| Before a command or a file is opened | Block force pushes, skipped git hooks, commands that throw away uncommitted work, and access to `.env` files and signing keys. |
+| After an edit | Format and lint the file. |
+| Claude is about to finish | Run the checks on the changed code. If one fails, Claude goes back to fix it. |
+| Before a merge or a push to the main branch | Ask for new screenshots when the UI changed (with the `ui-check` module). |
 
 ## Use cases
 
@@ -69,16 +92,22 @@ In your fork of a Rust, Swift or Android project, run `/codebase-harness:setup` 
 
 ## Install
 
-You need [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), [Node.js](https://nodejs.org) and git. In the project's folder:
+You need [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), [Node.js](https://nodejs.org), git and [jq](https://jqlang.org/download/). Without `jq` the hooks do nothing and give no warning; check with `jq --version`. Some stacks [need more](docs/modules.md#stacks).
+
+In the project's folder:
 
 ```bash
 claude plugin marketplace add dvasyliev/claude-plugins
 claude plugin install codebase-harness@dvasyliev --scope local
 ```
 
-Then run `/codebase-harness:setup` in Claude Code. It asks which stacks and [modules](docs/modules.md) you want, and whether other authors' skills go into the project or once on this computer (a skill whose security audit on skills.sh fails is not installed). A practice skill comes only when the project needs it (`nodejs-backend-patterns` with a server framework, `python-resilience` with an HTTP client and no retry library), three Python skills and one for async Rust are optional and offered unticked, and the SQLite rules come only to a stack whose code uses SQLite. Then it adds the files, runs the checks and commits.
+Then run `/codebase-harness:setup` in Claude Code. It finds your stacks, asks which [modules](docs/modules.md) you want, adds the files, runs the checks and commits.
 
-`--scope local` turns it on only for you in this project, `--scope project` for everyone on the project, `--scope user` in all your projects.
+| Scope | Who gets the plugin |
+|---|---|
+| `--scope local` | Only you, in this project |
+| `--scope project` | Everyone on the project |
+| `--scope user` | You, in all your projects |
 
 <details>
 <summary>Several projects with one install</summary>
@@ -100,13 +129,15 @@ Install it once with `--scope user`, turn it off for all projects in `~/.claude/
 | Command | What it does |
 |---|---|
 | `/codebase-harness:setup` | Sets up the harness. Run it again to add or remove modules, or just ask: "add end-to-end tests". |
-| `/codebase-harness:update` | Updates the plugin and the harness files, keeping your own edits. Then it offers to remove installed skills that no session on this computer invoked in 14 days (a script counts them from Claude Code's transcripts; nothing is removed without your tick, and a removed skill is not installed again). Then run `/reload-plugins`. |
-| `/codebase-harness:libraries` | Picks one library for each job: forms, data, dates and so on. |
+| `/codebase-harness:update` | Updates the plugin and the harness files, keeping your own edits, and offers to remove skills you have not used in 14 days. Then run `/reload-plugins`. |
+| `/codebase-harness:feature` | Builds a feature step by step. Claude uses it on its own when you ask for one; say "quick" or "deep" for a shorter or longer spec. |
 | `/codebase-harness:audit` | Checks older code against the rules and fixes what you pick. |
-| `/codebase-harness:security-audit` | Runs the security checks on the whole project (the project's installed skills included), fixes what you pick, and offers a deep AI scan of the code. |
+| `/codebase-harness:security-audit` | Runs the security checks on the whole project, its installed skills included, fixes what you pick, and offers a deep AI scan. |
+| `/codebase-harness:libraries` | Picks one library for each job: forms, data, dates and so on. |
 | `/codebase-harness:open-source` | Gets a project ready to go public. |
+| `/codebase-harness:self-improve` | Finds where the harness let Claude down in this chat and fixes what you approve. |
 
-To turn off one check, ask Claude: "turn off the dupes check". To remove the plugin: `claude plugin uninstall codebase-harness@dvasyliev --scope local`. The harness already in the project stays.
+To turn off one check, ask Claude: "turn off the dupes check". To remove the plugin: `claude plugin uninstall codebase-harness@dvasyliev --scope local` (use the scope you installed it with). The harness files stay in the project, but the Claude Code hooks stop.
 
 <!-- COURSES:START -->
 ## My Educational Courses

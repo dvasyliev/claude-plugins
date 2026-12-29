@@ -2,6 +2,15 @@
 
 Four checks over every commit on every branch, a report, and the fixes. Run the checks from the project root. Write temporary files outside the project (`mktemp`), never into it.
 
+## Before the checks
+
+The checks see only the commits this clone has. With an `origin` remote:
+
+1. `git fetch origin --prune --tags`, so branches that are only on GitHub are scanned too.
+2. `git rev-parse --is-shallow-repository`: on `true`, run `git fetch --unshallow`.
+
+If a fetch fails, say in the report that the remote branches (or the older commits) were not scanned, and never call the history clean.
+
 ## 1. Keys and tokens
 
 `gitleaks` scans every commit (`git log -p --all`) with its own rules. First a file for the report:
@@ -59,9 +68,9 @@ git rev-list --objects --all \
 From that list (`awk '...' "$objects"`, `grep -E '...' "$objects"`):
 
 - Over 1 MB: `awk '$3 > 1048576'`.
-- Unwanted by name: `.env` files (not `.env.example`, `.env.sample`), database dumps and files (`.sql`, `.dump`, `.sqlite`, `.db`, `.bak`), archives (`.zip`, `.tar`, `.tgz`, `.gz`, `.7z`, `.rar`), keys and certificates (`.pem`, `.key`, `.p12`, `.pfx`, `id_rsa`): `grep -E '(^|/)\.env(\.[^/]*)?$|\.(sql|dump|sqlite3?|db|bak|zip|tar|tgz|gz|7z|rar|pem|key|p12|pfx)$|(^|/)id_(rsa|ed25519|ecdsa)$'`, then drop the example ones.
+- Unwanted by name: `.env` files (not `.env.example`, `.env.sample`), database dumps and files (`.sql`, `.dump`, `.sqlite`, `.db`, `.bak`), archives (`.zip`, `.tar`, `.tgz`, `.gz`, `.7z`, `.rar`), keys and certificates (`.pem`, `.key`, `.p12`, `.pfx`, `id_rsa`): `grep -E '(^|/)\.env(\.[^/]*)?$|\.(sql|dump|sqlite3?|db|bak|zip|tar|tgz|gz|7z|rar|pem|key|p12|pfx)$|(^|/)id_(rsa|ed25519|ecdsa)$'`, then drop the example ones. With the harness, the guard blocks this command, as it names secret files: give it to the user to run (the skill's hard rules).
 
-The commits of a path: `git log --all --format='%h %ad' --date=short -- <path>`. A `.env` or key file is read for secrets too (`git show <commit>:<path>`, without printing the values in the chat): every secret in it counts as leaked.
+The commits of a path: `git log --all --format='%h %ad' --date=short -- <path>`. A `.env` or key file is read for secrets too (`git show <commit>:<path>`, without printing the values in the chat): every secret in it counts as leaked. With the harness the guard blocks both commands for such a file: do not read it, count everything in it as leaked, and give the user the `git log` command when the commits matter.
 
 ## Report
 
@@ -84,10 +93,9 @@ How bad, from worst: **leaked** (a key, token, password or private key: revoke a
 Each fix only after the user's explicit yes to it. First, every time:
 
 1. **Revoke leaked keys.** Say it before anything else. A key that was pushed anywhere, even to a private repository, stays leaked after any rewrite: forks, clones, caches and CI logs keep it.
-2. **Fetch every branch.** With an `origin` remote, a branch that is only on the remote is in neither the backup nor the clone the rewrite runs in (`git clone --no-local .` copies local branches only). Fetch, then make a local branch for each remote one that has none:
+2. **Fetch every branch.** With an `origin` remote, a branch that is only on the remote is in neither the backup nor the clone the rewrite runs in (`git clone --no-local .` copies local branches only). Make a local branch for each remote one that has none:
 
    ```bash
-   git fetch origin --prune --tags
    git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin | grep -vx HEAD | while read -r b; do
      git show-ref -q --verify "refs/heads/$b" || git branch "$b" "origin/$b"
    done
@@ -116,7 +124,7 @@ The old commits stay in this folder until git drops them. Drop them only after t
 
 `git filter-repo` rewrites every commit and keeps the history. Install it with `brew install git-filter-repo`; without it, write `uvx git-filter-repo@2.47.0` wherever the commands below say `git filter-repo`. It refuses to run outside a fresh clone; run it in a fresh clone of the project (`git clone --no-local . ../<name>-rewrite`), check the result there, then push from that clone. In a fresh clone it turns the remote branches into local ones, so it rewrites every branch. Combine what the user chose in one run:
 
-- Remove files from every commit: `git filter-repo --path <path> --path-glob '*.sql' --invert-paths`.
+- Remove files from every commit: `git filter-repo --path <path> --path-glob '*.sql' --invert-paths`. With the harness, the user runs it when a path is a secret env or signing file.
 - Replace strings: a file with one rule per line (`<secret>==>REMOVED`, `regex:[a-z]+@corp[.]example==>user@example.com`), then `git filter-repo --replace-text <file>`. Keep the file outside the project and delete it after: it holds the secrets.
 - Map emails: a mailmap file (`Jane Doe <123+jane@users.noreply.github.com> <jane@personal.example>`), then `git filter-repo --mailmap <file>`.
 

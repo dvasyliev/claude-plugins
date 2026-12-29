@@ -17,6 +17,7 @@ import { startLocal } from "./lib/local.mjs";
 import { installPackages, installPython, runInstalls } from "./lib/install.mjs";
 import { merge, unmerge } from "./lib/json-merge.mjs";
 import { attempt, fail, readJson, write, writeJson } from "./lib/io.mjs";
+import { takeOwnServers } from "./lib/mcp.mjs";
 import { fillLibraryAnswers, librariesRule } from "./lib/libraries.mjs";
 import { addDevPort, addPlaceFiles, choosePlace, folderIgnore, placeChecks, placeTransform, skipFolder, unionModules } from "./lib/places.mjs";
 import { pluginPlan } from "./lib/plugins.mjs";
@@ -258,6 +259,9 @@ const merged = local ? { ".claude/settings.local.json": settings } : {
   ".mcp.json": { mcpServers: Object.assign({}, ...entries.map(([, m]) => m.mcpServers ?? {})) },
   ...(editor && { ".vscode/settings.json": editorSettings(editor.editor, answers.editor) }),
 };
+// A server the project runs its own way (its command or args are not what the harness wrote) is the project's from now on:
+// merged by key, it would get the harness args next to its own.
+const ownServers = local ? [] : takeOwnServers(merged[".mcp.json"].mcpServers, previous, notes);
 // A file the previous run merged into and this one does not (an add-on stack's workspace that went, the editor module) is
 // only taken back, and goes when nothing is left in it. A file that is not plain JSON (comments) is left as it is.
 for (const path of new Set([...Object.keys(merged), ...Object.keys(previous.merged)])) {
@@ -291,10 +295,10 @@ if (port && !scriptPort) {
 if (folderPort.port && !folderPort.devPort) addDevPort(folder, folderPort.port, notes);
 
 // .mcp.json: a server an install added goes with its module too; with no servers left, the file goes.
-const mcpNames = local ? [] : [...collectAll("mcp"), ...Object.keys(merged[".mcp.json"].mcpServers)];
+const mcpNames = local ? [] : [...collectAll("mcp"), ...Object.keys(merged[".mcp.json"].mcpServers)].filter((name) => !ownServers.includes(name));
 if (!local) {
   const mcp = { mcpServers: {}, ...readJson(".mcp.json", {}) };
-  for (const name of previous.mcp) if (!mcpNames.includes(name)) delete mcp.mcpServers[name];
+  for (const name of previous.mcp) if (!mcpNames.includes(name) && !ownServers.includes(name)) delete mcp.mcpServers[name];
   if (Object.keys(mcp.mcpServers).length) writeJson(".mcp.json", mcp);
   else rmSync(".mcp.json", { force: true });
 }

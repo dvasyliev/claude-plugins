@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.2.0 (2026-12-29)
+
+### Features
+
+- give every flagged thing a verdict and check the report for gaps (b9d38c9)
+
+### Fixes
+
+- keep agent messages out of the author's and nested agents to real agent folders (8afbb20)
+- raise a finding to critical only for real harm and check what was fixed since (cf8af12)
+- correct what the audit scripts miss, miscount and hide (52eabdc)
+
 ## 4.1.0 (2026-12-23)
 
 ### Features

@@ -40,7 +40,7 @@ Use `superpowers:writing-plans`. List each scenario's user steps with the expect
 
 Show the plan and wait for the user's approval when `superpowers:brainstorming` produced a written spec, or when the plan does something hard to undo: a database schema change or migration, a change to a public API, deleting data, or removing something users have. Otherwise, and after an approved deep spec, start at once.
 
-Before the first task, decide where to work (`main` or a worktree) as the `feature-workflow` rule says; when it calls for offering a worktree, ask in the same `AskUserQuestion` call as the plan approval, if there is one. Then carry out the plan as `.claude/rules/harness/plan-execution.md` says.
+Before the first task, decide where to work (`main` or a worktree) as the `feature-workflow` rule says; when it calls for offering a worktree, ask in the same `AskUserQuestion` call as the plan approval, if there is one. Then carry out the plan as `.claude/rules/harness/plan-execution.md` says, following "Skills" and "Unit tests first" below from its first task; when its tasks are done, go on from "Browser check".
 
 With `playwright`: make the end-to-end tests the plan's last task, so the final review that both ways of carrying it out end with covers them; that review is the feature's review. The browser check stays with you, not the subagents.
 
@@ -66,7 +66,7 @@ Drive the feature as the project's browser or app rule says (`browser-check.md`,
 
 With `playwright`: write them for the feature's happy paths only, one per main scenario.
 
-Run them as `tests-e2e.md` says: the feature's own specs while working, the whole suite once before the last commit. After every run, read its log for errors; a run that passes but logs an error the feature caused is not done.
+Run them as `tests-e2e.md` says: the feature's own specs while working, then the whole suite once before the last commit (with `e2eOn: "ci"` in `.claude/harness.json`, only the feature's own specs: CI runs the whole suite). After every run, read its log for errors; a run that passes but logs an error the feature caused is not done.
 
 ## UI check (with `ui-check`)
 

@@ -75,6 +75,11 @@ export function authorText(d) {
 
 export const isAuthorPrompt = (d) => authorText(d).length > 0;
 
+// A prompt an agent or a script wrote: a task given through the SDK (no human origin), or a message from another
+// session pasted into the terminal (a stray character before it gets it past the wrapper check). Older versions record
+// neither field, so their messages stay the author's.
+const byAgent = (d, text) => (d.turnOrigin === "sdk" && !d.origin) || /^[^<]{0,3}<hc[ >]/.test(text);
+
 // The first three words of what a Bash command really runs, past "rtk", "cd x &&" and env assignments
 // (quoted values with spaces stay one word).
 export function bashHead(command = "") {
@@ -169,7 +174,7 @@ export function parseFile(file) {
       const typed = authorText(d);
       if (typed) {
         prompt = typed;
-        out.prompts.push({ ts: d.timestamp, text: prompt, said: said.slice(-SAID_CHARS) });
+        out.prompts.push({ ts: d.timestamp, text: prompt, said: said.slice(-SAID_CHARS), byAgent: byAgent(d, typed) });
         said = "";
       }
       for (const c of Array.isArray(d.message?.content) ? d.message.content : []) {

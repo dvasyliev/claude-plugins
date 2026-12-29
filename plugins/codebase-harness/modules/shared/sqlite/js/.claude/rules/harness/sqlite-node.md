@@ -38,7 +38,12 @@ The project keeps its data in SQLite through one driver: `node:sqlite` or `bette
 
 - The schema lives in numbered `.sql` files (`001-create-users.sql`, `002-add-orders.sql`), applied in order at start, before the app serves anything. `PRAGMA user_version` holds the number of the last one applied.
 - Each migration and its `PRAGMA user_version = N` run in one transaction, so a failed one leaves the database as it was. A migration that is applied is never edited; a fix is a new one.
-- A change `ALTER TABLE` cannot make (a column's type or constraint) is the table rebuild from sqlite.org's "Making Other Kinds Of Table Schema Changes": `foreign_keys = OFF` outside the transaction, a new table, copy, drop, rename, then `PRAGMA foreign_key_check` empty before the commit, and `foreign_keys = ON` again.
+- The code that runs the migrations, never a `.sql` file, controls the foreign keys and the transaction. SQLite ignores `PRAGMA foreign_keys` inside a transaction, and with the keys on, dropping a table deletes its `ON DELETE CASCADE` child rows. For each migration, in this order:
+  1. `PRAGMA foreign_keys = OFF`, then `BEGIN IMMEDIATE`.
+  2. The `.sql` file, then `PRAGMA user_version = N`.
+  3. `PRAGMA foreign_key_check`: any row is an error.
+  4. `COMMIT`, or `ROLLBACK` on any error; then `PRAGMA foreign_keys = ON` either way.
+- A change `ALTER TABLE` cannot make (a column's type or constraint) is the table rebuild from sqlite.org's "Making Other Kinds Of Table Schema Changes": a new table, copy, drop, rename. The `.sql` file holds only these; the foreign keys are off as above.
 - New tables are `STRICT`. A key is `INTEGER PRIMARY KEY`, without `AUTOINCREMENT` unless an id must never be reused. Each foreign key column has an index.
 - Dates use one format across the project: ISO 8601 UTC text or Unix seconds as an integer.
 

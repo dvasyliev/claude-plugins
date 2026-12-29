@@ -1,6 +1,6 @@
 {
   "name": "session-audit",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "description": "Audits your Claude Code sessions and instructions (cost, issues, babysit, doctor, all): where tokens, money and time go, which mistakes you or reviewers had to catch, what you do by hand, what is broken in the instructions, and what to change.",
   "author": { "name": "Dmytro Vasyliev" },
   "license": "MIT",

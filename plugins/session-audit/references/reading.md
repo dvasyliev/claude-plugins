@@ -23,10 +23,15 @@ Who reads is the script's `Read:` line: the main session for a small file, one S
 
 The reader's task carries the mark sets the calling skill needs:
 
-**Mistakes** (`issues`, `all`). Mark **every** author message in the range as `correction` (the author corrects, repeats or rejects what the agent did), `task` (new work or an answer to the agent's question) or `ok`. One item per correction, rejection or repeated error: the catalogue kind (group I of [the catalogue](catalogue.md)), session id, the quoted message (or the rejection or error), what the agent did wrong (`after:` says what it had just done) and the rule it broke if one exists.
+**Mistakes** (`issues`, `all`). Mark **every** author message in the range as `correction` (the author corrects, repeats or rejects what the agent did), `task` (new work or an answer to the agent's question) or `ok` (an approval, thanks or remark that asks for no work and corrects nothing). One item per correction, rejection or repeated error: the catalogue kind (group I of [the catalogue](catalogue.md)), session id, the quoted message (or the rejection or error), what the agent did wrong (`after:` says what it had just done) and the rule it broke if one exists.
 
 **Manual work** (`babysit`, `all`). One item per place where the author did by hand what the agent or a script could have done (group J of [the catalogue](catalogue.md)): kind, session id, time, the quoted message or `ASKED:` line, what the agent had just done, and one proposed fix. For J2 also report every `ASKED:` line of that kind with a different answer: without all of them "always yes" cannot be judged. This is not about mistakes: the same message can be in both sets, or in one.
 
-A `similar to` mark is a hint, not a verdict. Text only, no dumps.
+For both sets:
+
+- The author choosing what runs next, or asking for prompts for other sessions, is their own decision: mark it `task`, never a mistake or manual work, and return the count of such messages.
+- A line starting `not the author:` was written by an agent or a script: context only, not marked or counted.
+- A session another agent started in a terminal (`hc run claude "<prompt>"`) begins with a message that looks like the author's: judge it by its wording.
+- A `similar to` mark is a hint, not a verdict. Text only, no dumps.
 
 The main session checks that the message marks of each reader add up to the batch's `author messages` (for `babysit` alone: that the reader says it read the whole range); a range that does not add up is read again by a new reader. Then it merges the lists: the same thing in different batches or sessions is one item with its count, which is where J3 (the same request again) shows.

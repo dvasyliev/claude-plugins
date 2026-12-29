@@ -64,6 +64,59 @@ test('format-lint-file.sh ignores a failing non-blocking check', () => {
   assert.equal(fileCheck(false, 'bad').status, 0);
 });
 
+function skillEdit(content, { file = '.claude/skills/demo/SKILL.md', added, removed = [], response } = {}) {
+  const dir = project({ checks: [], fileChecks: [] });
+  const path = join(dir, file);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, content);
+  const lines = [...removed.map((l) => `-${l}`), ...(added ?? content.split('\n')).map((l) => `+${l}`)];
+  const tool_response = response ?? { structuredPatch: [{ lines }] };
+  return run(dir, 'format-lint-file.sh', [], JSON.stringify({ tool_input: { file_path: path, content }, tool_response }));
+}
+const LONG = 'word '.repeat(110).trim();
+const HALF = 'word '.repeat(60).trim();
+
+test('format-lint-file.sh blocks an instruction over 500 characters in a skill or an agent', () => {
+  for (const file of ['.claude/skills/demo/SKILL.md', '.claude/skills/demo/steps/a.md', '.claude/agents/a.md']) {
+    const r = skillEdit(`# A\n\n1. ${LONG}\n`, { file });
+    assert.equal(r.status, 2, file);
+    assert.match(r.stderr, /line 3: 5\d\d characters/);
+  }
+  assert.equal(skillEdit(`# A\n\n${LONG}\n`, { file: 'docs/a.md' }).status, 0);
+  assert.equal(skillEdit('# A\n\n1. Do it.\n').status, 0);
+});
+
+test('format-lint-file.sh checks only the instructions the edit touched', () => {
+  assert.equal(skillEdit(`- ${LONG}\n- short\n`, { added: ['- short'] }).status, 0);
+  assert.equal(skillEdit(`- ${LONG}\n- short\n`, { added: [`- ${LONG}`] }).status, 2);
+});
+
+test('format-lint-file.sh checks a new skill file, which comes without a patch', () => {
+  assert.equal(skillEdit(`- ${LONG}\n`, { response: { type: 'create', structuredPatch: [] } }).status, 2);
+  assert.equal(skillEdit(`- ${LONG}\n`, { response: { type: 'create' } }).status, 2);
+});
+
+test('format-lint-file.sh counts a wrapped instruction as one and its neighbours apart', () => {
+  assert.equal(skillEdit(`- ${HALF}\n  ${HALF}\n`).status, 2);
+  assert.equal(skillEdit(`- ${HALF}\n- ${HALF}\n\n${HALF}\n\n${HALF}\n`).status, 0);
+});
+
+test('format-lint-file.sh leaves out frontmatter, code blocks and link targets, and counts a table by its cells', () => {
+  assert.equal(skillEdit(`---\ndescription: ${LONG}\n---\n\n# A\n`).status, 0);
+  assert.equal(skillEdit(`\`\`\`bash\n${LONG}\n\`\`\`\n`).status, 0);
+  assert.equal(skillEdit(`- [a](https://x.test/${'a'.repeat(600)})\n`).status, 0);
+  assert.equal(skillEdit(`| ${HALF} | ${HALF} |\n`).status, 0);
+  assert.equal(skillEdit(`| a | ${LONG} |\n`).status, 2);
+});
+
+test('format-lint-file.sh asks to split a skill file over 20000 characters only when the edit made it longer', () => {
+  const big = '- Do one thing.\n'.repeat(1300);
+  const grown = skillEdit(big, { added: ['- Do one thing.'] });
+  assert.equal(grown.status, 2);
+  assert.match(grown.stderr, /the limit is 20000/);
+  assert.equal(skillEdit(big, { added: ['- Do one thing.'], removed: ['- Do one more thing.'] }).status, 0);
+});
+
 test('format-lint-file.sh runs a py file check on a .py file and not on a .ts one', () => {
   const dir = project({ checks: [], fileChecks: [{ name: 'ruff', command: 'grep -q ok', extensions: ['py'], blocking: true }] });
   const edit = (name, content) => {

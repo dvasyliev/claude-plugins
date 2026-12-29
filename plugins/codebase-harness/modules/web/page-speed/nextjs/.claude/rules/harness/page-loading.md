@@ -40,5 +40,5 @@ Before changing a page, and again before calling the change done:
 - Time it twice, signed in: `curl -w "ttfb=%{time_starttransfer} total=%{time_total} size=%{size_download}"`. The first call is cold, the second warm. In dev a code edit can empty the cache, so cold numbers there are rough.
 - With the `chrome-devtools` MCP server, record a performance trace: the top of the page shows (LCP) before the slow parts, and navigation is instant.
 - Count what the page sends: items rendered and HTML size. Give the numbers before and after the change in the final message.
-- Targets: warm page under 1 s, HTML under ~300 KB, no media requests through an optimizing proxy.
+- Targets: warm page under 1 s, HTML under ~300 KB, no media requests through an optimizing proxy when the media host already serves the needed sizes.
 - A page on the dev server that fails with "… is not a function" (or another missing export) for new code that type-checks means the server is stale. Do not restart a dev server you did not start: run `npm run build` and measure and check on `npx next start -p <the next port>`, then stop it.

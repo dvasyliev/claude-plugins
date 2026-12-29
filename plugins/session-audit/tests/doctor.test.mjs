@@ -113,6 +113,26 @@ test("a skill file nothing mentions is an orphan; vendored and symlinked skills 
   assert.deepEqual(refs(d), []);
 });
 
+test("an agent in a subfolder of .claude/agents/ is found, and a missing one is still reported", () => {
+  const d = run({
+    "CLAUDE.md": "Give it to the `builder` agent (Opus), then the `ghost` agent.\n",
+    ".claude/agents/module/builder.md": "---\nname: builder\nmodel: sonnet\n---\n",
+  });
+  assert.deepEqual(refs(d), ["CLAUDE.md:1 agent ghost"]);
+  assert.deepEqual(d.models.map((m) => [m.agent, m.frontmatter]), [["builder", "sonnet"]]);
+});
+
+test("subfolders count only under .claude/agents/ and a plugin's agents/", () => {
+  const d = run({
+    "CLAUDE.md": "Use the `frontend` agent, then the `linter` agent, then the `flat` agent.\n",
+    "generated/demo/agents/rules/frontend.md": "# Frontend rules\n",
+    "plugins/tools/.claude-plugin/plugin.json": "{}\n",
+    "plugins/tools/agents/review/linter.md": "---\nname: linter\n---\n",
+    "templates/agents/flat.md": "---\nname: flat\n---\n",
+  });
+  assert.deepEqual(refs(d), ["CLAUDE.md:1 agent frontend"]);
+});
+
 test("an agent's model that differs from the model a text names for it is reported", () => {
   const d = run({
     ".claude/agents/writer.md": "---\nname: writer\nmodel: sonnet\n---\n",

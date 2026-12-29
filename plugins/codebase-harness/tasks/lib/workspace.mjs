@@ -19,7 +19,8 @@ export function scriptsByPackage(catalog, perStack) {
 // The checks (`key` "checks") or file checks ("fileChecks") the hooks run, by name in module order, each with its command:
 // a root package.json script through the package manager, a workspace one with `-w <package>`, else `direct(script)`.
 // A check with a `turnScript` also gets its `turnCommand`, which the Stop hook runs in its place (only the affected tests).
-// A file check gets the file as its last argument, and on a workspace runs only on the workspace's files (`paths`).
+// A file check gets the file as its last argument, and on a workspace runs only on the workspace's files (`paths`),
+// elsewhere on the `paths` its module names, if any.
 export function checksWithCommands(catalog, perStack, key, pm, direct, skip) {
   const byPackage = scriptsByPackage(catalog, perStack);
   const entries = new Map();
@@ -30,7 +31,7 @@ export function checksWithCommands(catalog, perStack, key, pm, direct, skip) {
       const runOf = (s) => (pkg !== "." && s in (byPackage[pkg] ?? {}) ? `${pm} run -s -w ${pkg} ${s}` : s in byPackage["."] ? `${pm} run -s ${s}` : undefined);
       const run = runOf(script);
       if (key === "checks") entries.set(name, { name, command: run ?? direct(script), ...(turnScript && { turnCommand: runOf(turnScript) ?? direct(turnScript) }) });
-      else entries.set(name, { name, command: run ? `${run} --` : direct(script), extensions: rest.extensions, blocking: rest.blocking, ...(run && pkg !== "." && { paths: [`${pkg}/`] }) });
+      else entries.set(name, { name, command: run ? `${run} --` : direct(script), extensions: rest.extensions, blocking: rest.blocking, ...(run && pkg !== "." ? { paths: [`${pkg}/`] } : rest.paths && { paths: rest.paths }) });
     }
   }
   return [...entries.values()];

@@ -6,7 +6,7 @@ Claude Code's own `/usage` (which skills, subagents, plugins and MCP servers use
 
 ## Options
 
-Always the current project (with its worktrees and subfolders): its fixes go into its own rules and its own decisions log, so other projects are audited from their own folder. Two options, given after the command (`/session-audit:all --days 7`) or in words; pass them to every `measure.mjs` call. The script is `${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs`.
+Always the current project (with its worktrees and subfolders): its fixes go into its own rules and its own decisions log, so other projects are audited from their own folder. Two options, given after the command (`/session-audit:all --days 7`) or in words; pass them to every `measure.mjs` call. The script is `${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs`. A file of this plugin read by its path keeps `${CLAUDE_PLUGIN_ROOT}` unfilled: put there the folder that holds `references/`.
 
 - `--sessions all` (default): every session of the period.
 - `--sessions this` ("this run", "this session", "цей прогін", "ця сесія"): only the session the audit runs in, whole, from its first message; the period is ignored.
@@ -30,8 +30,16 @@ Findings and fixes are split into **Critical**, **Important** and **Minor**. Not
 A log kept outside any git repo: `~/.claude/session-audit/<project>/decisions.md`, where `<project>` is the audited project's folder name (for example `my-project`). Create the folder when it is missing. It remembers what earlier audits found and what the author decided, so a fixed mistake is not reported again.
 
 1. **Before judging**, read the log (when it exists). A mistake or signal dated before the `fixed` date of a log entry for the same issue is not reported again. One that happens after the fix date is reported as "the fix did not work", naming the entry.
-2. **Challenge every finding before showing it.** Check whether a rule, skill line or check already covers it (grep the project's CLAUDE.md and `.claude/`), and compare that rule's date (`git log -S`) with the dates of the mistake. Covered and not recurring after the rule's date = "already covered": one short line under it in the report, never proposed as a fix. Also check whether a model or agent choice the finding questions was deliberate (frontmatter comment, orchestrator rule, an earlier report) before proposing to change it. (The 2026-12-12 audit marked 6 items critical that rules written 10–11 Dec already covered.)
-3. **Only Critical and Important findings are proposed for fixing by default.** A Minor or cost item is proposed only with a concrete saving, checked against rule 2. Before proposing a Critical or Important fix, investigate it rather than guess: in up to 3–5 of the sessions behind it, the main session reads what the agent actually did (`measure.mjs --steps <id> --around "<words of the author's message>"`; no subagents, the judgment stays here) and checks what the agent verified before it said done, whether it had the rule it broke, and whether the fix would have removed that step. A quick look skips this, like the **Read** items. A fix still resting on "this may be the cause" or on a saving not traced to real steps is investigated further until it is confirmed or dropped, never proposed as a guess. Every proposed fix says why the rules already there did not stop the mistake; when a rule already forbids it, the fix is a stronger check, not the same sentence again. (The 2026-12-12 audit proposed two fixes on guessed causes and savings, and the author dropped both.)
+2. **Challenge every finding before showing it**, against what was done after its evidence:
+   - Rules: grep the project's CLAUDE.md and `.claude/` for a rule, skill line or check that covers it, and compare its date (`git log -S`) with the dates of the mistake.
+   - Fixes: `git log --since=<date of the latest evidence> -- <files involved>`, code and scripts included. Say in the finding what you found.
+   - Covered or fixed, and not back since: "already covered", one short line in the report, never proposed as a fix.
+   - A model or agent choice the finding questions may be deliberate (frontmatter comment, orchestrator rule, an earlier report): check before proposing to change it.
+3. **Every finding with a clear fix is proposed**, Minor ones too, after rule 2. Before proposing a fix, investigate it:
+   - Take 3–5 cases spread over the signal (the biggest, a middle one, the smallest), not only the biggest; all of them when there are fewer.
+   - Read what the agent did (`measure.mjs --steps <id> --around "<words of the author's message>"`, `--steps <id>#<n>` for a run): what it verified before it said done, whether it had the rule it broke, whether the fix would have removed that step. A quick look skips this, like the **Read** items.
+   - A cause these steps do not show is written as a supposition, with what would prove it; no fix and no saving rests on it.
+   - Every proposed fix says why the rules already there did not stop the mistake; when a rule already forbids it, the fix is a stronger check, not the same sentence again.
 4. **After the author picks**, write one entry per finding shown, including the ones the author left unpicked (`question`) and the "already covered" ones.
 5. **After fixing**, set the entry's status to `fixed <date> <commit>`, or `not done: <why>`.
 
@@ -46,10 +54,74 @@ Entry format, one `##` per entry:
 - Status: <open | fixed YYYY-MM-DD <commit> | not done: <why>>
 ```
 
+## Coverage
+
+A finding left out in silence is the worst fault of an audit: the user takes a short list for a clean project. So every flagged thing gets a verdict, and a script checks it.
+
+Copy this checklist and tick it off:
+
+```
+- [ ] 1. Coverage table written before judging
+- [ ] 2. Every row investigated and judged
+- [ ] 3. Second look done, its findings checked
+- [ ] 4. Report saved with the filled table
+- [ ] 5. coverage.mjs prints "Coverage: complete"
+```
+
+`cost` adds `--part cost`, `issues` adds `--part issues`, `all` takes both. `babysit` and `doctor` have no table: they do only step 3.
+
+### Step 1. Write the table before judging
+
+Use the same dates (`--since`/`--until`) in every call of the audit, so the numbers do not move. With `--sessions this`, pass that instead.
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --coverage <file> [--part cost|issues] <period>
+```
+
+### Step 2. Judge every row
+
+The verdict is one of these words, in English in any report:
+
+| Verdict | When | Why column |
+|:--|:--|:--|
+| `finding <N>` | it is a problem: item N of the report | may stay empty |
+| `no problem` | checked, and it is meant to be so | the rule or the fact that shows it |
+| `covered` | a rule or a later fix already covers it (Decisions log, rule 2) | the rule or commit and its date |
+| `unclear` | investigated, cause still not known | what was read and what is missing |
+
+- For a `run` row: read what the run did (`--steps <id>#<n>`, the row's key) and say why it cost that much.
+- For a `rework` row: read the failed reports (`--fails <type> --out <file>`), count the reasons, compare the top ones with the writer's instructions. One type never answers for another.
+- For the `messages` row: leave the verdict empty and write `<N> corrections, <N> tasks, <N> ok` under Why. The sum is all messages.
+- If nothing was read: `unclear` is not allowed, investigate first.
+- If the saving is small: it is a Minor finding, never `no problem`.
+
+### Step 3. Get a second look
+
+1. Start one subagent on Opus.
+2. Give it the coverage table, the `--issues` file, the decisions log and the paths of the project's instructions. Never your findings.
+3. It returns every problem it sees, with its evidence.
+4. Check each one you do not have. Add it, or name it under Limits with the reason it was dropped.
+
+### Steps 4–5. Save and check
+
+Save the report with the filled table as its Coverage section, then run the check. Fix what it prints and run it again:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/coverage.mjs" <file> <report.md>
+```
+
+Before `Coverage: complete`, the audit is not finished and nothing is summed up in chat.
+
+### Items and parts
+
+- Each correction by the author is its own item. Merge two only when they are the same mistake, never because they are about the same task, file or hour.
+- If a part did not run (a skill, a batch, a check): name it in the first line of the chat summary, not only under Limits.
+
 ## Keep the review cheap
 
+- Save on reading, never on judging: an audit that misses findings costs more than it saves.
 - Never read raw `.jsonl` transcripts with Read, cat or grep: one session is megabytes. Use the script's modes; if something is missing, add a mode to the script rather than reading transcripts by hand.
-- When the user wants a quick look, skip the items marked **Read** in the catalogue and name them under Limits instead.
+- Only when the user asks for a quick look, skip the items marked **Read** in the catalogue and name them under Limits instead.
 
 ## Report
 
@@ -62,12 +134,12 @@ When an earlier report of this kind sits where the project keeps reports, compar
 Last, measure what the review itself cost and put it under Limits:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --session ${CLAUDE_SESSION_ID} --days 1 --total
+node "${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs" --session current --days 1 --total
 ```
 
-Before asking, give a short summary in chat, even when the full report went to a file (the question dialog hides what is above it): per group (Cost, Issues, Babysit, Doctor; one list for `all`), the counts of Critical, Important and Minor, then one line per Critical and Important item (what happened, how often or how much, the fix) and the Minor items as one line, with the link to the saved report.
+Before asking, give a short summary in chat, even when the full report went to a file (the question dialog hides what is above it): per group (Cost, Issues, Babysit, Doctor; one list for `all`), the counts of Critical, Important and Minor, then one line per Critical and Important item (what happened, how often or how much, the fix) one short line per Minor item, how many coverage rows are `unclear`, and the link to the saved report.
 
-Then ask the user which fixes to apply (multi-select). Make no changes before that. After the answer, write the decisions log entries (see "Decisions log"); after the fixes, set their status.
+Then ask the user which fixes to apply (multi-select): every item with a clear fix, small ones of one kind as one option. Make no changes before that. After the answer, write the decisions log entries (see "Decisions log"); after the fixes, set their status.
 
 ## Do not propose
 

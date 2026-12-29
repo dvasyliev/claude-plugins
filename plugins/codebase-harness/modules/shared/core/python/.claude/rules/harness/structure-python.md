@@ -17,7 +17,7 @@ How `structure.md` applies to a Python project. Paths below start at the package
 
 ## Units and shared code
 
-- **Units:** domains (`python-project-structure`, Pattern 7), not layers (its Pattern 6), as soon as there are two domains: `<package>/<units>/<unit>/`. While there is one, layers may be modules of the package.
+- **Units:** domains (`orders`, `billing`), not layers (`services`, `models`), as soon as there are two domains: `<package>/<units>/<unit>/`. While there is one, layers may be modules of the package.
 - **Units import each other:** yes, only through the unit's `__init__.py`.
 - **Public entry:** a unit's `__init__.py`. A module named with a leading `_` is private to its package.
 - **Shared place:** one shared subpackage, chosen once per project and kept (`<package>/shared/`), with topic subpackages or modules inside it.
@@ -26,8 +26,8 @@ How `structure.md` applies to a Python project. Paths below start at the package
 
 ## Imports and tests
 
-- **Imports:** absolute, as `python-project-structure` says. No `sys.path` changes.
-- **Tests:** the parallel `tests/` folder (`python-project-structure`, Pattern 4, Option B), run with `--import-mode=importlib`, which the pytest config sets.
+- **Imports:** absolute. No `sys.path` changes.
+- **Tests:** a parallel `tests/` folder that mirrors the package. With `pytest`: run with `--import-mode=importlib`, which its config sets.
 
 ## Enforced
 

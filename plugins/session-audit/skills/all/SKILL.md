@@ -10,19 +10,19 @@ First read [common rules](${CLAUDE_PLUGIN_ROOT}/references/common.md): period or
 
 ## Order
 
-The main session only starts, merges and judges. Read the decisions log first.
+The main session starts, investigates, merges and judges. Read the decisions log first, and follow the "Coverage" checklist of the common rules through these steps.
 
-1. Measure the messages once ([reading.md](${CLAUDE_PLUGIN_ROOT}/references/reading.md) step 1), and run the `doctor` script.
+1. Measure the messages once ([reading.md](${CLAUDE_PLUGIN_ROOT}/references/reading.md) step 1), write the coverage table, and run the `doctor` script.
 2. Start everything at once, in parallel:
    - the message readers, each returning **both** sets, mistakes and manual work;
-   - one Sonnet subagent for the whole `cost` skill: give it the path of its SKILL.md, the options, and the absolute plugin root and this session's id to put in place of `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SESSION_ID}` in the files it reads (a file read this way is not filled in; the same goes for the message readers); it returns the findings tables with their facts and session ids, no report file;
+   - one Opus subagent for the whole `cost` skill, without its report and closing steps: give it the path of its SKILL.md, the coverage table, the options, and the absolute plugin root to put in place of `${CLAUDE_PLUGIN_ROOT}` in the files it reads (a file read this way is not filled in; the same goes for the message readers); it returns a verdict for every `signal`, `type` and `run` row of the coverage table, and the findings tables with their facts and session ids;
    - the `doctor` readers, and its built-in checks.
-3. While they run, do the issues rework step (`--agents`).
-4. When they return, verify and judge each part by its own skill.
+3. While they run, do the issues rework step for every `rework` row of the coverage table, and start the second look.
+4. When they return, verify and judge each part by its own skill. Investigate yourself every row that came back without a verdict.
 
 ## Merge
 
-One cause seen by several parts is **one** item: a correction, the nudge after it, the cost of the rework and the contradicting rule behind them are one line with one fix, naming the parts that saw it. Challenge every item against the decisions log: what the author rejected before is not proposed again. Level of a merged item: the highest of its parts.
+One cause seen by several parts is **one** item: a correction, the nudge after it, the cost of the rework and the contradicting rule behind them are one line with one fix, naming the parts that saw it. Different mistakes stay apart, even in one session. Challenge every item against the decisions log: what the author rejected before is not proposed again. Level of a merged item: the highest of its parts.
 
 ## Report
 

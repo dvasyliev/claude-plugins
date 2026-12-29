@@ -244,7 +244,7 @@ test("--issues prints the author's messages, rejections with their reason and re
   assert.equal(lines[lines.findIndex((l) => l.includes("No, never rewrite")) - 1], "  after: Bash npm test (error)", "the agent's last call before the message");
   assert.match(lines[0], /^bbbbbbbb proj: Fix the lesson text/);
   assert.ok(lines.some((l) => /REJECTED Bash: sed -i s\/a\/b\/ x\.md \(reason: Use the Edit tool, not sed\)/.test(l)));
-  assert.ok(lines.some((l) => /REJECTED Bash: rm x \(refused by a rule or hook\)/.test(l)));
+  assert.ok(lines.some((l) => /REJECTED Bash: rm x \(refused by a rule or hook: Permission to use Bash has been denied\.\)/.test(l)));
   assert.ok(lines.includes("error 2×: Error: missing script: test"));
   const long = lines.find((l) => l.includes("No, never rewrite"));
   assert.ok(long.length <= 500 + 14, "a message is cut to 500 chars");
@@ -339,6 +339,137 @@ test("--sources prices a block by its tokens and the steps it stays in context, 
   assert.match(text, /Bash: file reads\/search: grep \| \$0\.0 \| 0\.00M \| 1 \| 2/);
   assert.match(text, /skill text: humanizer \|/);
   assert.match(text, /Cost of context by source: \$0/);
+});
+
+// A home with one project "/p" of the given sessions, and measure.mjs run against it.
+function cli(sessions, env = {}) {
+  const home = mkdtempSync(join(tmpdir(), "home-"));
+  const proj = join(home, ".claude", "projects", "-p");
+  mkdirSync(proj, { recursive: true });
+  for (const [name, lines] of Object.entries(sessions)) {
+    mkdirSync(dirname(join(proj, name)), { recursive: true });
+    if (name.endsWith(".jsonl")) write(join(proj, name), lines);
+    else writeFileSync(join(proj, name), JSON.stringify(lines));
+  }
+  const run = (...args) => spawnSync(process.execPath, [join(SCRIPTS, "measure.mjs"), ...args, "--project", "/p"], { encoding: "utf8", env: { ...process.env, HOME: home, ...env } });
+  return { home, run };
+}
+
+const one = { "aaaaaaaa-1.jsonl": [prompt(0, "Start the job"), assistant(1, 1, usage(0, 10))] };
+
+test("an unknown option is refused and --help prints the usage", () => {
+  const { run } = cli(one);
+  const typo = run("--dayz", "7");
+  assert.equal(typo.status, 2);
+  assert.match(typo.stderr, /Unknown option --dayz/);
+  assert.equal(run("--days=7").status, 2);
+  const help = run("--help");
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /--steps <id-prefix>#<n>/);
+  assert.equal(run("--steps", "aaaa", "--around", "--sessions", "--days", "36500").status, 0, "an option's value may start with dashes");
+});
+
+test("--steps <id>#<n> lists the tool calls of the coverage table's subagent run", () => {
+  const big = usage(0, 2_000_000);
+  const { run } = cli({
+    ...one,
+    "aaaaaaaa-1/subagents/agent-small.jsonl": [prompt(2, "Small task"), assistant(3, "s", usage(0, 700_000), [bash("s1", "ls small")])],
+    "aaaaaaaa-1/subagents/agent-big.jsonl": [prompt(2, "Do the big task"), assistant(3, "b", big, [bash("b1", "make big-thing")]), result(4, "b1", "no", true)],
+  });
+  const out = run("--steps", "aaaaaaaa#1", "--days", "36500");
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /^run aaaaaaaa#1: .*1 tool calls/);
+  assert.match(out.stdout, /prompt: Do the big task/);
+  assert.match(out.stdout, /Bash make big-thing \[error\]/);
+  assert.doesNotMatch(out.stdout, /ls small/);
+  assert.match(run("--steps", "aaaaaaaa#9", "--days", "36500").stdout, /No run aaaaaaaa#9/);
+});
+
+test("a resumed session's start context is its first request, not the first one in the window", () => {
+  const { run } = cli({ "aaaaaaaa-1.jsonl": [prompt(0, "Start the job"), assistant(1, 1, usage(0, 30_000)), prompt(3000, "Back again"), assistant(3001, 2, usage(200_000, 500))] });
+  const out = run("--since", "2026-12-03", "--until", "2026-12-04");
+  assert.equal(out.status, 0, out.stderr);
+  assert.doesNotMatch(out.stdout, /^A1 /m);
+  assert.match(out.stdout, /aaaaaaaa \|.*\| 30k \|/);
+});
+
+test("Window prints the local dates that were asked for", () => {
+  const { run } = cli(one, { TZ: "Europe/Kyiv" });
+  assert.match(run("--since", "2026-12-01", "--until", "2026-12-01").stdout, /^Window 2026-12-01\.\.2026-12-01 /);
+});
+
+test("--session current is the session the script runs in", () => {
+  const { run } = cli({ ...one, "bbbbbbbb-1.jsonl": [prompt(0, "Other"), assistant(1, 1, usage(0, 10)), assistant(2, 2, usage(0, 10))] }, { CLAUDE_CODE_SESSION_ID: "aaaaaaaa-1" });
+  assert.match(run("--session", "current", "--days", "36500", "--total").stdout, /in 1 requests \(1 sessions/);
+});
+
+test("--issues: a task from a script or agent is not the author's message, and a hook's refusal keeps its reason", () => {
+  const agentTask = { ...prompt(0, "Publish the module on the platform now"), promptSource: "sdk", turnOrigin: "sdk" };
+  const hook = "PreToolUse:Bash hook error: [guard.sh]: force push is blocked";
+  const { home, run } = cli({
+    "aaaaaaaa-1.jsonl": [
+      agentTask,
+      assistant(1, 1, usage(0, 10), [bash("a", "git push -f")]),
+      result(2, "a", hook, true, REJECT),
+      { ...prompt(3, "]<hc from=\"t1p helper\">done</hc>") },
+      { ...prompt(4, "No, do not push"), origin: { kind: "human" }, promptSource: "typed" },
+      // Old versions mark neither: the author's message stays theirs.
+      { ...prompt(5, "Old version message"), promptSource: "sdk" },
+    ],
+  });
+  const out = join(home, "issues.txt");
+  const stdout = run("--issues", "--out", out, "--days", "36500").stdout;
+  assert.match(stdout, /^Total: 1 sessions, 2 author messages, 1 rejections/);
+  const text = readFileSync(out, "utf8");
+  assert.match(text, /\(refused by a rule or hook: force push is blocked\)/);
+  assert.match(text, /not the author: Publish the module/);
+  assert.match(text, /not the author: \]<hc from/);
+});
+
+test("a task from a script or agent is not counted or labelled as the author's in the table, --prompts and --steps", () => {
+  const { run } = cli({
+    "aaaaaaaa-1.jsonl": [
+      { ...prompt(0, "Publish the module on the platform now"), promptSource: "sdk", turnOrigin: "sdk" },
+      assistant(1, 1, usage(0, 10), [bash("a", "git status")]),
+      result(2, "a", "ok"),
+      { ...prompt(3, "No, do not push"), origin: { kind: "human" }, promptSource: "typed" },
+      assistant(4, 2, usage(0, 10), [bash("b", "git log")]),
+    ],
+  });
+  const listed = run("--prompts", "aaaa", "--days", "36500").stdout;
+  assert.match(listed, /: 1 author messages/);
+  assert.match(listed, /\] not the author: Publish the module/);
+  const steps = run("--steps", "aaaa", "--around", "publish the module", "--days", "36500").stdout;
+  assert.match(steps, />>> not the author: Publish the module/);
+  assert.match(steps, /> author: No, do not push/);
+  // The C2 signal (a long session) names the count too.
+  const long = cli({
+    "aaaaaaaa-1.jsonl": [
+      { ...prompt(0, "Publish the module on the platform now"), promptSource: "sdk", turnOrigin: "sdk" },
+      ...Array.from({ length: 400 }, (_, i) => assistant(1, i + 1, usage(0, 10))),
+    ],
+  });
+  assert.match(long.run("--days", "36500").stdout, /400 steps, [\d.]+ h, 0 prompts/);
+});
+
+test("--fails says how big its file is", () => {
+  const { home, run } = cli({
+    ...one,
+    "aaaaaaaa-1/subagents/agent-r.jsonl": [assistant(2, "r", usage(0, 10), [{ type: "text", text: `VERDICT: FAIL\n${"x".repeat(3_980)}` }])],
+    "aaaaaaaa-1/subagents/agent-r.meta.json": { agentType: "checker" },
+  });
+  assert.match(run("--fails", "checker", "--out", join(home, "f.txt"), "--days", "36500").stdout, /^1 failed reports of checker in .*f\.txt \(~1k tokens\)/);
+});
+
+test("--sources sums every rules file read during sessions, past the top rows", () => {
+  const dir = mkdtempSync(join(tmpdir(), "rules-"));
+  const memory = (i) => ({ type: "attachment", timestamp: at(1), attachment: { type: "nested_memory", displayPath: `.claude/rules/r${i}.md`, content: "x".repeat(400 * (i + 1)) } });
+  write(join(dir, "s.jsonl"), [prompt(0, "Go"), assistant(1, 1, usage(0, 10)), memory(0), memory(1), memory(2), memory(0), assistant(2, 2, usage(0, 10))]);
+  const text = sourcesLines(loadSessions(dir, new Date(0)), { since: new Date(0), until: new Date(), top: 1 }).join("\n");
+  const table = text.slice(text.indexOf("Rules and CLAUDE.md files"));
+  assert.match(table, /\.claude\/rules\/r0\.md \| \$\d+\.\d \| [\d.]+M \| 2 \|/);
+  assert.match(table, /r1\.md[\s\S]*|r2\.md/);
+  assert.equal(table.match(/\.claude\/rules\/r\d\.md/g).length, 3);
 });
 
 test("--steps lists the tool calls around one author message, with the author's messages and errors", () => {

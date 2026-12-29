@@ -1,0 +1,12 @@
+{
+  // Only what changes the meaning of a skill, an agent or a rule; how the text looks is left alone.
+  "customRules": ["./instructions-rules.mjs"],
+  "config": {
+    "default": false,
+    "step-numbers": true,
+    "stray-table-row": true,
+    "table-column-count": true
+  },
+  "noBanner": true,
+  "noProgress": true
+}

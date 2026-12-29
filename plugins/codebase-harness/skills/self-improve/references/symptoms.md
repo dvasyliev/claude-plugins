@@ -58,7 +58,7 @@ Each entry: symptom, causes, and a check you can run yourself.
 
 ## A session starts without the project state
 
-- SessionStart matcher has no `clear`. Check: the matcher in `.claude/settings.json`.
+- SessionStart matcher has no `clear`. Check: the plugin's `hooks/hooks.json` (a project's own copy: `hooks` in `.claude/settings.json`).
 
 ## Context7 is not used
 

@@ -64,4 +64,21 @@ EOF
   fi
 fi
 
+# Keep each instruction of a skill or agent short, and split a file that keeps growing. Only what
+# this edit touched counts, so an older long text does not block unrelated work.
+if [[ "$path" == */.claude/skills/*.md || "$path" == */.claude/agents/*.md ]]; then
+  long=$(jq -r --rawfile text "$path" --argjson limit 500 --argjson fileLimit 20000 -f "$(dirname "$0")/long-instructions.jq" <<<"$input")
+  if [ -n "$long" ]; then
+    cat >&2 <<EOF
+$path is hard to follow:
+$long
+Keep every rule, and restructure ("Structure" in .claude/rules/harness/claude-config.md):
+- A long instruction: one item per action, the condition first; options as a table; reasons and history out.
+- A long file: move a part needed only in some cases to its own file, and say in this one when to read it.
+Do not only break the line or cut the words that carry a condition.
+EOF
+    exit 2
+  fi
+fi
+
 exit 0

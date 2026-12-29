@@ -39,7 +39,7 @@ In a worktree:
 - When the feature is done and its checks are green, bring it to `main`:
   1. In the worktree: `git rebase main`. If it moved the commits, run the full check (`bash .claude/hooks/check-all.sh --force`) there.
   2. `ExitWorktree` with `keep`.
-  3. On `main`: `git merge --ff-only worktree-<name>`, then `git worktree remove .claude/worktrees/<name>` (after `git worktree unlock` if git says it is locked) and `git branch -d worktree-<name>`.
+  3. On `main`: `git merge --ff-only worktree-<name>`. With `ui-check`, when the worktree has `.claude/ui-check/`, copy its screenshots before they go with it (`mkdir -p .claude/ui-check && cp -Rp .claude/worktrees/<name>/.claude/ui-check/. .claude/ui-check/`; `-p` keeps their dates): the hook looks for them again at the push. Then `git worktree remove .claude/worktrees/<name>` (after `git worktree unlock` if git says it is locked) and `git branch -d worktree-<name>`.
   
   If a step fails for any reason (a conflict, `main` moved again, another agent's uncommitted edits in the way), tell the user and wait. If `ExitWorktree` says this session did not create the worktree, give the user these commands to run from `main` instead.
 - When the user asked for a pull request instead, clean up once it is merged on the host:

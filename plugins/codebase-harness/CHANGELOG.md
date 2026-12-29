@@ -1,5 +1,33 @@
 # Changelog
 
+## 3.34.2 (2026-12-29)
+
+### Fixes
+
+- correct rules and skills that contradict or lose data (a10fef3)
+
+### Other
+
+- bring the readme and module docs up to date (663907c)
+
+## 3.34.1 (2026-12-29)
+
+### Fixes
+
+- keep the project's own mcp servers and moved agents on update (b44c640)
+
+## 3.34.0 (2026-12-29)
+
+### Features
+
+- lint skills with markdownlint and review each new one (b0d00bb)
+
+## 3.33.0 (2026-12-29)
+
+### Features
+
+- keep skills and agents clearly structured (c86a72a)
+
 ## 3.32.0 (2026-12-28)
 
 ### Features

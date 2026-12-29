@@ -56,6 +56,12 @@ function baseRow(type, runs) {
   };
 }
 
+/** The reports in which a reviewer type failed something: one header per run, then the report, cut to `max` chars. */
+export function failLines(sessions, type, max = 4000) {
+  return sessions.flatMap((s) => s.agents.filter((a) => a.type === type && a.requests.length && verdictsOf(a.report).items.some((i) => !i.pass))
+    .flatMap((a) => [`--- ${s.id.slice(0, 8)} "${a.description ?? ""}"`, (a.report ?? "").trim().slice(0, max)]));
+}
+
 /** Rows per subagent type plus one for the main sessions, the top rework tasks and how task keys were found. */
 export function agentMetrics(sessions, { since, until, taskKey = null }) {
   const keys = { regex: 0, description: 0, prompt: 0 };

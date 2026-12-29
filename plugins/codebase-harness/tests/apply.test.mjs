@@ -279,6 +279,44 @@ test('MCP args the harness added last time are replaced whole, in the harness or
   assert.deepEqual(args, ['-y', 'chrome-devtools-mcp@1.12.0', '--isolated']);
 });
 
+test('an MCP server the project runs its own way stays as it is, on this update and the next', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  assert.equal(apply(dir, { stacks: ['react'], modules: ['core', 'oxlint', 'page-speed'] }).status, 0);
+  const own = { 'chrome-devtools': { command: 'sh', args: ['-c', 'exec ./proxy.sh'] } };
+  writeFileSync(join(dir, '.mcp.json'), JSON.stringify({ mcpServers: own }));
+  const r = apply(dir, {});
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /\.mcp\.json: the project's own chrome-devtools server stays/);
+  assert.deepEqual(mcpServers(dir), own);
+  assert.equal(apply(dir, {}).status, 0);
+  assert.deepEqual(mcpServers(dir), own);
+  assert.equal(apply(dir, { modules: ['core', 'oxlint'] }).status, 0);
+  assert.deepEqual(mcpServers(dir), own);
+});
+
+test('an agent the project moved to a subfolder is updated there, with no second copy, and goes with its module', () => {
+  const dir = makeProject({ 'package.json': NEXT_PKG, 'node_modules/next/dist/docs/index.md': '# docs\n' });
+  assert.equal(apply(dir, { stacks: ['nextjs'], modules: ['core', 'eslint', 'next-docs'] }).status, 0);
+  const [from, to] = ['.claude/agents/next-debugger.md', '.claude/agents/common/next-debugger.md'].map((path) => join(dir, path));
+  const text = readFileSync(from, 'utf8');
+  mkdirSync(dirname(to));
+  // An earlier version wrote another last line.
+  const old = text.replace('Nothing else.', 'Only that.');
+  writeFileSync(to, old);
+  rmSync(from);
+  const json = harnessJson(dir);
+  json.base['.claude/agents/next-debugger.md'] = old;
+  writeFileSync(join(dir, '.claude/harness.json'), JSON.stringify(json));
+  const r = apply(dir, {});
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(from), false);
+  assert.equal(readFileSync(to, 'utf8'), text);
+  // The module is on by itself while Next.js ships its docs.
+  rmSync(join(dir, 'node_modules/next/dist/docs'), { recursive: true });
+  assert.equal(apply(dir, { modules: ['core', 'eslint'] }).status, 0);
+  assert.equal(existsSync(to), false);
+});
+
 test('every raw.githubusercontent.com download in the catalog names a tag or commit, not a branch', () => {
   const catalog = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'modules.json'), 'utf8');
   const urls = catalog.match(/https:\/\/raw\.githubusercontent\.com\/[^\s"]+/g) ?? [];

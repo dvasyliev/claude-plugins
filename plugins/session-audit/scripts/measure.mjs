@@ -3,6 +3,8 @@
 // catalogue (references/catalogue.md). Prints only aggregates and flagged rows, never whole transcripts.
 // Usage: node measure.mjs [--sessions all|this] [--days 1 | --since YYYY-MM-DD] [--until YYYY-MM-DD]
 //                         [--session <id-prefix>|current] [--total]
+//        --session current                 the session the script runs in (CLAUDE_CODE_SESSION_ID)
+//        --help                            this text; an unknown option is refused
 //        Always the current project (the working directory with its worktrees and subfolders).
 //        --sessions this                   only this session (CLAUDE_CODE_SESSION_ID), whole, from its first message: the period is ignored
 //        --total                           one line: the cost of the selected sessions (the audit's own cost)
@@ -10,19 +12,24 @@
 //        node measure.mjs --scripts <id-prefix>   inline scripts written in one session (first lines)
 //        node measure.mjs --steps <id-prefix> --around <text>   the agent's tool calls (tool, start of its input, errors) and the
 //                                          author's messages, 15 calls before and 15 after the first author message containing <text>
+//        node measure.mjs --steps <id-prefix>#<n>   the prompt and every tool call of the coverage table's row "run <id>#<n>"
+//                                          (the same period as the table)
 //        node measure.mjs --hook <text>           up to 5 fires of one text-injecting hook (name, command or text start):
 //                                          the injected text and the assistant step right after it
 //        node measure.mjs --sources               what each source of context costs (tool results by command and path, attachments,
 //                                          hooks, skill texts, subagent prompts and hand-backs, messages), by kind, session and agent type
 //        node measure.mjs --agents [--task-key <regex>] [--compare YYYY-MM-DD..YYYY-MM-DD] [--json]
 //                                          per subagent type: cost, time, rework, first-pass verdicts (agents.mjs); --rework is the same
+//        node measure.mjs --fails <type> [--out <file>]   the reports in which this reviewer type failed something, each cut to 4000 chars
+//        node measure.mjs --coverage <file> [--part cost|issues]   writes the empty coverage table of the report (coverage.mjs checks it)
 //        node measure.mjs --issues [--out <file>] every author message, rejected tool call and repeated tool error per session,
 //                                          written to a file (default: a temp dir); stdout: the total line and the batches (issues.mjs)
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { agentMetrics } from "./agents.mjs";
+import { agentMetrics, failLines } from "./agents.mjs";
+import { costlyRuns, coverageRows, skeleton } from "./coverage.mjs";
 import { printIssues } from "./issues.mjs";
 import { INLINE_SCRIPT, PROJECTS_DIR, bashHead, loadSessions, relatedDirs } from "./parse.mjs";
 import { sourcesLines } from "./sources.mjs";
@@ -39,6 +46,10 @@ const SMALL_READS = new Set(["grep", "rg", "sed", "cat", "ls", "head", "tail", "
 const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
 const NOT_A_TOOL = new Set(["git", "echo", "python", "python3", "node", "for", "while", "if", "sleep", "cd", "rtk", "printf", "true"]);
 const OWN_GENERIC = new Set(["general-purpose", "claude", "unknown"]);
+
+// --project is for the tests' fixtures.
+const VALUE_OPTIONS = ["sessions", "days", "since", "until", "session", "prompts", "scripts", "steps", "around", "hook", "task-key", "compare", "fails", "out", "coverage", "part", "project"];
+const FLAGS = ["total", "sources", "agents", "rework", "json", "issues", "help"];
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(`--${name}`); return i >= 0 ? (args[i + 1] ?? true) : undefined; };
@@ -104,7 +115,8 @@ function hookGroups(sessions) {
 function load() {
   const { since, until } = window();
   const dirs = projectDirs();
-  const wanted = (THIS ? thisSession() : undefined) ?? opt("session") ?? opt("prompts") ?? opt("scripts") ?? opt("steps");
+  const asked = (THIS ? thisSession() : undefined) ?? opt("session") ?? opt("prompts") ?? opt("scripts") ?? opt("steps")?.split?.("#")[0];
+  const wanted = asked === "current" ? thisSession() : asked;
   const only = typeof wanted === "string" && wanted !== "current" ? wanted : undefined;
   let sessions = dirs.flatMap((dir) => loadSessions(dir, since, only));
   if (wanted === "current") sessions = sessions.sort((a, b) => statSync(b.main.file).mtime - statSync(a.main.file).mtime).slice(0, 1);
@@ -112,6 +124,8 @@ function load() {
   for (const s of sessions) {
     // Claude Code's cost-state covers the whole session, so the script's whole-session cost is kept to compare.
     s.fullCost = sum([s.main, ...s.agents], (p) => sum(p.requests, (r) => r.cost));
+    // Taken before clipping: a session resumed in the window started with its first request, not the first one here.
+    s.startCtx = s.main.requests.find((r) => !r.afterCompact)?.ctx;
     clip(s.main, since, until); s.agents.forEach((a) => clip(a, since, until));
   }
   sessions = sessions.filter((s) => s.main.requests.length || s.agents.some((a) => a.requests.length));
@@ -150,7 +164,7 @@ function sessionStats(s) {
     id: s.id.slice(0, 8), project: (m.cwd ?? s.project).split("/").at(-1), entry: m.entrypoint ?? "?",
     first: (m.prompts.find((p) => p.text.length >= 15) ?? m.prompts[0])?.text ?? reqs[0]?.prompt ?? "", day: reqs[0]?.ts?.slice(5, 10) ?? "",
     steps: reqs.length, cost: sum(reqs, (r) => r.cost), agentCost, agents: s.agents.length,
-    startCtx: reqs.find((r) => !r.afterCompact)?.ctx ?? 0, avgCtx: reqs.length ? sum(reqs, (r) => r.ctx) / reqs.length : 0,
+    startCtx: s.startCtx ?? reqs.find((r) => !r.afterCompact)?.ctx ?? 0, avgCtx: reqs.length ? sum(reqs, (r) => r.ctx) / reqs.length : 0,
     highCtxCost: sum(reqs.filter((r) => r.ctx > T.highCtx), (r) => r.cost),
     compactions: m.compactions.length, compactMs: sum(m.compactions, (c) => c.ms),
     activeH: active / 36e5, spanH: times.length ? (times.at(-1) - times[0]) / 36e5 : 0,
@@ -164,9 +178,13 @@ function sessionStats(s) {
     inline: m.calls.filter((c) => (c.name === "Bash" && INLINE_SCRIPT.test(c.input.command ?? "")) || (/evaluate_script/.test(c.name) && c.inputChars > 800)).length,
     snapshots: m.calls.filter((c) => /take_snapshot/.test(c.name)).length,
     sleeps: bash.filter((c) => /\bsleep\s+\d|while .*; do/.test(c.input.command ?? "")).length,
-    prompts: m.prompts.length, opus: reqs.filter((r) => r.model.includes("opus")).length,
+    prompts: authored(m).length, opus:reqs.filter((r) => r.model.includes("opus")).length,
   };
 }
+
+// Messages the author wrote; a task from an agent or a script is shown with a label and not counted.
+const authored = (m) => m.prompts.filter((p) => !p.byAgent);
+const from = (p) => (p.byAgent ? "not the author: " : "");
 
 function agentRows(sessions) {
   const rows = [];
@@ -304,7 +322,7 @@ function measure({ since, until, sessions, dirs = 1 }) {
   flag("F5", "sleep or wait loops", worst(stats.filter((s) => s.sleeps >= T.sleeps), (s) => s.sleeps), (s) => `${s.id} ${s.sleeps}`);
 
   return {
-    window: `${since.toISOString().slice(0, 10)}..${until.toISOString().slice(0, 10)}`,
+    window: `${day(since)}..${day(until)}`,
     projects: [...new Set(stats.map((s) => s.project))], dirs, sessions: stats.length, agents: agents.length, requests: all.length,
     cost: { total, main: mainCost, agents: total - mainCost, byModel },
     check: { sessions: withState.length, claude: sum(withState, (x) => x.main.claudeCost), script: sum(withState, (x) => x.fullCost) },
@@ -365,8 +383,8 @@ function print(r) {
 
 function printPrompts(sessions) {
   for (const s of sessions) {
-    console.log(`${s.id.slice(0, 8)} ${(s.main.cwd ?? s.project).split("/").at(-1)}: ${s.main.prompts.length} author messages`);
-    for (const p of s.main.prompts) console.log(`[${p.ts.slice(5, 16)}] ${short(p.text, 300)}`);
+    console.log(`${s.id.slice(0, 8)} ${(s.main.cwd ?? s.project).split("/").at(-1)}: ${authored(s.main).length} author messages`);
+    for (const p of s.main.prompts) console.log(`[${p.ts.slice(5, 16)}] ${from(p)}${short(p.text, 300)}`);
     for (const a of s.agents) console.log(`  agent ${a.type} "${short(a.description, 60)}" ${a.requests.length} steps`);
   }
 }
@@ -378,25 +396,39 @@ function printScripts(sessions) {
   }
 }
 
+// One tool call as a line: the tool, the start of its input, and whether it failed.
+function callLine(c) {
+  const i = c.input;
+  const what = i.command ?? i.file_path ?? i.pattern ?? i.url ?? i.description ?? JSON.stringify(i);
+  return `${c.name} ${short(String(what).replace(/^(cd \S+\s*(;|&&)\s*)+/, ""), 120)}${c.denied ? " [denied]" : c.error ? " [error]" : ""}`;
+}
+
+// The subagent run behind a coverage row "run <id>#<n>": its prompt and every tool call.
+function runLines(sessions, key) {
+  const hit = costlyRuns(sessions).find((r) => r.key.endsWith(`#${key.split("#")[1]}`));
+  if (!hit) return [`No run ${key} in this window.`];
+  const { run } = hit;
+  return [
+    `run ${hit.key}: ${run.type} "${short(run.description, 60)}", ${run.requests.length} steps, ${usd(hit.cost)}, ${run.calls.length} tool calls`,
+    `prompt: ${short(run.firstPrompt, 300)}`,
+    ...run.calls.map((c) => `[${c.ts.slice(11, 16)}] ${callLine(c)}`),
+  ];
+}
+
 // What the agent did around one author message: its tool calls with the start of each input, and the author's messages,
 // in order. The script does not judge the steps; the audit reads them to check a finding's cause.
 export function stepsLines(session, query, span = 15) {
   const q = String(query ?? "").toLowerCase();
   const hit = session.main.prompts.find((p) => p.text.toLowerCase().includes(q));
   if (!hit) return [`No author message containing "${query}" in ${session.id.slice(0, 8)}.`];
-  const brief = (c) => {
-    const i = c.input;
-    const what = i.command ?? i.file_path ?? i.pattern ?? i.url ?? i.description ?? JSON.stringify(i);
-    return short(String(what).replace(/^(cd \S+\s*(;|&&)\s*)+/, ""), 120);
-  };
   const calls = session.main.calls;
   const at = calls.findIndex((c) => c.ts >= hit.ts);
-  const from = Math.max(0, (at < 0 ? calls.length : at) - span);
-  const picked = calls.slice(from, (at < 0 ? calls.length : at) + span);
+  const start = Math.max(0, (at < 0 ? calls.length : at) - span);
+  const picked = calls.slice(start, (at < 0 ? calls.length : at) + span);
   const first = picked[0]?.ts ?? hit.ts, last = picked.at(-1)?.ts ?? hit.ts;
   const rows = [
-    ...picked.map((c) => ({ ts: c.ts, line: `${c.name} ${brief(c)}${c.denied ? " [denied]" : c.error ? " [error]" : ""}` })),
-    ...session.main.prompts.filter((p) => p.ts >= first && p.ts <= last || p === hit).map((p) => ({ ts: p.ts, line: `${p === hit ? ">>>" : ">"} author: ${short(p.text, 200)}` })),
+    ...picked.map((c) => ({ ts: c.ts, line: callLine(c) })),
+    ...session.main.prompts.filter((p) => p.ts >= first && p.ts <= last || p === hit).map((p) => ({ ts: p.ts, line: `${p === hit ? ">>>" : ">"} ${from(p) || "author: "}${short(p.text, 200)}` })),
   ].sort((a, b) => a.ts.localeCompare(b.ts));
   return [`${session.id.slice(0, 8)}: ${picked.length} tool calls around "${short(hit.text, 60)}"`, ...rows.map((r) => `[${r.ts.slice(11, 16)}] ${r.line}`)];
 }
@@ -472,15 +504,49 @@ function agentsMode() {
   else printAgents(main, prev);
 }
 
+function printFails(sessions, type) {
+  const lines = failLines(sessions, type), runs = lines.filter((l) => l.startsWith("--- ")).length;
+  if (typeof opt("out") !== "string") return console.log(lines.length ? lines.join("\n") : `No failed reports of "${type}" in this window.`);
+  const text = `${lines.join("\n")}\n`;
+  writeFileSync(opt("out"), text);
+  console.log(`${runs} failed reports of ${type} in ${opt("out")} (~${k(text.length / 4)} tokens)`);
+}
+
+function writeCoverage(data) {
+  const { since, until, sessions } = data, measured = measure(data);
+  const rows = coverageRows({ measured, sessions, part: opt("part"), agentRows: agentMetrics(sessions, { since, until }).rows });
+  writeFileSync(opt("coverage"), skeleton(rows));
+  console.log(`Coverage: ${rows.length} rows to judge in ${opt("coverage")}`);
+}
+
 if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) main();
 
+function checkArgs() {
+  for (let i = 0; i < args.length; i++) {
+    if (!args[i].startsWith("--")) continue;
+    const name = args[i].slice(2);
+    if (VALUE_OPTIONS.includes(name)) i++;
+    else if (!FLAGS.includes(name)) fail(`Unknown option ${args[i]} (--help lists the options)`);
+  }
+}
+
+// The usage is this file's opening comment.
+function usage() {
+  return readFileSync(new URL(import.meta.url), "utf8").split("\nimport ")[0].replace(/^#!.*\n/, "").replace(/^\/\/ ?/gm, "");
+}
+
 function main() {
+  checkArgs();
+  if (opt("help")) return console.log(usage());
   if (opt("agents") || opt("rework")) return agentsMode();
   const data = load();
   if (!data.sessions.length) { console.log("No sessions in this window."); process.exit(0); }
   if (opt("sources")) console.log(sourcesLines(data.sessions, data).join("\n"));
   else if (opt("issues")) printIssues(data.sessions, opt("out"));
+  else if (typeof opt("coverage") === "string") writeCoverage(data);
+  else if (typeof opt("fails") === "string") printFails(data.sessions, opt("fails"));
   else if (typeof opt("hook") === "string") printHook(data.sessions, opt("hook"));
+  else if (String(opt("steps")).includes("#")) console.log(runLines(data.sessions, opt("steps")).join("\n"));
   else if (opt("steps")) for (const s of data.sessions) console.log(stepsLines(s, opt("around")).join("\n"));
   else if (opt("prompts")) printPrompts(data.sessions);
   else if (opt("scripts")) printScripts(data.sessions);

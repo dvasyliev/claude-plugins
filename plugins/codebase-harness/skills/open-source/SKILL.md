@@ -17,6 +17,7 @@ Going public happens once, and what is in the git history goes public with it. T
 - Never rewrite the history, start it over, force-push or change a GitHub setting without the user's explicit yes to that exact step. A yes to one step is not a yes to the next.
 - Never run a force push or a remote branch or tag delete: give the user the exact commands, with a warning of what they overwrite (`references/history-scan.md`, "Push").
 - Before any change to the history, make a backup with `git clone --mirror` (see `references/history-scan.md`) and say where it is.
+- With `.claude/harness.json`, the plugin's guard blocks every command that names a secret env or signing file (`.env`, `*.p12`). Do not work around it: give the user the exact command to run with `!` in front, and go on when they say it is done.
 - Never overwrite a file the project has; offer to add what it misses.
 - Everything the skill writes is in English.
 
@@ -75,7 +76,9 @@ Commit the added and changed files in one commit, `docs: prepare the project to 
 Only for a repository on GitHub. Each step below is its own question; run its command only after a yes to it. Without `gh`, give the user the steps in the GitHub settings instead. In this order:
 
 1. **Push.** A changed history first: the user runs the force push from the commands the skill gives (`references/history-scan.md`, "Push"), and the skill checks the remote after; otherwise `git push` the step 6 commit. With `releases` and `releaseOn: "push"`, a push to the default branch also releases; say so.
-2. **Make it public:** `gh repo edit --visibility public --accept-visibility-change-consequences` (or Settings, General, Danger Zone). Only after the history is fixed and pushed and every leaked key is revoked: once public, anyone can clone it.
+2. **Make it public:** `gh repo edit --visibility public --accept-visibility-change-consequences` (or Settings, General, Danger Zone). Only after the history is fixed and pushed and every leaked key is revoked: once public, anyone can clone it. Before the question, say what else goes public:
+   - Issues, pull requests and the logs of past Actions runs. Offer to check the logs, or delete the runs, first.
+   - After a changed history that held leaked, personal or internal data: the old commits stay reachable on GitHub by their hash and in pull request refs. Offer a new repository for the new history (recommended), or a purge by GitHub Support, before going public.
 3. **Private vulnerability reporting** (security reports reach the maintainers, not a public issue): `gh api -X PUT repos/<owner>/<repo>/private-vulnerability-reporting`.
 4. **Protect the default branch** (no force push, no deletion): `gh api -X POST repos/<owner>/<repo>/rulesets --input -` with:
 

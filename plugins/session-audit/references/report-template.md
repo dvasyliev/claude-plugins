@@ -10,7 +10,18 @@ Every report splits its findings into three levels, **Critical**, **Important** 
 - `cost`: Issue/Fix = the fix, with its finding ID; Saving = ~$/week or minutes.
 - `issues`: Issue/Fix = the mistake, with the quoted author message (for rework: the type and its numbers); Saving or why = the rule it broke, or why it matters (damage, wasted paid step, said N times, the rework $ the fix would remove).
 
-After the three levels, add **Already covered**: one short line per finding that a rule or check already covers and that did not recur after the rule's date (name the rule). A finding the decisions log marks as fixed, but that happened again, goes in its level as "the fix did not work: <entry id>".
+After the three levels, add **Already covered**: one short line per finding that a rule, check or later fix already covers and that did not recur after its date (name the rule or commit). A finding the decisions log marks as fixed, but that happened again, goes in its level as "the fix did not work: <entry id>".
+
+A `cost`, `issues` or `all` report has this section right before Limits: the coverage table with every row judged ("Coverage" in the common rules). The keys and the verdict words stay as the script wrote them. Number the items through the whole report, so `finding 4` means one item.
+
+```markdown
+## Coverage
+
+| Key | Fact | Verdict | Why |
+|:--|:--|:--|:--|
+| signal D1 | general-purpose agents: 1 | finding 4 |  |
+| signal A4 | tool schemas loaded in full and never called: 1 | no problem | <the rule or fact that shows it> |
+```
 
 ## Layout
 
@@ -28,7 +39,7 @@ After the three levels, add **Already covered**: one short line per finding that
 
 - Cost: $<total> API-equivalent (main $<main>, subagents $<agents>), <N> sessions, <N> subagents, <N> steps.
 - Biggest loss: <one line: the finding that costs most, with $>.
-- Do first: <the 1–2 fixes from Critical, with expected saving>.
+- Do first: <1–2 fixes, with expected saving>.
 - Against the last report (<date>): <cost per day then and now, signals that went away or grew, which proposed fixes show in the numbers>. Drop this line when there is no earlier report.
 
 ## 2. Cost and shares
@@ -85,7 +96,8 @@ Per finding, grouped by catalogue letter (A start context, B context in a sessio
 
 ### <ID>. <short name>
 - **Fact:** <number from the script or from reading, with session examples>.
-- **Cause:** <what makes it happen here, after checking the project's instructions>.
+- **Cause:** <what makes it happen here, after checking the project's instructions; or "Supposed: <cause>; to prove it: <what to check>">.
+- **Since then:** <fixes made after the evidence, or "none found">.
 
 Intentional choices (an agent kept on Opus by a project rule, Desktop for a short job): one line each under "Not a problem".
 
@@ -123,7 +135,8 @@ Then the fixes, by saving per week (thresholds in the `cost` skill):
 - Read: <N> sessions with author messages, <N> author messages, <N> rejections, <N> repeated errors (the `Total:` line), in <N> batches.
 - Mistakes: <N> Critical, <N> Important, <N> Minor; <N> of them break a rule that already exists.
 - Rework: <N> subagent types with 30%+ rework or first pass under 60% (the table below).
-- Do first: <the 1–2 Critical fixes>.
+- Your own decisions, not counted as mistakes: <N> messages choosing what runs next or asking for prompts for other sessions.
+- Do first: <1–2 fixes>.
 - Against the earlier period (only on a before/after request): <rework share and first pass of each affected type, and mistakes per level, before → now>.
 
 ## Rework (evidence)
@@ -135,13 +148,13 @@ Rows as `--agents` prints them, worst rework first; with `--compare`, before →
 
 ## Findings and fixes
 
-One list for both kinds of mistake. For an author-caught item: the catalogue ID (I1–I6), the quoted author message (or the rejection or the error), the session ids with the count, what the agent did wrong, and the rule it broke if one exists. For a rework item: D8/D9, the type with its numbers, and the reason from a FAIL report.
+One list for both kinds of mistake. For an author-caught item: the catalogue ID (I1–I6), the quoted author message (or the rejection or the error), the session ids with the count, what the agent did wrong, the rule it broke if one exists, and any fix made since. For a rework item: D8/D9, the type with its numbers, and the reason from a FAIL report.
 
 ### Critical
 
 | # | Issue | Sessions (count) | Change (file and edit) | Why |
 |--:|:--|:--|:--|:--|
-| 1 | <I2: "<quoted message>"> <what the agent did wrong> | <ids> (<N>) | <`path`: the sentence to add at the step where it applies, or the check or hook> | <said N times / broke `<rule file>` / broke, deleted or published / wasted a paid step> |
+| 1 | <I2: "<quoted message>"> <what the agent did wrong> | <ids> (<N>) | <`path`: the sentence to add at the step where it applies, or the check or hook> | <said N times / broke `<rule file>` and what it cost / broke, deleted or published / wasted a paid step> |
 
 ### Important
 
@@ -161,7 +174,8 @@ One list for both kinds of mistake. For an author-caught item: the catalogue ID 
 
 - Read: <N> sessions, <N> author messages (the `Total:` line), in <N> batches.
 - Manual work: <N> Critical, <N> Important, <N> Minor.
-- Do first: <the 1–2 Critical fixes>.
+- Your own decisions, not counted as manual work: <N> messages choosing what runs next or asking for prompts for other sessions.
+- Do first: <1–2 fixes>.
 
 ## Findings and fixes
 
@@ -189,7 +203,7 @@ One list for both kinds of mistake. For an author-caught item: the catalogue ID 
 
 - Instructions: <N> files, ~<N> tokens, ~<N> loaded in every session (the script).
 - Findings: <N> Critical, <N> Important, <N> Minor.
-- Do first: <the 1–2 Critical fixes>.
+- Do first: <1–2 fixes>.
 
 ## Findings and fixes
 
@@ -220,7 +234,8 @@ One list for both kinds of mistake. For an author-caught item: the catalogue ID 
 
 - Cost: $<total>, <N> sessions. Messages read: <N>. Instructions: <N> files.
 - Found: <N> Critical, <N> Important, <N> Minor.
-- Do first: <the 1–2 fixes>.
+- Your own decisions, not counted as mistakes or manual work: <N> messages choosing what runs next or asking for prompts for other sessions.
+- Do first: <1–2 fixes>.
 
 ## Plan
 

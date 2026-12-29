@@ -69,18 +69,25 @@ const field = (text, name) => new RegExp(`^${name}:\\s*["']?([^"'\\n]+)`, "m").e
 // Names of the agents and skills a text may point to: the project's, the user's and the installed plugins'.
 function knownNames(root, home, index) {
   const agents = new Set(BUILTIN_AGENTS), skills = new Set();
+  // Subfolders hold agents only under .claude/agents/ and a plugin's agents/; elsewhere an `agents` folder is anything.
+  const nestedIn = (path) => /(^|\/)\.claude\/agents\//.test(path) || /(^|\/)agents\//.test(path) && plugins.some((p) => path.startsWith(`${p}agents/`));
+  let plugins = [];
+  const pluginDirs = (paths) => paths.flatMap((p) => /^(.*?)\.claude-plugin\/plugin\.json$/.exec(p)?.[1] ?? []);
   const add = (path, file) => {
-    const agent = /(^|\/)agents\/([^/]+)\.md$/.exec(path), skill = /(^|\/)skills\/([^/]+)\/SKILL\.md$/.exec(path), command = /(^|\/)commands\/([^/]+)\.md$/.exec(path);
-    if (agent) for (const n of [agent[2], field(read(file), "name")]) n && agents.add(n.toLowerCase());
+    const agent = (nestedIn(path) ? /([^/]+)\.md$/ : /(?:^|\/)agents\/([^/]+)\.md$/).exec(path), skill = /(^|\/)skills\/([^/]+)\/SKILL\.md$/.exec(path), command = /(^|\/)commands\/([^/]+)\.md$/.exec(path);
+    if (agent) for (const n of [agent[1],field(read(file), "name")]) n && agents.add(n.toLowerCase());
     if (skill) for (const n of [skill[2], field(read(file), "name")]) n && skills.add(n.toLowerCase());
     if (command) skills.add(command[2].toLowerCase());
   };
+  plugins = pluginDirs(index);
   for (const path of index) add(path, join(root, path));
   // A linked skill folder is one entry for Git, so the project's skills are also listed from the folder itself.
   const own = join(root, ".claude", "skills");
   if (existsSync(own)) for (const n of readdirSync(own)) skills.add(n.toLowerCase());
   for (const dir of [join(home, ".claude", "agents"), join(home, ".claude", "skills"), join(home, ".claude", "plugins"), join(home, ".claude", "commands")]) {
-    for (const path of walk(dir, join(home, ".claude"))) add(path, join(home, ".claude", path));
+    const found = walk(dir, join(home, ".claude")).map((p) => `.claude/${p}`);
+    plugins = pluginDirs(found);
+    for (const path of found) add(path, join(home, path));
     if (dir.endsWith("skills") && existsSync(dir)) for (const n of readdirSync(dir)) skills.add(n.toLowerCase());
   }
   return { agents, skills };
@@ -243,12 +250,12 @@ function orphans(root, index, vendored) {
 
 function models(root, index, files) {
   const declared = new Map();
-  for (const path of index.filter((p) => /^\.claude\/agents\/[^/]+\.md$/.test(p))) {
+  for (const path of index.filter((p) => /^\.claude\/agents\/.+\.md$/.test(p))) {
     const text = read(join(root, path));
     const model = new RegExp(FAMILY, "i").exec(field(text, "model") ?? "")?.[0].toLowerCase();
     if (model) for (const name of [basename(path, ".md"), field(text, "name")]) name && declared.set(name, model);
   }
-  const named = new RegExp(`\`(?:\\.claude/agents/)?([\\w-]+)(?:\\.md)?\`(?:\\s+(?:sub)?agent)?(?:\\s*\\([^()]*?|,\\s*)\\b(${FAMILY})\\b`, "gi");
+  const named = new RegExp(`\`(?:\\.claude/agents/(?:[\\w-]+/)*)?([\\w-]+)(?:\\.md)?\`(?:\\s+(?:sub)?agent)?(?:\\s*\\([^()]*?|,\\s*)\\b(${FAMILY})\\b`, "gi");
   const negated = new RegExp(`\\b(never|not|was|instead of)\\s+(${FAMILY})$`, "i");
   return files.flatMap(({ path, text }) => proseLines(text).flatMap(({ line, n }) => [...line.matchAll(named)]
     .filter((m) => !negated.test(m[0]) && declared.has(m[1]) && declared.get(m[1]) !== m[2].toLowerCase())

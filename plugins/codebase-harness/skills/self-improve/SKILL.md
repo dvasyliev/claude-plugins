@@ -44,7 +44,7 @@ For each approved fix, pick the case:
 
 - Harness is broken (a symptom from `references/symptoms.md`): check the causes listed under that symptom one by one and fix the one you confirm.
 - Harness lacked a rule: put it where the **Lint rules** line of the `stack-*.md` rule says if a machine can check it, in a file under `.claude/rules/` if it applies to one folder, in `CLAUDE.md` only if it applies to the whole project.
-- The file belongs to the harness template (listed by `.claude/harness.json`, or a hook, rule or skill the template installs): make the fix in the template with `/codebase-harness:setup` ("Improving the harness itself"), then update this project from it. A fix made only here is lost on the next update.
+- The file belongs to the harness template (listed by `.claude/harness.json`, or a hook, rule or skill the template installs): make the fix in the template with `/codebase-harness:setup` ("Improving the harness itself"), then update this project from it. A fix made only here reaches no other project, and may conflict when an update merges the file; the plugin's own hooks cannot be fixed here at all.
 
 <!-- Hard rules: these limits keep each fix small and stop the agent from making a check weaker just to make it pass. -->
 

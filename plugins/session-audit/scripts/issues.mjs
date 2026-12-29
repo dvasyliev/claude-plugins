@@ -20,7 +20,10 @@ const inputHead = (c) => short(c.input.command ?? c.input.file_path ?? c.input.u
 function rejectionReason(c) {
   const said = USER_SAID.exec(c.errorText ?? "")?.[1];
   if (said?.trim()) return `reason: ${short(said, 300)}`;
-  return /doesn't want to proceed/.test(c.errorText ?? "") ? "no reason given" : "refused by a rule or hook";
+  if (/doesn't want to proceed/.test(c.errorText ?? "")) return "no reason given";
+  // A hook's text starts with "PreToolUse:<tool> hook error: [<command>]: ", which says nothing about why.
+  const why = short((c.errorText ?? "").replace(/^\S+ hook error: (\[[^\]]*\]: )?/, ""), 200);
+  return why ? `refused by a rule or hook: ${why}` : "refused by a rule or hook";
 }
 
 // Tool errors whose first line repeats 2+ times in the session: [first line, count].
@@ -73,7 +76,7 @@ function dialogAnswers(calls) {
 // One block of lines per session with an author message beyond the first, a dialog answer, or a message another
 // session repeats. `message` marks the author-message lines.
 export function issueBlocks(sessions) {
-  const all = sessions.flatMap((s) => s.main.prompts.map((p) => Object.assign(p, { session: s.id.slice(0, 8) })));
+  const all = sessions.flatMap((s) => s.main.prompts.filter((p) => !p.byAgent).map((p) => Object.assign(p, { session: s.id.slice(0, 8) })));
   const similar = similarMessages(all);
   const repeated = new Set([...similar].flatMap(([m, earlier]) => (m.session === earlier.session ? [] : [m.session, earlier.session])));
   const blocks = [];
@@ -82,13 +85,16 @@ export function issueBlocks(sessions) {
     const answers = dialogAnswers(m.calls);
     const denied = m.calls.filter((c) => c.denied);
     const errors = repeatedErrors(m.calls);
-    // A one-message session is a run nobody answered, unless something in it went wrong.
-    if (!m.prompts.length || (m.prompts.length < 2 && !answers.length && !denied.length && !errors.length && !repeated.has(s.id.slice(0, 8)))) continue;
+    // A session with only the message that started it is a run nobody answered, unless something in it went wrong.
+    const authored = m.prompts.filter((p) => !p.byAgent);
+    const unanswered = !authored.length || (authored.length === 1 && authored[0] === m.prompts[0]);
+    if (!m.prompts.length || (unanswered && !answers.length && !denied.length && !errors.length && !repeated.has(s.id.slice(0, 8)))) continue;
     const events = [
       ...m.prompts.flatMap((p, i) => {
         const like = similar.get(p);
         const repeat = like ? ` (similar to ${like.session} [${like.ts.slice(5, 16)}])` : "";
-        const msg = { ts: p.ts, line: `[${p.ts.slice(5, 16)}] ${short(p.text, MESSAGE_CHARS)}${repeat}`, message: true };
+        const who = p.byAgent ? "not the author: " : "";
+        const msg = { ts: p.ts, line: `[${p.ts.slice(5, 16)}] ${who}${short(p.text, MESSAGE_CHARS)}${repeat}`, message: !p.byAgent };
         if (!i) return [msg];
         const said = p.said && p.text.length <= SHORT_MESSAGE ? [{ ts: p.ts, line: `  said: ${short(p.said, 300)}` }] : [];
         return [{ ts: p.ts, line: lastAction(m.calls, p.ts, m.prompts[i - 1].ts) }, ...said, msg];
@@ -101,7 +107,7 @@ export function issueBlocks(sessions) {
       ...events,
       ...errors.map(([line, n]) => ({ line: `error ${n}×: ${line}` })),
     ];
-    blocks.push({ id: s.id.slice(0, 8), lines: rows.map((r) => r.line), message: rows.map((r) => !!r.message), messages: m.prompts.length, rejections: denied.length, errors: errors.length });
+    blocks.push({ id: s.id.slice(0, 8), lines: rows.map((r) => r.line), message: rows.map((r) => !!r.message), messages: authored.length, rejections: denied.length, errors: errors.length });
   }
   return blocks;
 }
