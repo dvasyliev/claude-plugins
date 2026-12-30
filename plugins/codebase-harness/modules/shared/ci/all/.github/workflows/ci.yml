@@ -113,9 +113,13 @@ jobs:
           exit $status
 
       # With `e2eOn: "ci"` in .claude/harness.json (the playwright module), the whole end-to-end
-      # suite runs here, and only the changed test files run before a push.
+      # suite runs here, and only the changed test files run before a push. With "ci-weekly" it does not
+      # run on a push to main, only on pull requests, every Monday and by hand, to save Actions minutes.
       - id: e2e
-        run: echo "on=$(jq -r '.e2eOn // "push"' .claude/harness.json 2>/dev/null)" >> "$GITHUB_OUTPUT"
+        run: |
+          on=$(jq -r '.e2eOn // "push"' .claude/harness.json 2>/dev/null || true)
+          if [ "$on" = ci-weekly ] && [ "$GITHUB_EVENT_NAME" != push ]; then on=ci; fi
+          echo "on=$on" >> "$GITHUB_OUTPUT"
       - if: steps.e2e.outputs.on == 'ci'
         run: |
           if [ -f pnpm-lock.yaml ]; then pnpm exec playwright install --with-deps

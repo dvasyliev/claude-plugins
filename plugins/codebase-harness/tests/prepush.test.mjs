@@ -152,11 +152,11 @@ test('a release commit on top of the code that passed skips the tests; other cha
   assert.equal(pushSha(commit('fix: other')), true);
 });
 
-test('e2eOn ci runs only the test files changed since the remote commit', () => {
+for (const e2eOn of ['ci', 'ci-weekly']) test(`e2eOn ${e2eOn} runs only the test files changed since the remote commit`, () => {
   const dir = setup();
   const harness = join(dir, '.claude', 'harness.json');
   const json = JSON.parse(readFileSync(harness, 'utf8'));
-  json.e2eOn = 'ci';
+  json.e2eOn = e2eOn;
   writeFileSync(harness, JSON.stringify(json, null, 2) + '\n');
   // A fake verify.sh that logs its arguments.
   writeFileSync(join(dir, '.githooks', 'verify.sh'), `#!/bin/sh\necho "$@" >> "${dir}/verify.log"\n`);

@@ -111,7 +111,7 @@ test('a react + python project with the old modules updates to the new ones that
       types: 'npm run -s typecheck', knip: 'npm run -s knip', test: 'npm run -s test',
       basedpyright: 'uv run basedpyright', vulture: 'uv run vulture app --min-confidence 80',
       deptry: 'uv run deptry . --experimental-namespace-package', imports: 'uv run lint-imports',
-      pytest: 'uv run pytest || [ $? -eq 5 ]', 'file-size': 'bash .claude/checks/file-size.sh app',
+      pytest: 'uv run pytest -n 4 || [ $? -eq 5 ]', 'file-size': 'bash .claude/checks/file-size.sh app',
     },
   );
   const files = (d) => Object.fromEntries(readdirSync(d, { recursive: true, withFileTypes: true })
@@ -422,6 +422,25 @@ test('playwright keeps e2eOn: push by default, the answer survives an update, an
   r = apply(dir, { modules: ['core', 'oxlint'] });
   assert.equal(r.status, 0, r.stderr);
   assert.equal('e2eOn' in harnessJson(dir), false);
+});
+
+test('e2eOn ci-weekly adds the weekly run to ci.yml, and another answer takes it back', () => {
+  const dir = makeProject({ 'package.json': REACT_PKG });
+  const ci = () => readFileSync(join(dir, '.github/workflows/ci.yml'), 'utf8');
+  const run = (answers) => {
+    const r = apply(dir, answers);
+    assert.equal(r.status, 0, r.stderr);
+  };
+  run({ stacks: ['react'], modules: ['core', 'oxlint', 'ci', 'playwright'], e2eOn: 'ci' });
+  const plain = ci();
+  assert.doesNotMatch(plain, /schedule:|workflow_dispatch:/);
+  run({ e2eOn: 'ci-weekly' });
+  assert.match(ci(), /\n  pull_request:\n  schedule:\n    - cron: "0 4 \* \* 1".*\n  workflow_dispatch:\n\npermissions:/);
+  const weekly = ci();
+  run({});
+  assert.equal(ci(), weekly, 'an update changes nothing');
+  run({ e2eOn: 'ci' });
+  assert.equal(ci(), plain);
 });
 
 test('releases applies the script, the step and the release script; releaseOn defaults to push', () => {

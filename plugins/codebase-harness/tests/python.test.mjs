@@ -177,18 +177,16 @@ test('uv adds the dev dependencies the project lacks, and nothing when it has th
 
 const TEST_MODULES = ['core', 'ruff', 'tsc', 'basedpyright', 'vitest', 'pytest', 'knip', 'vulture', 'deptry', 'dupes'];
 
-test('python-only: pytest, vulture, deptry, jscpd through npx, and the reports', () => {
+test('python-only: pytest, vulture, deptry, the dupes script, and the reports', () => {
   const dir = makeProject({ 'pyproject.toml': PYPROJECT });
   const r = apply(dir, { stacks: ['python'], modules: TEST_MODULES, srcDirs: { python: ['app', 'tools'] } });
   assert.equal(r.status, 0, r.stderr);
   const { checks, reports } = harnessJson(dir);
   const command = (name) => checks.find((c) => c.name === name)?.command;
-  // Code only: no Markdown, HTML, CSS or JSON (.claude/harness.json sits in .claude/, a source folder when the
-  // project keeps scripts there).
-  assert.equal(command('dupes'), 'npx -y jscpd@5.4.3 app tools --threshold 0 --reporters console --format "javascript,typescript,jsx,tsx,python,rust,swift,kotlin" --ignore "**/target/**,**/.build/**,**/DerivedData/**"');
+  assert.equal(command('dupes'), 'bash .claude/checks/dupes.sh');
   assert.equal(command('vulture'), 'uv run vulture app tools --min-confidence 80');
   assert.equal(command('deptry'), 'uv run deptry . --experimental-namespace-package');
-  assert.equal(command('pytest'), 'uv run pytest || [ $? -eq 5 ]');
+  assert.equal(command('pytest'), 'uv run pytest -n 4 || [ $? -eq 5 ]');
   assert.equal(checks.find((c) => c.name === 'pytest').turnCommand, 'bash .claude/hooks/pytest-if-py-changed.sh');
   assert.ok(existsSync(join(dir, '.claude/hooks/pytest-if-py-changed.sh')));
   assert.equal(command('basedpyright'), 'uv run basedpyright');
@@ -220,9 +218,9 @@ test('React and Python: dupes is a package.json script covering both stacks, tes
   const { checks } = harnessJson(dir);
   assert.equal(checks.find((c) => c.name === 'dupes').command, 'npm run -s dupes');
   assert.equal(checks.find((c) => c.name === 'test').command, 'npm run -s test');
-  assert.equal(checks.find((c) => c.name === 'pytest').command, 'uv run pytest || [ $? -eq 5 ]');
+  assert.equal(checks.find((c) => c.name === 'pytest').command, 'uv run pytest -n 4 || [ $? -eq 5 ]');
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-  assert.match(pkg.scripts.dupes, /src app tools/);
+  assert.equal(pkg.scripts.dupes, 'bash .claude/checks/dupes.sh');
   assert.equal('pytest' in pkg.scripts, false);
 });
 
@@ -272,8 +270,6 @@ test('an update that passes only the python srcDirs keeps the react ones', () =>
   assert.equal(r.status, 0, r.stderr);
   assert.equal(apply(dir, { srcDirs: { python: ['app', 'tools'] } }).status, 0);
   assert.deepEqual(harnessJson(dir).srcDirs, { react: ['web'], python: ['app', 'tools'] });
-  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-  assert.match(pkg.scripts.dupes, /jscpd web app tools /);
 });
 
 test('file-size checks the python folders only', () => {

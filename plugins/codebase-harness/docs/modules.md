@@ -56,7 +56,7 @@ For every stack, unless the row says otherwise.
 | `ui-check` | For an app with a user interface: Claude looks at screenshots of every changed state, light and dark, before a feature is done, and shows you a few. Blocks a merge or a push of UI changes to the main branch when there are no newer screenshots. | Suggested when the project has a user interface |
 | `local` | [Local mode](#local-mode) for a project that is not yours. Claude follows the project's own style, makes a branch for each feature, and leaves no trace of the harness or of Claude in commits and pull requests. | Optional |
 | `editor` | For VS Code, Cursor and Windsurf (`.vscode/settings.json`): groups config files under their package file (`package.json`, `pyproject.toml`, `Cargo.toml`, `Package.swift`, `settings.gradle.kts`) and `.gitignore` in the file tree, and hides cache and build folders. Setup asks which of the two you want. Your own settings stay. | Suggested with a `.vscode/` folder |
-| `dupes` | Finds copied code in JavaScript, TypeScript, Python, Rust, Swift and Kotlin files (jscpd). | Recommended |
+| `dupes` | Finds new copied code in JavaScript, TypeScript, Python, Rust, Swift and Kotlin files (jscpd) and stops a commit by Claude that brings it. | Recommended |
 | `env-sync` | JavaScript and Python. Fails when `.env.example` and your local env file differ in variables, or the code reads a variable neither has, so the example never goes stale. Reads only names, never values, and only the code in your source folders, minus the paths you list in `.harness-env-sync-ignore` (vendored code); a `$NAME` line there is a variable only your tests set. Gives Claude a rule to keep the two files in one order, name variables after their provider and group them with a comment. | Recommended |
 | `commitlint` | Checks that commit messages follow one format. | Recommended |
 | `pre-commit` | Before each commit, looks for passwords and keys and checks the changed files. | Recommended |
@@ -130,7 +130,7 @@ Setup asks where they go: into the project's `.claude/skills/` (the default; tea
 | `vulture` | Finds Python code nobody uses. | Recommended |
 | `deptry` | Finds Python packages that are unused, missing, or used but not listed. | Recommended |
 | `import-linter` | Checks the imports: the default contracts from the structure rule (shared never imports a unit, no cycles between units), plus the project's own, as written in `.importlinter` or `[tool.importlinter]` in `pyproject.toml`. Offered when the code has two or more units or packages. | Optional |
-| `pytest` | Runs unit tests (pytest), with coverage and mocked HTTP: at the end of a turn only those the changed code affects (pytest-testmon), all of them before a push. | Recommended |
+| `pytest` | Runs unit tests (pytest), with coverage and mocked HTTP: at the end of a turn only those the changed code affects (pytest-testmon), all of them before a push, in 4 processes (pytest-xdist). | Recommended |
 | `python-practices` | Gives Claude guides for Python: patterns to avoid, code style, errors, project structure, retries and tests. Calls to other services get time limits, and retries only inside a service's client. | Recommended |
 
 ### Rust

@@ -1,5 +1,41 @@
 # Changelog
 
+## 3.39.1 (2026-12-30)
+
+### Fixes
+
+- stop knip failing on jscpd in node projects (151be76)
+
+## 3.39.0 (2026-12-30)
+
+### Features
+
+- offer end-to-end tests on CI weekly instead of on every push (9515ee4)
+
+## 3.38.0 (2026-12-30)
+
+### Features
+
+- look for what a feature's new routes do besides their result (27917ec)
+
+## 3.37.0 (2026-12-30)
+
+### Features
+
+- stop a commit by Claude that brings copied code (9bf1e99)
+
+## 3.36.0 (2026-12-30)
+
+### Features
+
+- review a feature's whole diff before the security review (0792276)
+
+## 3.35.0 (2026-12-29)
+
+### Features
+
+- run the full pytest suite in 4 processes and agents' runs through testmon (a671e49)
+
 ## 3.34.2 (2026-12-29)
 
 ### Fixes

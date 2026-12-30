@@ -3,7 +3,8 @@
 # Next.js, React, Python, React + Python, Node, Python + Node, React + Electron and Next.js + Electron
 # project (.github/smoke/scaffold.sh), installs the harness with every module and its packages,
 # expects the project's own `check` script to be green, then runs the harness again and expects no
-# change, so a broken apply.mjs or module never reaches a release.
+# change, so a broken apply.mjs or module shows up. In this private repo, where minutes are limited, it runs on
+# pull requests only; the public copy, where they are free, runs it on every push (each morning's publish).
 name: CI
 
 on:
@@ -52,6 +53,7 @@ jobs:
 
   smoke:
     name: smoke (${{ matrix.framework }})
+    if: github.event_name == 'pull_request' || github.repository != 'dvasyliev/claude-plugins-dev'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:

@@ -17,7 +17,8 @@ refs=$(cat)
 
 # `e2eOn` in .claude/harness.json: "push" (the default) runs the whole suite here;
 # "ci" runs here only the test files changed since the remote's commit, and CI runs
-# the whole suite.
+# the whole suite after it; "ci-weekly" is the same here, but CI runs the whole suite
+# only on pull requests and every Monday.
 e2e_on=$(node -e 'try { process.stdout.write(require("./.claude/harness.json").e2eOn ?? "push") } catch { process.stdout.write("push") }' 2>/dev/null)
 [ -n "$e2e_on" ] || e2e_on=push
 
@@ -81,7 +82,7 @@ wait_for_ports() {
 	done
 }
 
-# With e2eOn "ci": the commit the remote has, to find the test files changed since
+# With e2eOn "ci" or "ci-weekly": the commit the remote has, to find the test files changed since
 # (the first ref that updates a branch; a new branch compares with origin's default).
 changed_since() {
 	while read -r _ _ _ remote; do
@@ -105,8 +106,8 @@ run_tests() {
 
 if $same; then
 	echo "pre-push: this code already passed npm run verify; skipping it"
-elif [ "$e2e_on" = ci ]; then
-	# Only the changed test files; CI runs the whole suite after the push.
+elif [ "$e2e_on" = ci ] || [ "$e2e_on" = ci-weekly ]; then
+	# Only the changed test files; CI runs the whole suite.
 	wait_for_ports || exit 1
 	base=$(changed_since)
 	echo "pre-push: running the end-to-end tests changed since ${base%"${base#???????}"} (CI runs them all)"

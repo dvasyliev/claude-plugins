@@ -1,6 +1,6 @@
 ---
 name: feature
-description: Use when building any user-facing feature, from the request to the last commit - spec, plan, tests first, browser check, end-to-end tests, screenshots, security review and improving the harness.
+description: Use when building any user-facing feature, from the request to the last commit - spec, plan, tests first, browser check, end-to-end tests, screenshots, change review, security review and improving the harness.
 ---
 
 # Building a feature
@@ -24,6 +24,13 @@ Every turn re-reads the whole conversation, so a feature built after another one
 Start from the feature's spec in `docs/superpowers/specs/`, if it has one. A draft, a mock-up or a list of decisions in the request is input, not the spec: check it against the code.
 
 List the **places** the feature touches: find where the most similar existing feature appears in the code (screens, menus, shortcuts, search, settings, notifications). One line each: what the new feature does there, or "not here" and what the user sees instead. Note what existing code is reused and what the feature replaces.
+
+List the **side effects**: for every existing function, service or store the feature reaches in a new way (a new caller, another kind of input, another route to the same data), read its code and its other callers.
+
+- What else it does besides its result: saves, remembers, sends, counts, notifies, caches.
+- What the usual route checks or leaves out first, and whether the new route still does.
+
+One line each, with what must hold for the feature. Every one that could go wrong gets a test in the plan.
 
 Specs and plans go where superpowers puts them, in the docs language given in `.claude/rules/harness/harness.md`: a spec (from `superpowers:brainstorming` or written by hand) in `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, a plan in `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md` with the `writing-plans` header and a `**Spec:**` line pointing to its spec.
 
@@ -66,13 +73,27 @@ Drive the feature as the project's browser or app rule says (`browser-check.md`,
 
 With `playwright`: write them for the feature's happy paths only, one per main scenario.
 
-Run them as `tests-e2e.md` says: the feature's own specs while working, then the whole suite once before the last commit (with `e2eOn: "ci"` in `.claude/harness.json`, only the feature's own specs: CI runs the whole suite). After every run, read its log for errors; a run that passes but logs an error the feature caused is not done.
+Run them as `tests-e2e.md` says: the feature's own specs while working, then the whole suite once before the last commit (with `e2eOn: "ci"` or `"ci-weekly"` in `.claude/harness.json`, only the feature's own specs: CI runs the whole suite). After every run, read its log for errors; a run that passes but logs an error the feature caused is not done.
 
 ## UI check (with `ui-check`)
 
 With `ui-check`, and when the feature changes anything the user sees: this step is required, also when every test is green and when the browser check already passed. Commit the UI code, then follow `.claude/rules/harness/ui-check.md`: a screenshot of every state on an `- expect:` line, light and dark, and an existing counterpart to compare with; open each one. It stays with you, not the subagents. It is the same through a pull request, a worktree or straight on `main`: do it before the last commit and before any merge or push; when a later step changes the UI again, take the affected screenshots again.
 
 Show 2–4 of them, made small, in the final report, and write in the pull request's description what you looked at.
+
+## Change review
+
+Once the feature's code is committed, and before the security review, a push or a pull request, read the feature's whole diff yourself, also when subagents or a final review already looked at it:
+
+- **Every file has a reason:** start from the list of changed files (`git diff --stat` against the commit the feature started from). Undo what the feature does not need: existing code moved, renamed or rewritten along the way, a changed signature nothing uses.
+- **Nothing extra:** no code nobody calls, no value or option with only one possible case, no copy of something the project already has.
+- **Edge cases:** walk each new list, selection, bulk action and load through: nothing left, exactly one left, a page that adds nothing new while more remain, a failed or late answer, and the state after each.
+
+- **Side effects:** check the spec's list against the final code, and add what the code reaches now and the list does not name.
+
+For a **big** feature, also give a fresh subagent the diff and the code, without your list or conclusions, and one question: which existing rules, checks and protections of the project does this change get round, and what else now happens on its new routes that nobody asked for? For each answer it names the input, the code path and the wrong result.
+
+A suspected bug is only a guess until a test fails because of it: write that test first, then fix it. When the test passes, leave the code alone. Look for a confirmed bug in every other place or app that does the same thing.
 
 ## Security review (with `security` or `local`)
 

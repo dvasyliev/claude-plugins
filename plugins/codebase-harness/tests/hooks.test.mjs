@@ -646,7 +646,7 @@ const own = (name) => ({
 
 test('every hook does nothing in a project without .claude/harness.json', () => {
   const dir = makeProject({});
-  for (const [name, input] of [['guard', forcePush], ['session-start', ''], ['format-lint-file', JSON.stringify({ tool_input: { file_path: join(dir, 'a.ts') } })], ['check-all', '{}'], ['context-size', '{}'], ['ui-check', '{}']]) {
+  for (const [name, input] of [['guard', forcePush], ['session-start', ''], ['format-lint-file', JSON.stringify({ tool_input: { file_path: join(dir, 'a.ts') } })], ['check-all', '{}'], ['context-size', '{}'], ['dupes', '{}'], ['ui-check', '{}']]) {
     const r = run(dir, name, [], input);
     assert.deepEqual([name, r.status, r.stdout, r.stderr], [name, 0, '', '']);
   }
@@ -684,7 +684,7 @@ test('hooks.json registers each hook through run.sh, and every name it passes is
   const { hooks } = JSON.parse(readFileSync(join(root, 'hooks/hooks.json'), 'utf8'));
   assert.deepEqual(Object.keys(hooks).sort(), ['PostToolUse', 'PreToolUse', 'SessionStart', 'Stop', 'UserPromptSubmit']);
   const names = Object.values(hooks).flat().flatMap((e) => e.hooks.map((h) => h.command.match(/\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/run\.sh" (\S+)/)?.[1]));
-  assert.deepEqual(names.sort(), ['check-all', 'context-size', 'format-lint-file', 'guard', 'session-start', 'ui-check']);
+  assert.deepEqual(names.sort(), ['check-all', 'context-size', 'dupes', 'format-lint-file', 'guard', 'session-start', 'ui-check']);
   for (const name of names) assert.ok(existsSync(join(root, 'hooks', `${name}.sh`)) || existsSync(join(root, 'modules/shared/core/all/.claude/hooks', `${name}.sh`)), name);
 });
 

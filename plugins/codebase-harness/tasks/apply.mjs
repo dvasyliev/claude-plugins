@@ -224,7 +224,10 @@ const knownSkills = new Set(Object.values(catalog.modules).flatMap((m) => [m, ..
 const installedSkills = new Set([...skills.map((e) => e.skill), ...answers.skipSkills]);
 const placed = placeTransform(folder, folderStack);
 const transform = (path, text) => {
-  const out = path in scopes ? scopeRule(placed(path, text), scopes[path]) : placed(path, text);
+  let out = path in scopes ? scopeRule(placed(path, text), scopes[path]) : placed(path, text);
+  // The weekly run of the whole end-to-end suite; its e2e step skips the suite on a push.
+  if (path === ".github/workflows/ci.yml" && applied("playwright") && answers.e2eOn === "ci-weekly")
+    out = out.replace("  pull_request:\n", '  pull_request:\n  schedule:\n    - cron: "0 4 * * 1" # every Monday: the whole end-to-end suite\n  workflow_dispatch:\n');
   // Xcode and the simulators are only on a macOS runner.
   if (path === ".github/workflows/ci.yml" && stackIds.includes("swift")) return out.replace("runs-on: ubuntu-latest", "runs-on: macos-latest");
   return path.startsWith(".claude/rules/") ? onlyInstalledSkills(out, knownSkills, installedSkills) : out;

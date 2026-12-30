@@ -859,7 +859,7 @@
       "devDependencies": ["deptry"]
     },
     "dupes": {
-      "description": "jscpd: duplicated JavaScript, TypeScript, Python, Rust, Swift and Kotlin code in the source folders, checked at the end of every turn. Often red in older projects.",
+      "description": "jscpd: new copied JavaScript, TypeScript, Python, Rust, Swift and Kotlin code (15 lines or more, outside tests) that the last commit does not have, checked at the end of every turn and before each `git commit` Claude makes. Older copies do not count.",
       "group": "shared",
       "root": true,
       "category": "code-health",
@@ -872,9 +872,8 @@
       },
       "scripts": {
         "dupes": {
-          "command": "jscpd {srcDirs} --threshold 0 --reporters console --format \"javascript,typescript,jsx,tsx,python,rust,swift,kotlin\" --ignore \"**/target/**,**/.build/**,**/DerivedData/**\"",
-          "npx": "jscpd@5.4.3",
-          "description": "duplicated code (jscpd)"
+          "command": "bash .claude/checks/dupes.sh",
+          "description": "new copied code (jscpd)"
         }
       },
       "checks": [
@@ -1032,8 +1031,8 @@
       "recommended": true,
       "scripts": {
         "pytest": {
-          "command": "uv run pytest || [ $? -eq 5 ]",
-          "description": "all Python tests (pytest); green with none yet (exit 5, no tests collected)"
+          "command": "uv run pytest -n 4 || [ $? -eq 5 ]",
+          "description": "all Python tests (pytest), in 4 processes (pytest-xdist); green with none yet (exit 5, no tests collected)"
         },
         "pytest-changed": {
           "command": "bash .claude/hooks/pytest-if-py-changed.sh",
@@ -1053,7 +1052,7 @@
           "command": "uv run pytest --cov=. --cov-report=term:skip-covered"
         }
       ],
-      "devDependencies": ["pytest", "pytest-cov", "pytest-testmon", "responses"],
+      "devDependencies": ["pytest", "pytest-cov", "pytest-testmon", "pytest-xdist", "responses"],
       "gitignore": ["/.coverage", "/.testmondata*"],
       "audit": [".claude/rules/harness/tests-python.md"]
     },

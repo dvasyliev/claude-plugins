@@ -12,7 +12,8 @@
     "server-only",
     "@eloqnt/cli",
     "@eloqnt/format-i18next-json",
-    "eslint-plugin-i18next"
+    "eslint-plugin-i18next",
+    "jscpd"
   ],
   "ignoreBinaries": ["playwright"],
   "ignore": [".claude/**", ".eloqnt/**"]

@@ -155,13 +155,6 @@ test('chooseModules in a folder detects next-docs from the folder', () => {
   assert.ok(modules.some(([id]) => id === 'next-docs'));
 });
 
-test('dupes at the root covers the folder dirs', () => {
-  const { modules } = chooseModules({ catalog: real, answers: { modules: ['dupes', 'oxlint'] }, stackIds: ['node'],
-    srcDirs: { node: ['src'] }, pkg: {}, extraDirs: ['apps/reports/app'] });
-  const dupes = modules.find(([id]) => id === 'dupes')[1];
-  assert.match(dupes.scripts.dupes.command, /apps\/reports\/app/);
-});
-
 test('prettier is not a folder module', () => {
   const { modules } = chooseModules({ catalog: real, answers: { modules: ['prettier', 'oxlint'] }, stackIds: ['nextjs'],
     srcDirs: { nextjs: ['app'] }, pkg: {}, has: () => false, folder: 'apps/reports' });

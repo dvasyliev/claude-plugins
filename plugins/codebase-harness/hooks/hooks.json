@@ -1,5 +1,5 @@
 {
-  "description": "The harness hooks: session state, guard, format and lint after an edit, the checks at the end of a turn, the context-size warning, the screenshots before a merge or a push to the default branch. Each does nothing in a project without .claude/harness.json.",
+  "description": "The harness hooks: session state, guard, format and lint after an edit, the checks at the end of a turn, the context-size warning, copied code before a commit, the screenshots before a merge or a push to the default branch. Each does nothing in a project without .claude/harness.json.",
   "hooks": {
     "SessionStart": [
       {
@@ -20,6 +20,10 @@
       {
         "matcher": "Bash",
         "hooks": [{ "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" ui-check", "timeout": 30 }]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" dupes", "timeout": 60 }]
       }
     ],
     "PostToolUse": [
