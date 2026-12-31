@@ -23,7 +23,9 @@ Every turn re-reads the whole conversation, so a feature built after another one
 
 Start from the feature's spec in `docs/superpowers/specs/`, if it has one. A draft, a mock-up or a list of decisions in the request is input, not the spec: check it against the code.
 
-List the **places** the feature touches: find where the most similar existing feature appears in the code (screens, menus, shortcuts, search, settings, notifications). One line each: what the new feature does there, or "not here" and what the user sees instead. Note what existing code is reused and what the feature replaces.
+List the **places** the feature touches: find where the most similar existing feature appears in the code (screens, menus, shortcuts, search, settings, notifications). One line each: what the new feature does there, or "not here" and what the user sees instead. Note what the feature replaces.
+
+Note what the feature **reuses**: for each number, rule and UI element it shows, name the existing function or component it uses, found by searching for what it does, not for a file name. A new one needs a line saying why. UI copies the pattern of a named existing screen (cards, tables, filters, empty and loading states). When the feature shows a value that another place already shows, a test checks that both are equal.
 
 List the **side effects**: for every existing function, service or store the feature reaches in a new way (a new caller, another kind of input, another route to the same data), read its code and its other callers.
 
@@ -31,6 +33,8 @@ List the **side effects**: for every existing function, service or store the fea
 - What the usual route checks or leaves out first, and whether the new route still does.
 
 One line each, with what must hold for the feature. Every one that could go wrong gets a test in the plan.
+
+For anything the feature keeps or shows after an action, write what happens to it when its data changes, a step fails or comes late, the work is interrupted, or the action runs twice, and what clears each wait or error. A big feature does this in steps 6 and 7 of the deep spec.
 
 Specs and plans go where superpowers puts them, in the docs language given in `.claude/rules/harness/harness.md`: a spec (from `superpowers:brainstorming` or written by hand) in `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, a plan in `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md` with the `writing-plans` header and a `**Spec:**` line pointing to its spec.
 
@@ -91,7 +95,7 @@ Once the feature's code is committed, and before the security review, a push or 
 
 - **Side effects:** check the spec's list against the final code, and add what the code reaches now and the list does not name.
 
-For a **big** feature, also give a fresh subagent the diff and the code, without your list or conclusions, and one question: which existing rules, checks and protections of the project does this change get round, and what else now happens on its new routes that nobody asked for? For each answer it names the input, the code path and the wrong result.
+For a **big** feature, also give a fresh subagent the diff and the code, without your list or conclusions, and one question: which existing rules, checks and protections of the project does this change get round, and what else now happens on its new routes that nobody asked for? For each answer it names the input, the code path and the wrong result. Ask it too: what in this diff does the project already do elsewhere? For each such answer, reuse it, or say why it differs.
 
 A suspected bug is only a guess until a test fails because of it: write that test first, then fix it. When the test passes, leave the code alone. Look for a confirmed bug in every other place or app that does the same thing.
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.41.0 (2026-12-31)
+
+### Features
+
+- make features reuse what the project already has (0e2b319)
+
+## 3.40.0 (2026-12-31)
+
+### Features
+
+- plan what a feature keeps after an action and what clears each wait (36ea495)
+
 ## 3.39.1 (2026-12-30)
 
 ### Fixes

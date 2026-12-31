@@ -21,7 +21,7 @@ Decide where a file goes by who imports it.
 - **A client of an outside service** (an API, a model provider, a file store) is shared from the start, one module per service, with the types it returns.
 - **Code in another language that the project runs** is one package in that language, not a copy in each unit folder. The language's dependency file stays at the root, where the harness detects, installs and checks it. Its tests sit in that language's test folder, its subpackages follow the units that run it, and the stack's rule says where the package goes.
 
-Before adding shared code, search the shared folder for code that already does it.
+Before writing new logic or UI, search the whole project for code that already does the same job, also under other names; reuse or extend it.
 
 ## Top level and shared code
 
