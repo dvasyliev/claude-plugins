@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.42.0 (2027-01-01)
+
+### Features
+
+- pin today in end-to-end tests and keep that build apart (5fe18d3)
+
 ## 3.41.0 (2026-12-31)
 
 ### Features
